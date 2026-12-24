@@ -35,7 +35,7 @@
       }
     },
     "kanal_2_bilgi_soru": {
-      "display_name": "Bilgi Arenası (Veri Yarışı & Gizem Soru-Cevap — TR)",
+      "display_name": "Günlük Bilgi Arenası (Veri Yarışı & Gizem Soru-Cevap — TR)",
       "language": "tr",
       "generators": ["mystery_quiz", "bar_race"],
       "daily_mode": "alternate",
