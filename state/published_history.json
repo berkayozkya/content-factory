@@ -14,5 +14,20 @@
     "video_id": "x86TJHNzbGs",
     "url": "https://youtube.com/shorts/x86TJHNzbGs",
     "privacy": "public"
+  },
+  "youtube::kanal_1_fizik_physics_01_br_countries_eu_escape_gap_obsidian_ep01_20261224_200135.mp4": {
+    "at": "2026-12-24T20:03:09.638408",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "GTyIGPt-RX0",
+    "url": "https://youtube.com/shorts/GTyIGPt-RX0",
+    "privacy": "public"
+  },
+  "tiktok::kanal_1_fizik_physics_01_br_countries_eu_escape_gap_obsidian_ep01_20261224_200135.mp4": {
+    "at": "2026-12-24T20:03:15.320394",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "inbox_draft",
+    "publish_id": "v_inbox_file~v2.7722963533810354228"
   }
 }
