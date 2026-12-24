@@ -405,8 +405,17 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
     Fetches at most 2 EXACT verified Wikipedia encyclopedia photos (p1 + p2) — ZERO random images!
     """
     sid = story["id"]
-    # Priority 0: If Antigravity Art-Directed 3D illustrations exist in assets/story_art/<story_id>/, use them directly!
+    # Priority 0: Bespoke 3D illustrations in assets/story_art/<story_id>/
+    # If not yet cached AND Cloudflare Free Workers AI credentials exist, auto-generate 8 bespoke FLUX.1 3D scenes!
     art_dir = STORY_ART_ROOT / sid
+    if not (art_dir / "beat_00.jpg").exists():
+        try:
+            from cf_ai_artist import generate_story_art, has_cf_creds
+            if has_cf_creds():
+                generate_story_art(story)
+        except Exception as _cf_ex:
+            print(f"[Vox Explainer] Cloudflare AI art fallback notice: {_cf_ex}")
+
     custom_art: Dict[int, np.ndarray] = {}
     if art_dir.exists():
         for b_idx in range(len(segments)):
