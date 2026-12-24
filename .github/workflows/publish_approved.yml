@@ -67,10 +67,11 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           mkdir -p tokens secrets
-          [ -n "$YT_TOKEN_FIZIK" ] && printf '%s' "$YT_TOKEN_FIZIK" > tokens/youtube_kanal_1_fizik.json
-          [ -n "$YT_TOKEN_BILGI" ] && printf '%s' "$YT_TOKEN_BILGI" > tokens/youtube_kanal_2_bilgi_soru.json
-          [ -n "$YT_TOKEN_INGILIZCE" ] && printf '%s' "$YT_TOKEN_INGILIZCE" > tokens/youtube_kanal_3_ingilizce.json
-          [ -n "$GOOGLE_CLIENT_SECRET" ] && printf '%s' "$GOOGLE_CLIENT_SECRET" > secrets/google_client_secret.json
+          if [ -n "$YT_TOKEN_FIZIK" ]; then printf '%s' "$YT_TOKEN_FIZIK" > tokens/youtube_kanal_1_fizik.json; fi
+          if [ -n "$YT_TOKEN_BILGI" ]; then printf '%s' "$YT_TOKEN_BILGI" > tokens/youtube_kanal_2_bilgi_soru.json; fi
+          if [ -n "$YT_TOKEN_INGILIZCE" ]; then printf '%s' "$YT_TOKEN_INGILIZCE" > tokens/youtube_kanal_3_ingilizce.json; fi
+          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then printf '%s' "$GOOGLE_CLIENT_SECRET" > secrets/google_client_secret.json; fi
+          echo "Token hydration complete."
 
       - name: Publish ONLY Approved Channel to Enabled Official Platforms
         env:
