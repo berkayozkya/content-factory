@@ -1,0 +1,36 @@
+# Keep GitHub repo tiny (~5 MB forever) and 100% secret-free!
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# NEVER commit API secrets, OAuth tokens, or .env files!
+secrets/
+tokens/
+config/.env
+*.pem
+*.key
+
+# Bulky generated videos, temp scratch, and downloadable photo/TTS caches
+output/
+work/
+assets/mystery_photos/
+assets/verified_wiki_photos/
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.log
+
+# Old local design comparison previews (not needed in cloud runner!)
+design/*.png
+design/*.jpg
+design/*.jpeg
+design/out/
+design/previews/
+design/style_boards/
+
+# Explicitly track tiny 2 KB state files so cloud runs never repeat stories/cards!
+!state/
+!state/*.json

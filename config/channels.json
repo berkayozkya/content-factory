@@ -1,0 +1,90 @@
+{
+  "_comment": "3-Channel x 3-Platform Ban-Safe Multi-Channel Configuration (Official APIs ONLY — Zero Browser Bots!)",
+  "publish_jitter_sec": [45, 180],
+  "public_media_base_url": "",
+  "channels": {
+    "kanal_1_fizik": {
+      "display_name": "Kanal 1 — Fizik & Simülasyonlar (Global EN)",
+      "language": "en",
+      "generators": ["physics"],
+      "daily_mode": "single",
+      "default_privacy": "public",
+      "youtube": {
+        "enabled": false,
+        "client_secrets_file": "secrets/google_client_secret.json",
+        "token_file": "tokens/youtube_kanal_1_fizik.json",
+        "category_id": "28",
+        "default_tags": ["shorts", "physics", "simulation", "satisfying", "oddlysatisfying"],
+        "made_for_kids": false
+      },
+      "instagram": {
+        "enabled": false,
+        "ig_user_id": "",
+        "access_token_env": "IG_TOKEN_FIZIK",
+        "share_to_feed": true
+      },
+      "tiktok": {
+        "enabled": false,
+        "access_token_env": "TIKTOK_TOKEN_FIZIK",
+        "mode": "inbox_draft"
+      },
+      "telegram": {
+        "enabled": false,
+        "bot_token_env": "TELEGRAM_BOT_TOKEN",
+        "chat_id_env": "TELEGRAM_CHAT_FIZIK"
+      }
+    },
+    "kanal_2_bilgi_soru": {
+      "display_name": "Kanal 2 — Veri Yarışı & Gizem Soru-Cevap",
+      "language": "tr",
+      "generators": ["mystery_quiz", "bar_race"],
+      "daily_mode": "alternate",
+      "default_privacy": "public",
+      "youtube": {
+        "enabled": false,
+        "client_secrets_file": "secrets/google_client_secret.json",
+        "token_file": "tokens/youtube_kanal_2_bilgi_soru.json",
+        "category_id": "27",
+        "default_tags": ["shorts", "bilgi", "gizem", "veriyarisi", "tarih", "bilim", "genelkultur"],
+        "made_for_kids": false
+      },
+      "instagram": {
+        "enabled": false,
+        "ig_user_id": "",
+        "access_token_env": "IG_TOKEN_BILGI",
+        "share_to_feed": true
+      },
+      "telegram": {
+        "enabled": false,
+        "bot_token_env": "TELEGRAM_BOT_TOKEN",
+        "chat_id_env": "TELEGRAM_CHAT_BILGI"
+      }
+    },
+    "kanal_3_ingilizce": {
+      "display_name": "Kanal 3 — Günlük İngilizce Kartları (TR)",
+      "language": "tr",
+      "generators": ["english"],
+      "daily_mode": "single",
+      "default_privacy": "public",
+      "youtube": {
+        "enabled": false,
+        "client_secrets_file": "secrets/google_client_secret.json",
+        "token_file": "tokens/youtube_kanal_3_ingilizce.json",
+        "category_id": "27",
+        "default_tags": ["shorts", "ingilizce", "ingilizceogreniyorum", "ingilizcekelimeler", "reels"],
+        "made_for_kids": false
+      },
+      "instagram": {
+        "enabled": false,
+        "ig_user_id": "",
+        "access_token_env": "IG_TOKEN_INGILIZCE",
+        "share_to_feed": true
+      },
+      "telegram": {
+        "enabled": false,
+        "bot_token_env": "TELEGRAM_BOT_TOKEN",
+        "chat_id_env": "TELEGRAM_CHAT_INGILIZCE"
+      }
+    }
+  }
+}

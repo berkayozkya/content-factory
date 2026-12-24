@@ -1,0 +1,422 @@
+"""
+Production 3-Brand-Channel Automated Content Factory Runner (VPS & Local Ready!)
+(content-factory/daily_factory.py)
+
+Maps all 4 locked content engines into your exact 3 Brand Channels (mirrored across YouTube, IG & TikTok):
+  1. kanal_1_fizik       (Global EN) -> 5 locked Physics simulation formats (Themes A 'obsidian' / C 'cyber')
+  2. kanal_2_bilgi_soru  (TR / Data) -> Alternates Mystery Quiz (odd days) & Bar Chart Race (even days)
+                                        (or pass --both-kanal2 to produce BOTH on the same day!)
+  3. kanal_3_ingilizce   (TR)        -> 128 Daily English Flashcards / Ava & Brian HD (Themes B / D)
+
+Daily Ready Packages:
+  output/daily_ready/YYYY-MM-DD/
+    kanal_1_fizik/       (video.mp4, post_caption.txt, meta.json)
+    kanal_2_bilgi_soru/  (video.mp4, post_caption.txt, meta.json)
+    kanal_3_ingilizce/   (video.mp4, post_caption.txt, meta.json)
+    manifest.json        (consumed automatically by publisher/publish_daily.py!)
+
+Usage:
+  python daily_factory.py                         # Full daily run (1 video per brand channel = 3 videos/day)
+  python daily_factory.py --both-kanal2           # Produce BOTH Bar Race + Mystery Quiz for Kanal 2 (4 videos/day)
+  python daily_factory.py --channel kanal_1_fizik # Run 1 specific brand channel
+  python daily_factory.py --publish               # Also auto-publish via Official APIs right after rendering!
+  python daily_factory.py --cpu                   # Force CPU libx264 (VPS test mode)
+  python daily_factory.py --dry-run               # Verify readiness without rendering
+"""
+import argparse
+import datetime
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+FACTORY_DIR = Path(__file__).resolve().parent
+CHANNELS_DIR = FACTORY_DIR / "channels"
+CONFIG_FILE = FACTORY_DIR / "config" / "channels.json"
+DESIGN_DIR = FACTORY_DIR / "design"
+OUTPUT_DIR = FACTORY_DIR / "output"
+DAILY_READY_ROOT = OUTPUT_DIR / "daily_ready"
+LOG_DIR = OUTPUT_DIR / "logs"
+WORK_DIR = FACTORY_DIR / "work"
+
+for _d in (DAILY_READY_ROOT, LOG_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+if str(DESIGN_DIR) not in sys.path:
+    sys.path.insert(0, str(DESIGN_DIR))
+
+from vps_codec import encoder_label, has_nvenc
+
+# Channel 1 locked formats (Format #5 Chaos Pendulum intentionally excluded)
+PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
+    (
+        "01_flag_battle_royale.py",
+        "16 Teams Enter — Only 1 Survives! #shorts",
+        "Who did you root for? Drop your pick in the comments!\n\n#shorts #physics #battleroyale #simulation #satisfying",
+    ),
+    (
+        "02c_weapon_ball_fight.py",
+        "4 Equal Weapons — Last Warrior Standing Wins! #shorts",
+        "Sword vs Axe vs Spear vs Mace — balanced physics duel! Comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
+    ),
+    (
+        "03_marble_race.py",
+        "8-Marble Extreme Gauntlet Race! #shorts",
+        "Pick your marble before the drop — did it survive to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
+    ),
+    (
+        "04_block_breaker_multiply.py",
+        "1,500+ Micro-Bricks Pixel Labyrinth Breakout! #shorts",
+        "Watch the balls squeeze through the narrow tunnel and shatter the fortress!\n\n#shorts #satisfying #brickbreaker #asmr #oddlysatisfying",
+    ),
+    (
+        "06_rotating_rings_pro.py",
+        "Can 1 Ball Escape All 40 Spiral Rings? #shorts",
+        "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
+    ),
+]
+
+
+def _log(msg: str, log_file: Path) -> None:
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] {msg}"
+    print(line, flush=True)
+    with log_file.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def _newest_mp4(folder: Path, after_ts: float) -> Optional[Path]:
+    if not folder.exists():
+        return None
+    files = [p for p in folder.glob("*.mp4") if p.stat().st_mtime >= after_ts - 2.0]
+    if not files:
+        files = list(folder.glob("*.mp4"))
+    if not files:
+        return None
+    return max(files, key=lambda p: p.stat().st_mtime)
+
+
+def _probe_duration(mp4: Path) -> float:
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(mp4)],
+            capture_output=True, text=True, timeout=10,
+        )
+        return round(float(r.stdout.strip()), 2)
+    except Exception:
+        return 0.0
+
+
+def _cleanup_raw_scratch() -> int:
+    """Deletes bulky intermediate *_raw.mp4 and temporary *.wav files (preserves TTS & data caches!)."""
+    removed = 0
+    if not WORK_DIR.exists():
+        return 0
+    for pat in ("*_raw.mp4", "*.wav"):
+        for p in WORK_DIR.rglob(pat):
+            if any("tts_cache" in part.lower() for part in p.parts):
+                continue
+            try:
+                p.unlink()
+                removed += 1
+            except Exception:
+                pass
+    return removed
+
+
+def _prune_old_daily_packs(keep_days: int, log_file: Path) -> None:
+    if keep_days <= 0:
+        return
+    cutoff = datetime.date.today() - datetime.timedelta(days=keep_days)
+    for d in DAILY_READY_ROOT.iterdir():
+        if not d.is_dir():
+            continue
+        try:
+            folder_date = datetime.date.fromisoformat(d.name[:10])
+        except ValueError:
+            continue
+        if folder_date < cutoff:
+            shutil.rmtree(d, ignore_errors=True)
+            _log(f"Pruned old daily pack: {d.name}", log_file)
+
+
+def _run_with_retry(cmd: List[str], cwd: Path, env: dict, log_file: Path, retries: int = 1) -> None:
+    for attempt in range(retries + 1):
+        _log(f"Running (attempt {attempt + 1}/{retries + 1}): {' '.join(cmd)}", log_file)
+        r = subprocess.run(cmd, cwd=str(cwd), env=env)
+        if r.returncode == 0:
+            return
+        if attempt < retries:
+            _log(f"Command failed (rc={r.returncode}); retrying in 5s...", log_file)
+            time.sleep(5)
+        else:
+            raise RuntimeError(f"Command failed after {retries + 1} attempts (rc={r.returncode}): {' '.join(cmd)}")
+
+
+def _stage_daily_pack(
+    day_dir: Path,
+    brand_channel: str,
+    generator: str,
+    src_mp4: Path,
+    title: str,
+    caption: str,
+    meta: dict,
+    move_instead_of_copy: bool = False,
+) -> dict:
+    dest_dir = day_dir / brand_channel
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_mp4 = dest_dir / f"{brand_channel}_{generator}_{src_mp4.stem}.mp4"
+    if move_instead_of_copy:
+        shutil.move(str(src_mp4), str(dest_mp4))
+    else:
+        shutil.copy2(str(src_mp4), str(dest_mp4))
+
+    stem = dest_mp4.stem
+    (dest_dir / f"{stem}_caption.txt").write_text(
+        f"TITLE:\n{title}\n\nCAPTION / DESCRIPTION:\n{caption}\n",
+        encoding="utf-8",
+    )
+    meta_out = {
+        **meta,
+        "brand_channel": brand_channel,
+        "generator": generator,
+        "title": title,
+        "caption": caption,
+        "file_name": dest_mp4.name,
+        "video_path": str(dest_mp4),
+        "duration_sec": _probe_duration(dest_mp4),
+        "size_mb": round(dest_mp4.stat().st_size / (1024 * 1024), 2),
+        "created_at": datetime.datetime.now().isoformat(),
+    }
+    (dest_dir / f"{stem}_meta.json").write_text(json.dumps(meta_out, indent=2, ensure_ascii=False), encoding="utf-8")
+    return meta_out
+
+
+def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, log_file: Path, move_output: bool) -> dict:
+    t0 = time.time()
+    if generator == "physics":
+        script, title, caption = random.choice(PHYSICS_FORMATS)
+        theme = random.choice(["obsidian", "cyber"])
+        _run_with_retry([sys.executable, "-u", script, "--theme", theme], CHANNELS_DIR / "physics", env, log_file)
+        mp4 = _newest_mp4(OUTPUT_DIR / "physics_pro", t0)
+        if not mp4:
+            raise FileNotFoundError("Physics generator produced no MP4.")
+        return _stage_daily_pack(
+            day_dir, brand_channel, generator, mp4, title, caption,
+            {"format": script, "theme": theme, "language": "en"}, move_output,
+        )
+
+    if generator == "bar_race":
+        theme = random.choice(["vox", "terminal"])
+        _run_with_retry([sys.executable, "-u", "bar_race_pro.py", "--dataset", "random", "--theme", theme], CHANNELS_DIR / "bar_race", env, log_file)
+        mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
+        if not mp4:
+            raise FileNotFoundError("Bar Race generator produced no MP4.")
+        title = "Dünya Verileri Yarışıyor — Hangi Ülke Zirvede? #shorts"
+        caption = "Resmi Dünya Bankası verileriyle ülkelerin yarışı! En çok hangi ülke şaşırttı? Yorumlara yaz!\n\n#shorts #veriyarışı #istatistik #ekonomi #dünya #bilgi"
+        return _stage_daily_pack(
+            day_dir, brand_channel, generator, mp4, title, caption,
+            {"theme": theme, "language": "tr"}, move_output,
+        )
+
+    if generator == "mystery_quiz":
+        _run_with_retry([sys.executable, "-u", "mystery_quiz_pro.py"], CHANNELS_DIR / "mystery_quiz", env, log_file)
+        mp4 = _newest_mp4(OUTPUT_DIR / "mystery_quiz", t0)
+        if not mp4:
+            raise FileNotFoundError("Mystery Quiz generator produced no MP4.")
+        title = "Bunu Doğru Tahmin Edebilecek Misin? #shorts"
+        caption = "Cevap gelmeden videoyu durdurup tahminini yorumlara yaz — doğru bildin mi?\n\n#gizem #bilgi #tarih #bilim #genelkültür #shorts #reels"
+        return _stage_daily_pack(
+            day_dir, brand_channel, generator, mp4, title, caption,
+            {"theme": "auto_noir_dossier", "language": "tr"}, move_output,
+        )
+
+    if generator == "english":
+        theme = random.choice(["magazine", "cinema"])
+        _run_with_retry([sys.executable, "-u", "daily_english_pro.py", "--theme", theme], CHANNELS_DIR / "english", env, log_file)
+        mp4 = _newest_mp4(OUTPUT_DIR / "english_pro", t0)
+        if not mp4:
+            raise FileNotFoundError("Daily English generator produced no MP4.")
+        title = "Günde 3 Viral İngilizce Kalıp Öğren! #shorts"
+        caption = "Kaydet ve sesli tekrar et — hangisini ilk kez duydun? Yorumlara yaz!\n\n#ingilizce #ingilizceöğreniyorum #ingilizcekelimeler #shorts #reels"
+        return _stage_daily_pack(
+            day_dir, brand_channel, generator, mp4, title, caption,
+            {"theme": theme, "language": "tr"}, move_output,
+        )
+
+    raise ValueError(f"Unknown generator: {generator}")
+
+
+def _resolve_plan(selected_channels: List[str], both_kanal2: bool) -> List[Tuple[str, str]]:
+    cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    ch_map: Dict[str, dict] = cfg["channels"]
+    day_ordinal = datetime.date.today().toordinal()
+
+    # Friendly aliases
+    alias = {
+        "physics": "kanal_1_fizik",
+        "fizik": "kanal_1_fizik",
+        "bilgi": "kanal_2_bilgi_soru",
+        "bar_race": "kanal_2_bilgi_soru",
+        "mystery_quiz": "kanal_2_bilgi_soru",
+        "english": "kanal_3_ingilizce",
+        "ingilizce": "kanal_3_ingilizce",
+    }
+    if "all" in selected_channels:
+        targets = list(ch_map.keys())
+    else:
+        targets = []
+        for s in selected_channels:
+            key = alias.get(s, s)
+            if key in ch_map and key not in targets:
+                targets.append(key)
+
+    plan: List[Tuple[str, str]] = []
+    for ch_key in targets:
+        cdef = ch_map[ch_key]
+        gens = cdef["generators"]
+        if len(gens) == 1:
+            plan.append((ch_key, gens[0]))
+        elif both_kanal2 or cdef.get("daily_mode") == "both":
+            for g in gens:
+                plan.append((ch_key, g))
+        else:
+            # Alternate cleanly day-by-day (odd day: mystery_quiz, even day: bar_race)
+            plan.append((ch_key, gens[day_ordinal % len(gens)]))
+    return plan
+
+
+def _send_webhook(url: str, summary_text: str, log_file: Path) -> None:
+    if not url:
+        return
+    try:
+        import requests
+        r = requests.post(url, json={"content": summary_text, "text": summary_text}, timeout=10)
+        _log(f"Webhook notified (HTTP {r.status_code}).", log_file)
+    except Exception as ex:
+        _log(f"Webhook warning: {ex}", log_file)
+
+
+def run_dry_check(selected: List[str], both_kanal2: bool) -> int:
+    print("=== 3-Channel Content Factory VPS Readiness Check ===")
+    print(f"Python       : {sys.version.split()[0]}")
+    print(f"Platform     : {sys.platform}")
+    print(f"Video Encoder: {encoder_label()}")
+    fonts = list((FACTORY_DIR / "assets" / "fonts").glob("*.ttf"))
+    wb = list((FACTORY_DIR / "assets" / "datasets").glob("wb_*.json"))
+    flags = list((FACTORY_DIR / "assets" / "flags").glob("*.png"))
+    print(f"Bundled Fonts: {len(fonts)} TTF files")
+    print(f"World Bank DB: {len(wb)} cached JSON datasets | {len(flags)} flags")
+    print(f"Channel Cfg  : {'OK' if CONFIG_FILE.exists() else 'MISSING'} ({CONFIG_FILE.name})")
+    plan = _resolve_plan(selected, both_kanal2)
+    print("Today's Plan :")
+    for ch_k, gen in plan:
+        print(f"   - {ch_k:22s} -> {gen}")
+    missing = []
+    for mod in ("cv2", "PIL", "numpy", "requests", "edge_tts"):
+        try:
+            __import__(mod)
+        except Exception:
+            missing.append(mod)
+    print(f"Dependencies : {'ALL OK' if not missing else 'MISSING: ' + ', '.join(missing)}")
+    ffmpeg_ok = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
+    print(f"FFmpeg/Probe : {'OK' if ffmpeg_ok else 'MISSING!'}")
+    return 0 if (not missing and ffmpeg_ok and len(fonts) >= 4 and CONFIG_FILE.exists()) else 1
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="3-Brand-Channel Automated Content Factory Runner (VPS Ready)")
+    parser.add_argument(
+        "--channel",
+        nargs="+",
+        default=["all"],
+        help="all | kanal_1_fizik | kanal_2_bilgi_soru | kanal_3_ingilizce (or aliases: physics, bilgi, english)",
+    )
+    parser.add_argument("--both-kanal2", action="store_true", help="Produce BOTH Mystery Quiz AND Bar Race for Kanal 2 today")
+    parser.add_argument("--publish", action="store_true", help="Auto-publish generated videos via publisher/publish_daily.py")
+    parser.add_argument("--cpu", action="store_true", help="Force CPU libx264 encoding (VPS test mode)")
+    parser.add_argument("--move", action="store_true", help="Move MP4s into daily_ready instead of copying (saves VPS disk)")
+    parser.add_argument("--keep-days", type=int, default=14, help="Auto-delete daily_ready folders older than N days (0=keep all)")
+    parser.add_argument("--notify-url", default=os.environ.get("FACTORY_WEBHOOK_URL", ""), help="Optional Discord/Slack webhook URL")
+    parser.add_argument("--dry-run", action="store_true", help="Verify environment & print today's 3-channel plan")
+    args = parser.parse_args()
+
+    env = os.environ.copy()
+    if args.cpu:
+        env["FORCE_CPU_ENCODER"] = "1"
+        os.environ["FORCE_CPU_ENCODER"] = "1"
+        has_nvenc.cache_clear()
+
+    if args.dry_run:
+        sys.exit(run_dry_check(args.channel, args.both_kanal2))
+
+    today = datetime.date.today().isoformat()
+    day_dir = DAILY_READY_ROOT / today
+    day_dir.mkdir(parents=True, exist_ok=True)
+    log_file = LOG_DIR / f"factory_{today}.log"
+    plan = _resolve_plan(args.channel, args.both_kanal2)
+
+    _log(f"=== DAILY FACTORY START | Date={today} | Encoder={encoder_label()} | Plan={plan} ===", log_file)
+    t_start = time.time()
+    results = []
+    errors = []
+
+    for brand_ch, gen in plan:
+        ch_t0 = time.time()
+        try:
+            res = run_generator(brand_ch, gen, day_dir, env, log_file, args.move)
+            res["render_sec"] = round(time.time() - ch_t0, 1)
+            results.append(res)
+            _log(
+                f"OK [{brand_ch} / {gen}] -> {res['file_name']} ({res['duration_sec']}s, {res['size_mb']} MB) in {res['render_sec']}s",
+                log_file,
+            )
+        except Exception as ex:
+            err_rec = {"brand_channel": brand_ch, "generator": gen, "error": str(ex), "time": datetime.datetime.now().isoformat()}
+            errors.append(err_rec)
+            _log(f"ERROR [{brand_ch} / {gen}]: {ex}", log_file)
+        finally:
+            cleaned = _cleanup_raw_scratch()
+            if cleaned:
+                _log(f"Cleaned {cleaned} temporary scratch file(s).", log_file)
+
+    _prune_old_daily_packs(args.keep_days, log_file)
+
+    elapsed = round(time.time() - t_start, 1)
+    manifest = {
+        "date": today,
+        "encoder": encoder_label(),
+        "elapsed_sec": elapsed,
+        "success_count": len(results),
+        "error_count": len(errors),
+        "outputs": results,
+        "errors": errors,
+    }
+    manifest_path = day_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    summary = (
+        f"Content Factory ({today}) tamamlandı! "
+        f"Başarılı: {len(results)} | Hata: {len(errors)} | Süre: {elapsed}s | Encoder: {encoder_label()}"
+    )
+    _log(f"=== {summary} ===", log_file)
+    _send_webhook(args.notify_url, summary, log_file)
+
+    if args.publish and results:
+        pub_script = FACTORY_DIR / "publisher" / "publish_daily.py"
+        if pub_script.exists():
+            _log("Launching ban-safe official multi-channel publisher...", log_file)
+            subprocess.run([sys.executable, "-u", str(pub_script), "--date", today], cwd=str(FACTORY_DIR), env=env)
+
+    if errors and not results:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
