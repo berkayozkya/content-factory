@@ -22,7 +22,13 @@ def send_video_to_telegram(bot_token: str, chat_id: str, video_path: Path, title
         with video_path.open("rb") as vf:
             r = requests.post(
                 f"https://api.telegram.org/bot{bot_token}/sendVideo",
-                data={"chat_id": chat_id, "caption": text, "supports_streaming": "true"},
+                data={
+                    "chat_id": chat_id,
+                    "caption": text,
+                    "supports_streaming": "true",
+                    "width": "1080",
+                    "height": "1920",
+                },
                 files={"video": (video_path.name, vf, "video/mp4")},
                 timeout=120,
             )
