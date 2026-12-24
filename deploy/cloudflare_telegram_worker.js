@@ -29,6 +29,32 @@ export default {
     }
 
     const update = await request.json();
+
+    // Support owner text commands inside Telegram: /uret, /fizik, /bilgi, /ingilizce
+    if (update.message && update.message.text) {
+      const mChatId = String(update.message.chat?.id || "");
+      const txt = update.message.text.trim().toLowerCase();
+      if (env.ALLOWED_CHAT_ID && mChatId !== String(env.ALLOWED_CHAT_ID)) {
+        return new Response("OK", { status: 200 });
+      }
+      const cmdMap = {
+        "/uret": "all",
+        "/fizik": "kanal_1_fizik",
+        "/bilgi": "kanal_2_bilgi_soru",
+        "/ingilizce": "kanal_3_ingilizce",
+      };
+      const targetCh = cmdMap[txt.split(/\s+/)[0]];
+      if (targetCh) {
+        await triggerDailyFactory(env, targetCh);
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+          chat_id: mChatId,
+          text: `🎬 *${targetCh}* için yeni video üretimi başlatıldı! 3-6 dakika içinde buraya onay butonlarıyla düşecek.`,
+          parse_mode: "Markdown",
+        });
+      }
+      return new Response("OK", { status: 200 });
+    }
+
     const cb = update.callback_query;
     if (!cb || !cb.data) {
       return new Response("OK", { status: 200 });
@@ -60,6 +86,27 @@ export default {
         message_id: messageId,
         reply_markup: { inline_keyboard: [[{ text: "❌ REDDEDİLDİ (Paylaşılmadı)", callback_data: "noop" }]] },
       });
+      return new Response("OK", { status: 200 });
+    }
+
+    if (action === "n" && brandChannel) {
+      await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", {
+        callback_query_id: cb.id,
+        text: "Yeni video üretimi başlatılıyor!",
+      });
+      await tgCall(env.TELEGRAM_BOT_TOKEN, "editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: messageId,
+        reply_markup: { inline_keyboard: [[{ text: "🔄 YENİ VİDEO ÜRETİLİYOR...", callback_data: "noop" }]] },
+      });
+      const ghRes = await triggerDailyFactory(env, brandChannel);
+      if (!ghRes.ok) {
+        const errTxt = await ghRes.text();
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+          chat_id: chatId,
+          text: `⚠️ Yeni üretim tetiklenemedi (${ghRes.status}): ${errTxt.slice(0, 200)}`,
+        });
+      }
       return new Response("OK", { status: 200 });
     }
 
@@ -107,6 +154,22 @@ export default {
     return new Response("OK", { status: 200 });
   },
 };
+
+async function triggerDailyFactory(env, channel) {
+  return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/daily_factory.yml/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_PAT}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "ContentFactoryTelegramBridge/1.0",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      ref: "main",
+      inputs: { channel: channel, both_kanal2: false, run_publish: false },
+    }),
+  });
+}
 
 async function tgCall(token, method, body) {
   return fetch(`https://api.telegram.org/bot${token}/${method}`, {

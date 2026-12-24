@@ -56,10 +56,15 @@ def send_approval_card(
     }
     ch_code = short_map.get(brand_channel, brand_channel[:8])
     reply_markup = json.dumps({
-        "inline_keyboard": [[
-            {"text": "✅ ONAYLA & PAYLAŞ", "callback_data": f"a|{run_id}|{ch_code}"},
-            {"text": "❌ REDDET", "callback_data": f"r|{run_id}|{ch_code}"},
-        ]]
+        "inline_keyboard": [
+            [
+                {"text": "✅ ONAYLA & PAYLAŞ", "callback_data": f"a|{run_id}|{ch_code}"},
+                {"text": "❌ REDDET", "callback_data": f"r|{run_id}|{ch_code}"},
+            ],
+            [
+                {"text": "🔄 YENİSİNİ ÜRET", "callback_data": f"n|{run_id}|{ch_code}"},
+            ],
+        ]
     })
 
     msg_text = (
