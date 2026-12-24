@@ -24,7 +24,7 @@
         "share_to_feed": true
       },
       "tiktok": {
-        "enabled": false,
+        "enabled": true,
         "access_token_env": "TIKTOK_TOKEN_FIZIK",
         "mode": "inbox_draft"
       },

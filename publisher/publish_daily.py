@@ -182,6 +182,7 @@ def main() -> None:
                         public_video_url=pub_url,
                         caption=f"{title}\n\n{caption}",
                         share_to_feed=ig_cfg.get("share_to_feed", True),
+                        local_video_path=video_path,
                     )
                     hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
                     _save_history(hist)

@@ -19,6 +19,16 @@ const CHANNEL_MAP = {
 export default {
   async fetch(request, env) {
     if (request.method !== "POST") {
+      const url = new URL(request.url);
+      if (url.pathname === "/tiktok-callback") {
+        return Response.redirect("http://localhost:8765/callback" + url.search, 302);
+      }
+      if (url.pathname === "/terms") {
+        return new Response("KineticSim Content Factory Terms of Service: Personal automated publisher.", { status: 200 });
+      }
+      if (url.pathname === "/privacy") {
+        return new Response("KineticSim Content Factory Privacy Policy: Personal use only; no user data shared.", { status: 200 });
+      }
       return new Response("Content Factory Approval Bridge OK", { status: 200 });
     }
 
