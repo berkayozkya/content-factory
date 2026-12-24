@@ -10,6 +10,7 @@ publishes via Meta's official Graph API v21.0 Reels pipeline using:
   4) Direct binary fallback via Meta `rupload.facebook.com` (`upload_type=resumable`)
 """
 import os
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -93,7 +94,7 @@ def _gh_env() -> dict:
 
 
 def _try_stage_github(video_path: Path, stage_repo: str) -> tuple[str, str]:
-    tag = f"tmp-ig-{int(time.time())}"
+    tag = f"tmp-ig-{int(time.time())}-{secrets.token_hex(4)}"
     subprocess.run(
         ["gh", "release", "create", tag, str(video_path), "--repo", stage_repo, "--title", tag, "--notes", "temp ig stage"],
         check=True,
