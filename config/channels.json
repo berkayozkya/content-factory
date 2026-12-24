@@ -4,13 +4,13 @@
   "public_media_base_url": "",
   "channels": {
     "kanal_1_fizik": {
-      "display_name": "Kanal 1 — Fizik & Simülasyonlar (Global EN)",
+      "display_name": "KineticSim Lab (Fizik & Simülasyonlar — EN)",
       "language": "en",
       "generators": ["physics"],
       "daily_mode": "single",
       "default_privacy": "public",
       "youtube": {
-        "enabled": false,
+        "enabled": true,
         "client_secrets_file": "secrets/google_client_secret.json",
         "token_file": "tokens/youtube_kanal_1_fizik.json",
         "category_id": "28",
@@ -35,7 +35,7 @@
       }
     },
     "kanal_2_bilgi_soru": {
-      "display_name": "Kanal 2 — Veri Yarışı & Gizem Soru-Cevap",
+      "display_name": "Bilgi Arenası (Veri Yarışı & Gizem Soru-Cevap — TR)",
       "language": "tr",
       "generators": ["mystery_quiz", "bar_race"],
       "daily_mode": "alternate",
@@ -61,7 +61,7 @@
       }
     },
     "kanal_3_ingilizce": {
-      "display_name": "Kanal 3 — Günlük İngilizce Kartları (TR)",
+      "display_name": "30 Saniye İngilizce (Günlük İngilizce Kartları — TR)",
       "language": "tr",
       "generators": ["english"],
       "daily_mode": "single",
