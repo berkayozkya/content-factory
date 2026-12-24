@@ -1,14 +1,36 @@
 """Sends post-publish summary & updates the Telegram inline button to '✅ PAYLAŞILDI!'."""
 import argparse
+import html
+import json
 import os
 from pathlib import Path
 import requests
+
+
+def _extract_tiktok_caption(manifest_path: str, channel: str) -> str:
+    if not manifest_path:
+        return ""
+    mp = Path(manifest_path)
+    if not mp.exists():
+        return ""
+    try:
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        for item in data.get("outputs", []):
+            if item.get("brand_channel") == channel:
+                title = (item.get("title") or "").strip()
+                caption = (item.get("caption") or "").strip()
+                parts = [p for p in (title, caption) if p]
+                return "\n\n".join(parts)[:2000]
+    except Exception:
+        pass
+    return ""
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--channel", required=True)
     p.add_argument("--log-file", required=True)
+    p.add_argument("--manifest", default="")
     p.add_argument("--chat-id", default=os.environ.get("CHAT_ID", ""))
     p.add_argument("--msg-id", default=os.environ.get("MSG_ID", ""))
     args = p.parse_args()
@@ -33,9 +55,18 @@ def main() -> None:
             timeout=15,
         )
 
+    msg = f"🚀 <b>{html.escape(args.channel)}</b> paylaşım sonucu:\n\n{html.escape(summary)}"
+    if "[TIKTOK INBOX OK]" in log_txt:
+        tt_copy = _extract_tiktok_caption(args.manifest, args.channel)
+        if tt_copy:
+            msg += (
+                "\n\n📋 <b>TikTok Açıklama + Hashtag (tek dokunuşla kopyala):</b>\n"
+                f"<pre>{html.escape(tt_copy)}</pre>"
+            )
+
     requests.post(
         f"https://api.telegram.org/bot{tok}/sendMessage",
-        json={"chat_id": cid, "text": f"🚀 *{args.channel}* paylaşım sonucu:\n\n{summary}", "parse_mode": "Markdown"},
+        json={"chat_id": cid, "text": msg, "parse_mode": "HTML"},
         timeout=15,
     )
 

@@ -89,7 +89,7 @@ jobs:
           DAY_DIR=$(ls -1 output/daily_ready | sort | tail -n 1)
           echo "Publishing approved channel=$TARGET_CH from date=$DAY_DIR ..."
           python -u publisher/publish_daily.py --date "$DAY_DIR" --channel "$TARGET_CH" --no-jitter | tee publish_run.log
-          python -u publisher/notify_publish_result.py --channel "$TARGET_CH" --log-file publish_run.log
+          python -u publisher/notify_publish_result.py --channel "$TARGET_CH" --log-file publish_run.log --manifest "output/daily_ready/$DAY_DIR/manifest.json"
 
       - name: Save Updated Published History Back to Repo
         if: always()
