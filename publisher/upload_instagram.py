@@ -201,12 +201,16 @@ def upload_reel(
             if stage_repo:
                 try:
                     staged_url, temp_tag = _try_stage_github(work_video, stage_repo)
-                except Exception:
+                    print(f"[IG STAGE] GitHub Release ready -> {staged_url}", flush=True)
+                except Exception as ex:
+                    print(f"[IG STAGE WARN] GitHub stage failed: {ex}", flush=True)
                     staged_url = ""
             if not staged_url:
                 try:
                     staged_url = _stage_litterbox(work_video)
-                except Exception:
+                    print(f"[IG STAGE] Ephemeral HTTPS ready -> {staged_url}", flush=True)
+                except Exception as ex:
+                    print(f"[IG STAGE WARN] Litterbox stage failed: {ex}", flush=True)
                     staged_url = ""
 
         # Route A: Preferred Hosted video_url flow (bypasses rupload 35s ProcessingFailedError bug!)
