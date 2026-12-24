@@ -18,8 +18,8 @@
         "made_for_kids": false
       },
       "instagram": {
-        "enabled": false,
-        "ig_user_id": "",
+        "enabled": true,
+        "ig_user_id": "17841480891383097",
         "access_token_env": "IG_TOKEN_FIZIK",
         "share_to_feed": true
       },
@@ -49,8 +49,8 @@
         "made_for_kids": false
       },
       "instagram": {
-        "enabled": false,
-        "ig_user_id": "",
+        "enabled": true,
+        "ig_user_id": "17841440998219909",
         "access_token_env": "IG_TOKEN_BILGI",
         "share_to_feed": true
       },
@@ -75,8 +75,8 @@
         "made_for_kids": false
       },
       "instagram": {
-        "enabled": false,
-        "ig_user_id": "",
+        "enabled": true,
+        "ig_user_id": "17841414772567204",
         "access_token_env": "IG_TOKEN_INGILIZCE",
         "share_to_feed": true
       },

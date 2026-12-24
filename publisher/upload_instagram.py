@@ -26,12 +26,21 @@ def _graph_base(access_token: str) -> str:
     return "https://graph.facebook.com/v21.0"
 
 
+def _gh_env() -> dict:
+    env = dict(os.environ)
+    pat = env.get("MEDIA_STAGE_PAT", "").strip()
+    if pat:
+        env["GH_TOKEN"] = pat
+    return env
+
+
 def stage_temp_github_url(video_path: Path, stage_repo: str) -> tuple[str, str]:
     """Uploads MP4 to a temporary GitHub release asset for 2 minutes so Meta can fetch it via HTTPS."""
     tag = f"tmp-ig-{int(time.time())}"
     subprocess.run(
         ["gh", "release", "create", tag, str(video_path), "--repo", stage_repo, "--title", tag, "--notes", "temp ig stage"],
         check=True,
+        env=_gh_env(),
     )
     url = f"https://github.com/{stage_repo}/releases/download/{tag}/{video_path.name}"
     return url, tag
@@ -44,6 +53,39 @@ def cleanup_temp_github_release(tag: str, stage_repo: str) -> None:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=20,
+            env=_gh_env(),
+        )
+    except Exception:
+        pass
+
+
+def _resolve_ig_user_id(base: str, ig_user_id: str, access_token: str) -> str:
+    if ig_user_id.strip():
+        return ig_user_id.strip()
+    if base.startswith("https://graph.instagram.com"):
+        r = requests.get(
+            f"{base}/me",
+            params={"fields": "user_id,id,username", "access_token": access_token},
+            timeout=15,
+        )
+        if r.status_code == 200:
+            d = r.json()
+            uid = str(d.get("user_id") or d.get("id") or "").strip()
+            if uid:
+                return uid
+        return "me"
+    return ""
+
+
+def _try_extend_ig_token(base: str, access_token: str) -> None:
+    """Best-effort 60-day lifetime extension for Instagram Login long-lived tokens."""
+    if not base.startswith("https://graph.instagram.com"):
+        return
+    try:
+        requests.get(
+            "https://graph.instagram.com/refresh_access_token",
+            params={"grant_type": "ig_refresh_token", "access_token": access_token},
+            timeout=10,
         )
     except Exception:
         pass
@@ -62,7 +104,8 @@ def upload_reel(
         raise ValueError("Missing Instagram Graph API access token.")
 
     base = _graph_base(access_token)
-    target_id = ig_user_id.strip() or ("me" if base.startswith("https://graph.instagram.com") else "")
+    _try_extend_ig_token(base, access_token)
+    target_id = _resolve_ig_user_id(base, ig_user_id, access_token)
     if not target_id:
         raise ValueError("Missing ig_user_id for classic Facebook Graph token.")
 
