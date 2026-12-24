@@ -22,9 +22,9 @@ on:
         default: false
         type: boolean
       run_publish:
-        description: "Auto-publish to enabled YouTube / IG / TikTok / Telegram APIs?"
+        description: "Publish immediately WITHOUT Telegram approval? (Off = send to Telegram for 1-tap approval!)"
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -90,6 +90,7 @@ jobs:
           IG_TOKEN_INGILIZCE: ${{ secrets.IG_TOKEN_INGILIZCE }}
           TIKTOK_TOKEN_FIZIK: ${{ secrets.TIKTOK_TOKEN_FIZIK }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_CHAT_ID: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}
           TELEGRAM_CHAT_FIZIK: ${{ secrets.TELEGRAM_CHAT_FIZIK }}
           TELEGRAM_CHAT_BILGI: ${{ secrets.TELEGRAM_CHAT_BILGI }}
           TELEGRAM_CHAT_INGILIZCE: ${{ secrets.TELEGRAM_CHAT_INGILIZCE }}
@@ -100,7 +101,10 @@ jobs:
           if [ "${{ inputs.both_kanal2 }}" = "true" ]; then
             EXTRA="$EXTRA --both-kanal2"
           fi
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.run_publish }}" = "true" ]; then
+          # If Telegram approval bot is configured, hold publishing until owner taps ✅ inside Telegram!
+          if [ "${{ inputs.run_publish }}" = "true" ]; then
+            EXTRA="$EXTRA --publish"
+          elif [ "${{ github.event_name }}" = "schedule" ] && [ -z "$TELEGRAM_BOT_TOKEN" ]; then
             EXTRA="$EXTRA --publish"
           fi
           python -u daily_factory.py --cpu --move --keep-days 7 --channel $CH $EXTRA
@@ -109,12 +113,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: daily-videos-${{ github.run_number }}
+          name: daily-videos-${{ github.run_id }}
           path: |
             output/daily_ready/
             output/logs/
           retention-days: 7
           if-no-files-found: warn
+
+      - name: Send Preview Videos to Telegram with 1-Tap Approve/Reject Buttons
+        if: ${{ inputs.run_publish != true }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_CHAT_ID: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}
+          TELEGRAM_CHAT_FIZIK: ${{ secrets.TELEGRAM_CHAT_FIZIK }}
+          TELEGRAM_CHAT_BILGI: ${{ secrets.TELEGRAM_CHAT_BILGI }}
+          TELEGRAM_CHAT_INGILIZCE: ${{ secrets.TELEGRAM_CHAT_INGILIZCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            python -u publisher/send_telegram_approval.py --run-id "$GITHUB_RUN_ID"
+          else
+            echo "TELEGRAM_BOT_TOKEN not set yet — skipping Telegram approval cards."
+          fi
 
       - name: Save Tiny Episode & History State Back to Repo
         if: always()
