@@ -35,7 +35,9 @@ from PIL import Image, ImageDraw
 CHANNEL_DIR = Path(__file__).resolve().parent
 FACTORY_DIR = CHANNEL_DIR.parent.parent
 PHOTO_CACHE = FACTORY_DIR / "assets" / "verified_wiki_photos"
+STORY_ART_ROOT = FACTORY_DIR / "assets" / "story_art"
 PHOTO_CACHE.mkdir(parents=True, exist_ok=True)
+STORY_ART_ROOT.mkdir(parents=True, exist_ok=True)
 
 if str(FACTORY_DIR / "design") not in sys.path:
     sys.path.insert(0, str(FACTORY_DIR / "design"))
@@ -403,9 +405,22 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
     Fetches at most 2 EXACT verified Wikipedia encyclopedia photos (p1 + p2) — ZERO random images!
     """
     sid = story["id"]
+    # Priority 0: If Antigravity Art-Directed 3D illustrations exist in assets/story_art/<story_id>/, use them directly!
+    art_dir = STORY_ART_ROOT / sid
+    custom_art: Dict[int, np.ndarray] = {}
+    if art_dir.exists():
+        for b_idx in range(len(segments)):
+            for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                cand = art_dir / f"beat_{b_idx:02d}{ext}"
+                if cand.exists():
+                    im_a = cv2.imread(str(cand))
+                    if im_a is not None:
+                        custom_art[b_idx] = im_a
+                        break
+
     p1_title, p2_title = VERIFIED_WIKI_PAGES.get(sid, ("Earth", "Earth"))
-    p1_raw = _fetch_verified_wiki_photo(p1_title)
-    p2_raw = _fetch_verified_wiki_photo(p2_title) if p2_title != p1_title else p1_raw
+    p1_raw = custom_art.get(0) if 0 in custom_art else _fetch_verified_wiki_photo(p1_title)
+    p2_raw = custom_art.get(5) if 5 in custom_art else (_fetch_verified_wiki_photo(p2_title) if p2_title != p1_title else p1_raw)
     if p2_raw is None:
         p2_raw = p1_raw
     if p1_raw is None:
@@ -413,12 +428,42 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
 
     plan_map = STORY_VIZ_PLANS.get(sid, {})
     specs: List[dict] = []
+    art_cams = ["zoom_in", "pan_right", "zoom_out", "pan_left", "hold_blur", "reveal_snap", "pan_right", "zoom_in", "zoom_out"]
 
     for idx, seg in enumerate(segments):
         phase = seg["phase"]
+        c = _colors(is_light, phase)
+
+        # If bespoke Antigravity 3D art exists for this beat, render it as a crisp cinematic hero frame!
+        if idx in custom_art and seg["kind"] != "question":
+            is_rev = (seg["kind"] == "reveal")
+            vtype = "reveal_proof" if is_rev else "photo_hero"
+            cov = _fit_cover(custom_art[idx], sw, sh, overscan=1.16)
+            graded = _grade_hero_photo(cov, is_light, phase)
+            im = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            cap_txt = (story["part2"]["reveal_tag"] if is_rev else seg.get("tag", "")).upper()[:28]
+            if cap_txt:
+                f_c = font("mono", 20)
+                cb = d.textbbox((0, 0), cap_txt, font=f_c)
+                cw = (cb[2] - cb[0]) + 44
+                px, py = 26, sh - 60
+                d.rounded_rectangle([px, py, px + cw, py + 40], radius=10, fill=(14, 18, 28, 215), outline=(*c["accent"], 220), width=2)
+                d.ellipse([px + 14, py + 14, px + 26, py + 26], fill=(*c["accent"], 255))
+                d.text((px + 34, py + 9), cap_txt, font=f_c, fill=(248, 250, 255, 255))
+            specs.append({
+                "type": vtype,
+                "viz": {"cam": art_cams[idx % len(art_cams)]},
+                "hero": graded,
+                "hud": _rgba_to_masked(im),
+                "is_light": is_light,
+                "phase": phase,
+                "colors": c,
+            })
+            continue
+
         viz = plan_map.get(idx) or _auto_plan_for_beat(idx, seg, story)
         vtype = viz["type"]
-        c = _colors(is_light, phase)
 
         base_photo = p1_raw if (viz.get("use", "p1" if phase == 1 else "p2") == "p1") else p2_raw
         bg_infog = _make_blurred_backdrop(base_photo, sw, sh, is_light, phase)
@@ -661,6 +706,7 @@ def render_vox_stage(spec: dict, sw: int, sh: int, lt: float, prog: float, is_li
     if vtype in ("photo_hero", "reveal_proof", "question_sonar"):
         hero = spec["hero"]
         oh, ow = hero.shape[:2]
+        cam = (spec.get("viz") or {}).get("cam", "zoom_in")
         if vtype == "reveal_proof":
             snap = 1.0 - (1.0 - min(1.0, lt / 0.42)) ** 3
             scale = 1.15 - 0.10 * snap + 0.05 * prog
@@ -668,9 +714,18 @@ def render_vox_stage(spec: dict, sw: int, sh: int, lt: float, prog: float, is_li
         elif vtype == "question_sonar":
             scale = 1.02 + 0.025 * math.sin(lt * 0.8)
             tx = 0.0
+        elif cam == "zoom_out":
+            scale = 1.13 - 0.11 * prog
+            tx = 0.0
+        elif cam == "pan_right":
+            scale = 1.07 + 0.03 * prog
+            tx = -24.0 + 48.0 * prog
+        elif cam == "pan_left":
+            scale = 1.07 + 0.03 * prog
+            tx = 24.0 - 48.0 * prog
         else:
             scale = 1.01 + 0.11 * prog
-            tx = -16.0 + 32.0 * prog
+            tx = -12.0 + 24.0 * prog
         M = np.array([[scale, 0.0, sw * 0.5 - (ow * 0.5 + tx) * scale],
                       [0.0, scale, sh * 0.5 - (oh * 0.5) * scale]], dtype=np.float32)
         frame = cv2.warpAffine(hero, M, (sw, sh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
