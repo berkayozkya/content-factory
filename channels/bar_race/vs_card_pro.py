@@ -1,36 +1,40 @@
 """
-Viral 7-Second 'Pause-to-Read' Turkish VS Comparison Card Engine (20M @DataStatsOfficial Formula!)
+Viral 6.5-Second 'Pause-to-Read' Turkish VS Comparison Card Engine (20M @DataStatsOfficial Formula!)
 (content-factory/channels/bar_race/vs_card_pro.py)
 
-Engineered for >180% retention & massive Turkish DM Shares / Comment Debates:
-  - Instant 0.0s hook: High-contrast warm cream editorial card + bold yellow pill 'KARŞILAŞTIRMA 2026'
-  - Two giant circular flags/badges side-by-side + 6 crisp high-stakes stat rows
-  - Ultra-tight 7.0s duration -> viewers naturally pause/loop 2-3 times to read all 6 rows & debate in comments!
-  - 100% Universal Safe Zone (x=64..924, y=148..1345) -> zero UI overlap on Shorts & Reels!
+Engineered for >180% retention & massive Turkish DM Shares / Comment Wars:
+  - 60 Curated High-Debate Matchups (Countries, Super Lig & UEFA Derbies, Car Brands, Tech/Gaming, Cities & NBA!)
+  - 100% Real Official Flags & Club/Brand Logos (Fail-Fast — ZERO silent fallbacks!)
+  - Animated 6 stat rows + punchy FINAL SCORE VERDICT PILL ('SKOR: 4 – 2 • KAZANAN: ...') to trigger comment debates!
+  - Tight 6.5s loop with punchy 132 BPM phonk-trap kick/hi-hat beat + ascending chimes + verdict chord!
+  - 100% Universal Safe Zone (x=64..924, y=140..1352) -> zero UI overlap on Shorts, Reels & TikTok!
 """
 import argparse
 import datetime
 import json
 import math
-import random
 import subprocess
 import sys
 import wave
 from pathlib import Path
-from typing import List, Tuple
+from typing import Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 CHANNEL_DIR = Path(__file__).resolve().parent
 FACTORY_DIR = CHANNEL_DIR.parent.parent
 if str(FACTORY_DIR / "design") not in sys.path:
     sys.path.insert(0, str(FACTORY_DIR / "design"))
+if str(CHANNEL_DIR) not in sys.path:
+    sys.path.insert(0, str(CHANNEL_DIR))
 
 from pro_ui import draw_centered_text, font
 from vps_codec import get_vcodec_args
+from vs_matchups_bank import VS_MATCHUPS
 
 FLAGS_DIR = FACTORY_DIR / "assets" / "flags"
+PACKS_DIR = FACTORY_DIR / "assets" / "packs"
 OUTPUT_DIR = FACTORY_DIR / "output" / "bar_race_pro"
 WORK_DIR = FACTORY_DIR / "work" / "bar_race_pro"
 STATE_FILE = WORK_DIR / "vs_card_history.json"
@@ -40,175 +44,41 @@ for _d in (OUTPUT_DIR, WORK_DIR):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-VS_MATCHUPS = [
-    {
-        "id": "tr_vs_de",
-        "title": "TÜRKİYE vs ALMANYA",
-        "sub": "2026 GÜÇ KARŞILAŞTIRMASI",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("ALMANYA", "de", (34, 38, 48)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "84.4 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "357.588 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$4.71 T", 1),
-            ("AKTİF ASKER", "355.200", "181.600", 0),
-            ("TANK SAYISI", "2.238", "296", 0),
-            ("YILLIK TURİST", "62.2 M", "34.8 M", 0),
-        ],
-        "cta": "SENCE HANGİ ÜLKE DAHA GÜÇLÜ? YORUMA YAZ!",
-    },
-    {
-        "id": "gs_vs_fb",
-        "title": "GALATASARAY vs FENERBAHÇE",
-        "sub": "TÜM ZAMANLAR REKABET TABLOSU",
-        "left": ("GALATASARAY", "club_gs", (206, 32, 46)),
-        "right": ("FENERBAHÇE", "club_fb", (22, 62, 162)),
-        "rows": [
-            ("SÜPER LİG (1959+)", "25 KUPA", "19 KUPA", 0),
-            ("TÜRKİYE KUPASI", "18 KUPA", "7 KUPA", 0),
-            ("AVRUPA KUPASI", "2 KUPA", "0 KUPA", 0),
-            ("DERBİ GALİBİYETİ", "129", "149", 1),
-            ("DERBİ GOLLERİ", "499 GOL", "543 GOL", 1),
-            ("STADYUM KAPASİTE", "53.978", "50.530", 0),
-        ],
-        "cta": "HANGİ TAKIM DAHA BÜYÜK? ARKADAŞINA GÖNDER!",
-    },
-    {
-        "id": "tr_vs_jp",
-        "title": "TÜRKİYE vs JAPONYA",
-        "sub": "2026 DEV KARŞILAŞTIRMA",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("JAPONYA", "jp", (196, 32, 62)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "123.7 M", 1),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "377.975 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$4.18 T", 1),
-            ("AKTİF ASKER", "355.200", "247.150", 0),
-            ("ORT. YAŞAM", "78.5 YIL", "84.8 YIL", 1),
-            ("YILLIK TURİST", "62.2 M", "36.9 M", 0),
-        ],
-        "cta": "HANGİ VERİ SENİ ŞAŞIRTTI? YORUMA YAZ!",
-    },
-    {
-        "id": "tr_vs_fr",
-        "title": "TÜRKİYE vs FRANSA",
-        "sub": "2026 GÜÇ KARŞILAŞTIRMASI",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("FRANSA", "fr", (36, 86, 206)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "68.4 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "551.695 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$3.21 T", 1),
-            ("AKTİF ASKER", "355.200", "200.000", 0),
-            ("TANK SAYISI", "2.238", "215", 0),
-            ("YILLIK TURİST", "62.2 M", "100.0 M", 1),
-        ],
-        "cta": "SENİN FAVORİN HANGİSİ? YORUMLARDA BULUŞALIM!",
-    },
-    {
-        "id": "tr_vs_it",
-        "title": "TÜRKİYE vs İTALYA",
-        "sub": "AKDENİZ DEVLERİ (2026)",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("İTALYA", "it", (28, 152, 84)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "58.9 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "301.340 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$2.38 T", 1),
-            ("AKTİF ASKER", "355.200", "165.500", 0),
-            ("TANK SAYISI", "2.238", "200", 0),
-            ("YILLIK TURİST", "62.2 M", "57.2 M", 0),
-        ],
-        "cta": "TURİST SAYISINI BİLİYOR MUYDUN? YORUMA YAZ!",
-    },
-    {
-        "id": "tr_vs_gb",
-        "title": "TÜRKİYE vs İNGİLTERE",
-        "sub": "2026 GÜÇ KARŞILAŞTIRMASI",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("İNGİLTERE", "gb", (32, 68, 178)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "68.9 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "243.610 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$3.64 T", 1),
-            ("AKTİF ASKER", "355.200", "184.860", 0),
-            ("TANK SAYISI", "2.238", "213", 0),
-            ("YILLIK TURİST", "62.2 M", "37.8 M", 0),
-        ],
-        "cta": "HANGİ RAKAM DAHA ÇARPICI? YORUMA YAZ!",
-    },
-    {
-        "id": "us_vs_cn",
-        "title": "ABD vs ÇİN",
-        "sub": "SÜPER GÜÇ YARIŞI (2026)",
-        "left": ("ABD", "us", (38, 92, 212)),
-        "right": ("ÇİN", "cn", (218, 36, 44)),
-        "rows": [
-            ("NÜFUS", "341 M", "1.410 M", 1),
-            ("EKONOMİ (GSYH)", "$29.2 T", "$18.5 T", 0),
-            ("SAVUNMA BÜTÇESİ", "$895 B", "$266 B", 0),
-            ("AKTİF ASKER", "1.33 M", "2.03 M", 1),
-            ("SAVAŞ UÇAĞI", "13.043", "3.309", 0),
-            ("ALTIN REZERVİ", "8.133 TON", "2.280 TON", 0),
-        ],
-        "cta": "2035'TE KİM LİDER OLUR? YORUMA YAZ!",
-    },
-    {
-        "id": "tr_vs_kr",
-        "title": "TÜRKİYE vs GÜNEY KORE",
-        "sub": "2026 KARŞILAŞTIRMASI",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("G. KORE", "kr", (42, 108, 224)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "51.7 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "100.210 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$1.87 T", 1),
-            ("AKTİF ASKER", "355.200", "600.000", 1),
-            ("İHRACAT", "$262 B", "$683 B", 1),
-            ("YILLIK TURİST", "62.2 M", "16.4 M", 0),
-        ],
-        "cta": "KARDEŞ ÜLKEYLE KIYASLAMA — YORUMA YAZ!",
-    },
-    {
-        "id": "tr_vs_es",
-        "title": "TÜRKİYE vs İSPANYA",
-        "sub": "2026 AKDENİZ YARIŞI",
-        "left": ("TÜRKİYE", "tr", (226, 36, 46)),
-        "right": ("İSPANYA", "es", (218, 132, 22)),
-        "rows": [
-            ("NÜFUS", "85.6 M", "48.8 M", 0),
-            ("YÜZÖLÇÜMÜ", "783.562 km²", "505.990 km²", 0),
-            ("EKONOMİ (GSYH)", "$1.34 T", "$1.73 T", 1),
-            ("AKTİF ASKER", "355.200", "133.280", 0),
-            ("TANK SAYISI", "2.238", "317", 0),
-            ("YILLIK TURİST", "62.2 M", "94.0 M", 1),
-        ],
-        "cta": "HANGİ ÜLKEDE YAŞAMAK İSTERSİN? YORUMA YAZ!",
-    },
-    {
-        "id": "ist_vs_lon",
-        "title": "İSTANBUL vs LONDRA",
-        "sub": "MEGA ŞEHİR KARŞILAŞTIRMASI",
-        "left": ("İSTANBUL", "tr", (226, 36, 46)),
-        "right": ("LONDRA", "gb", (32, 68, 178)),
-        "rows": [
-            ("NÜFUS", "15.9 M", "9.6 M", 0),
-            ("YÜZÖLÇÜMÜ", "5.461 km²", "1.572 km²", 0),
-            ("YILLIK TURİST", "23.0 M", "21.7 M", 0),
-            ("METRO HATTI", "11 HAT", "11 HAT", -1),
-            ("HAVALİMANI YOLCU", "118 M", "178 M", 1),
-            ("GÖKDELEN (150m+)", "68 ADET", "42 ADET", 0),
-        ],
-        "cta": "İSTANBUL MU LONDRA MI? ARKADAŞINA GÖNDER!",
-    },
-]
+CAT_HASHTAGS = {
+    "ülke": "#shorts #karşılaştırma #türkiye #istatistik #bilgi",
+    "futbol": "#shorts #futbol #karşılaştırma #süperlig #spor",
+    "otomobil": "#shorts #otomobil #araba #karşılaştırma #bilgi",
+    "teknoloji": "#shorts #teknoloji #karşılaştırma #bilgi #yapayzeka",
+    "oyun": "#shorts #oyun #gaming #karşılaştırma #teknoloji",
+    "şehir": "#shorts #istanbul #şehir #karşılaştırma #bilgi",
+    "nba": "#shorts #nba #basketbol #karşılaştırma #spor",
+}
 
 
-def _make_badge(label: str, iso2: str, rgb: Tuple[int, int, int], diam: int = 124) -> Image.Image:
-    club_p = FACTORY_DIR / "assets" / "packs" / "super_lig" / f"{iso2}.png" if iso2 else None
-    if club_p and club_p.exists():
+def resolve_badge_path(spec: str) -> Tuple[str, Path]:
+    """Resolves 'flag:tr' or '<pack>:<id>' to an exact bundled PNG path (fail-fast!)."""
+    if not spec or ":" not in spec:
+        raise FileNotFoundError(f"STRICT VS ASSET ERROR: Invalid badge spec '{spec}' (expected 'kind:code')")
+    kind, code = spec.split(":", 1)
+    if kind == "flag":
+        p = FLAGS_DIR / f"{code.lower()}.png"
+    else:
+        p = PACKS_DIR / kind / f"{code.lower()}.png"
+    if not p.exists():
+        raise FileNotFoundError(f"STRICT VS ASSET ERROR: Missing badge PNG '{p}' for spec '{spec}'")
+    return kind, p
+
+
+def _make_badge(label: str, spec: str, rgb: Tuple[int, int, int], diam: int = 114) -> Image.Image:
+    kind, p = resolve_badge_path(spec)
+    if kind == "flag":
+        im = Image.open(p).convert("RGB")
+        sw, sh = im.size
+        s = min(sw, sh)
+        im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2)).resize((diam, diam), Image.Resampling.LANCZOS).convert("RGBA")
+    else:
         im = Image.new("RGBA", (diam, diam), (250, 251, 254, 255))
-        logo = Image.open(club_p).convert("RGBA")
+        logo = Image.open(p).convert("RGBA")
         bbox = logo.getbbox()
         if bbox:
             logo = logo.crop(bbox)
@@ -218,13 +88,6 @@ def _make_badge(label: str, iso2: str, rgb: Tuple[int, int, int], diam: int = 12
         nw, nh = max(8, int(lw * sc)), max(8, int(lh * sc))
         logo = logo.resize((nw, nh), Image.Resampling.LANCZOS)
         im.alpha_composite(logo, dest=((diam - nw) // 2, (diam - nh) // 2))
-    elif iso2 and (FLAGS_DIR / f"{iso2}.png").exists():
-        im = Image.open(FLAGS_DIR / f"{iso2}.png").convert("RGB")
-        sw, sh = im.size
-        s = min(sw, sh)
-        im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2)).resize((diam, diam), Image.Resampling.LANCZOS).convert("RGBA")
-    else:
-        raise FileNotFoundError(f"STRICT ASSET ERROR: Missing VS badge PNG for '{label}' (iso2={iso2}) — silent fallback disabled!")
     mask = Image.new("L", (diam, diam), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, diam - 1, diam - 1], fill=255)
     im.putalpha(mask)
@@ -234,31 +97,69 @@ def _make_badge(label: str, iso2: str, rgb: Tuple[int, int, int], diam: int = 12
     return rim
 
 
+def _fit_font(d: ImageDraw.ImageDraw, txt: str, role: str, max_sz: int, max_w: int, min_sz: int = 15):
+    sz = max_sz
+    f = font(role, sz)
+    while sz > min_sz:
+        bb = d.textbbox((0, 0), txt, font=f)
+        if (bb[2] - bb[0]) <= max_w:
+            return f
+        sz -= 1
+        f = font(role, sz)
+    return f
+
+
 def synth_vs_beat(duration: float, seed: int) -> np.ndarray:
-    """Punchy 7-second viral trap/phonk-inspired rhythmic bass pulse + crisp stat pop chimes."""
-    n = int((duration + 0.2) * SR)
-    t = np.linspace(0, duration + 0.2, n, endpoint=False)
+    """Punchy 6.5s viral 132 BPM phonk-inspired bass kick + crisp hi-hat + 6 stat chimes + final score chord!"""
+    n = int((duration + 0.25) * SR)
     out = np.zeros(n, dtype=np.float64)
-    # 130 BPM crisp bass kick + hi-hat pulse
-    beat_sec = 60.0 / 130.0
-    for k in range(int(duration / beat_sec) + 1):
-        bt = k * beat_sec
+    rng = np.random.default_rng(seed + 19)
+
+    beat_sec = 60.0 / 132.0
+    # 132 BPM punchy sub-kick + crisp 8th-note hi-hat groove
+    for k in range(int(duration / (beat_sec * 0.5)) + 1):
+        bt = k * beat_sec * 0.5
         s0 = int(bt * SR)
         if s0 >= n:
             break
-        kn = min(n - s0, int(0.18 * SR))
-        tk = np.linspace(0, kn / SR, kn, endpoint=False)
-        f_kick = 135.0 * np.exp(-tk * 26.0) + 42.0
-        kick = np.sin(2 * np.pi * np.cumsum(f_kick) / SR) * np.exp(-tk * 16.0) * 0.55
-        out[s0 : s0 + kn] += kick
-    # 6 crisp stat-row pop chimes during 0.15s..1.35s
+        if k % 2 == 0:
+            kn = min(n - s0, int(0.18 * SR))
+            tk = np.linspace(0, kn / SR, kn, endpoint=False)
+            f_kick = 140.0 * np.exp(-tk * 28.0) + 44.0
+            kick = np.sin(2 * np.pi * np.cumsum(f_kick) / SR) * np.exp(-tk * 15.0) * 0.52
+            out[s0 : s0 + kn] += kick
+        # Crisp off-beat metallic hi-hat tick
+        hn = min(n - s0, int(0.032 * SR))
+        th = np.linspace(0, hn / SR, hn, endpoint=False)
+        noise = rng.normal(0.0, 1.0, hn)
+        hat = noise * np.exp(-th * 120.0) * (0.09 if k % 2 == 1 else 0.04)
+        out[s0 : s0 + hn] += hat
+
+    # 6 crisp ascending stat-row pop chimes during 0.14s..1.05s
     notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]
     for ri, nf in enumerate(notes):
-        s0 = int((0.16 + ri * 0.19) * SR)
+        s0 = int((0.14 + ri * 0.17) * SR)
         cn = min(n - s0, int(0.24 * SR))
+        if cn <= 0:
+            continue
         tc = np.linspace(0, cn / SR, cn, endpoint=False)
-        ch = (0.65 * np.sin(2 * np.pi * nf * tc) + 0.35 * np.sin(2 * np.pi * nf * 2.0 * tc)) * (1.0 - np.exp(-tc * 320.0)) * np.exp(-tc * 14.0) * 0.42
+        ch = (0.65 * np.sin(2 * np.pi * nf * tc) + 0.35 * np.sin(2 * np.pi * nf * 2.0 * tc)) * (1.0 - np.exp(-tc * 340.0)) * np.exp(-tc * 14.0) * 0.40
         out[s0 : s0 + cn] += ch
+
+    # Final Score Verdict triumphant chord punch at t = 1.45s!
+    s_v = int(1.45 * SR)
+    vn = min(n - s_v, int(0.55 * SR))
+    if vn > 0:
+        tv = np.linspace(0, vn / SR, vn, endpoint=False)
+        env = (1.0 - np.exp(-tv * 260.0)) * np.exp(-tv * 5.8)
+        chord = (
+            0.40 * np.sin(2 * np.pi * 523.25 * tv)
+            + 0.32 * np.sin(2 * np.pi * 659.25 * tv)
+            + 0.28 * np.sin(2 * np.pi * 783.99 * tv)
+            + 0.22 * np.sin(2 * np.pi * 1046.50 * tv)
+        ) * env * 0.50
+        out[s_v : s_v + vn] += chord
+
     peak = float(np.max(np.abs(out))) + 1e-9
     return (out / peak) * 0.88
 
@@ -277,15 +178,32 @@ def main():
     idx = int(st.get("idx", 0))
     if args.matchup != "auto":
         found = [i for i, m in enumerate(VS_MATCHUPS) if m["id"] == args.matchup]
-        if found:
-            idx = found[0]
+        if not found:
+            raise ValueError(f"Unknown VS matchup id: '{args.matchup}'")
+        idx = found[0]
     m = VS_MATCHUPS[idx % len(VS_MATCHUPS)]
-    st["idx"] = (idx + 1) % len(VS_MATCHUPS)
-    STATE_FILE.write_text(json.dumps(st, indent=2), encoding="utf-8")
+    if args.matchup == "auto":
+        st["idx"] = (idx + 1) % len(VS_MATCHUPS)
+        STATE_FILE.write_text(json.dumps(st, indent=2), encoding="utf-8")
 
-    duration = 7.0
+    duration = 6.5
     n_frames = int(round(duration * FPS))
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    # Compute exact match score across the 6 rows!
+    l_pts = sum(1 for _, _, _, w in m["rows"] if w == 0)
+    r_pts = sum(1 for _, _, _, w in m["rows"] if w == 1)
+    l_name, l_spec, l_rgb = m["left"]
+    r_name, r_spec, r_rgb = m["right"]
+    if l_pts > r_pts:
+        verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  KAZANAN: {l_name}"
+        verdict_rgb = l_rgb
+    elif r_pts > l_pts:
+        verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  KAZANAN: {r_name}"
+        verdict_rgb = r_rgb
+    else:
+        verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  BERABERE — SEN SEÇ!"
+        verdict_rgb = (24, 28, 36)
 
     # Warm cream high-contrast editorial canvas (20M @DataStatsOfficial aesthetic!)
     rng = np.random.default_rng(idx * 91 + 7)
@@ -301,73 +219,80 @@ def main():
 
     ov0 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d0 = ImageDraw.Draw(ov0)
-    # Bright Yellow Pill Header (y=148..206)
-    d0.rounded_rectangle([cx - 240, 146, cx + 240, 202], radius=28, fill=(*yellow, 255), outline=(*ink, 255), width=3)
-    draw_centered_text(d0, cx, 160, m["sub"], font("ui_bold", 23), (*ink, 255))
+    # Bright Yellow Pill Header (y=138..190)
+    d0.rounded_rectangle([cx - 250, 138, cx + 250, 190], radius=26, fill=(*yellow, 255), outline=(*ink, 255), width=3)
+    f_sub = _fit_font(d0, m["sub"], "ui_bold", 22, 470, min_sz=16)
+    draw_centered_text(d0, cx, 151, m["sub"], f_sub, (*ink, 255))
 
-    # Header Team Badges + VS Circle (y=220..420)
-    l_name, l_iso, l_rgb = m["left"]
-    r_name, r_iso, r_rgb = m["right"]
-    b_left = _make_badge(l_name, l_iso, l_rgb, diam=118)
-    b_right = _make_badge(r_name, r_iso, r_rgb, diam=118)
+    # Header Team Badges + VS Circle (y=204..382)
+    b_left = _make_badge(l_name, l_spec, l_rgb, diam=110)
+    b_right = _make_badge(r_name, r_spec, r_rgb, diam=110)
     lx_c, rx_c = card_x + 175, card_x + card_w - 175
-    base.alpha_composite(b_left, dest=(lx_c - b_left.width // 2, 224))
-    base.alpha_composite(b_right, dest=(rx_c - b_right.width // 2, 224))
+    base.alpha_composite(b_left, dest=(lx_c - b_left.width // 2, 204))
+    base.alpha_composite(b_right, dest=(rx_c - b_right.width // 2, 204))
 
-    d0.rounded_rectangle([lx_c - 140, 366, lx_c + 140, 412], radius=16, fill=(*l_rgb, 255))
-    draw_centered_text(d0, lx_c, 376, l_name, font("display", 26), (255, 255, 255, 255))
-    d0.rounded_rectangle([rx_c - 140, 366, rx_c + 140, 412], radius=16, fill=(*r_rgb, 255))
-    draw_centered_text(d0, rx_c, 376, r_name, font("display", 26), (255, 255, 255, 255))
-    d0.ellipse([cx - 44, 258, cx + 44, 346], fill=(*ink, 255), outline=(*yellow, 255), width=4)
-    draw_centered_text(d0, cx, 281, "VS", font("display", 38), (*yellow, 255))
+    d0.rounded_rectangle([lx_c - 144, 336, lx_c + 144, 382], radius=16, fill=(*l_rgb, 255))
+    f_ln = _fit_font(d0, l_name, "display", 25, 266, min_sz=16)
+    draw_centered_text(d0, lx_c, 346, l_name, f_ln, (255, 255, 255, 255))
+    d0.rounded_rectangle([rx_c - 144, 336, rx_c + 144, 382], radius=16, fill=(*r_rgb, 255))
+    f_rn = _fit_font(d0, r_name, "display", 25, 266, min_sz=16)
+    draw_centered_text(d0, rx_c, 346, r_name, f_rn, (255, 255, 255, 255))
 
-    # Bottom CTA pill cleanly inside Safe Zone (y=1264..1340)
-    d0.rounded_rectangle([card_x, 1264, card_x + card_w, 1340], radius=38, fill=(*ink, 255))
-    draw_centered_text(d0, cx, 1288, m["cta"], font("ui_bold", 23), (*yellow, 255))
+    d0.ellipse([cx - 42, 236, cx + 42, 320], fill=(*ink, 255), outline=(*yellow, 255), width=4)
+    draw_centered_text(d0, cx, 260, "VS", font("display", 34), (*yellow, 255))
+
+    # Bottom CTA Pill inside Safe Zone (y=1278..1350)
+    d0.rounded_rectangle([card_x, 1278, card_x + card_w, 1350], radius=36, fill=(*ink, 246))
+    f_cta = _fit_font(d0, m["cta"], "ui_bold", 22, card_w - 44, min_sz=15)
+    draw_centered_text(d0, cx, 1301, m["cta"], f_cta, (*yellow, 255))
     base.alpha_composite(ov0)
 
-    # Pre-render each of the 6 crisp comparison row layers (y=440..1220 -> 124px per row!)
+    # Pre-render 6 animated stat row sprites (y=402..1146 -> 6 rows x 122px pitch!)
     row_layers = []
-    f_metric = font("mono", 22)
-    f_val = font("display", 38)
-    for ri, (metric, v_l, v_r, win_side) in enumerate(m["rows"]):
-        ry = 442 + ri * 130
-        rim = Image.new("RGBA", (W, 114), (0, 0, 0, 0))
+    for ri, (metric, lv, rv, win_i) in enumerate(m["rows"]):
+        ry = 402 + ri * 122
+        rim = Image.new("RGBA", (W, 108), (0, 0, 0, 0))
         dr = ImageDraw.Draw(rim)
-        dr.rounded_rectangle([card_x, 4, card_x + card_w, 110], radius=22, fill=(255, 255, 255, 250), outline=(212, 206, 196, 255), width=2)
-        # Center metric pill
-        dr.rounded_rectangle([cx - 138, 28, cx + 138, 84], radius=16, fill=(242, 236, 224, 255), outline=(206, 198, 186, 255), width=2)
-        draw_centered_text(dr, cx, 44, metric, f_metric, (*ink, 235))
-        # Left & right values (winner highlighted in bold emerald!)
-        lc = (*win_green, 255) if win_side == 0 else (*ink, 215)
-        rc = (*win_green, 255) if win_side == 1 else (*ink, 215)
-        draw_centered_text(dr, card_x + 150, 34, v_l, f_val, lc)
-        draw_centered_text(dr, card_x + card_w - 150, 34, v_r, f_val, rc)
+        dr.rounded_rectangle([card_x, 2, card_x + card_w, 104], radius=22, fill=(255, 255, 255, 252), outline=(216, 210, 198, 255), width=2)
+        dr.rounded_rectangle([cx - 122, 26, cx + 122, 80], radius=14, fill=(242, 237, 226, 255), outline=(206, 198, 184, 255), width=2)
+        f_met = _fit_font(dr, metric, "ui_bold", 20, 226, min_sz=13)
+        draw_centered_text(dr, cx, 42, metric, f_met, (68, 66, 62, 255))
+
+        lc = (*win_green, 255) if win_i == 0 else (*ink, 235)
+        rc = (*win_green, 255) if win_i == 1 else (*ink, 235)
+        f_lv = _fit_font(dr, lv, "display", 32, 256, min_sz=19)
+        f_rv = _fit_font(dr, rv, "display", 32, 256, min_sz=19)
+        draw_centered_text(dr, card_x + 150, 34, lv, f_lv, lc)
+        draw_centered_text(dr, card_x + card_w - 150, 34, rv, f_rv, rc)
         row_layers.append((ry, rim))
+
+    # Pre-render Final Score Verdict Pill sprite (pops cleanly at t=1.45s at y=1148..1224!)
+    verdict_im = Image.new("RGBA", (W, 84), (0, 0, 0, 0))
+    dv = ImageDraw.Draw(verdict_im)
+    dv.rounded_rectangle([card_x, 4, card_x + card_w, 76], radius=22, fill=(*verdict_rgb, 255), outline=(*yellow, 255), width=4)
+    f_verd = _fit_font(dv, verdict_txt, "display", 30, card_w - 48, min_sz=18)
+    draw_centered_text(dv, cx, 22, verdict_txt, f_verd, (255, 255, 255, 255))
 
     raw_mp4 = WORK_DIR / f"vs_{m['id']}_raw.mp4"
     cmd = [
         "ffmpeg", "-y", "-nostdin", "-loglevel", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS),
-        "-i", "pipe:0",
-        *get_vcodec_args(),
-        "-pix_fmt", "yuv420p",
-        str(raw_mp4),
+        "-i", "pipe:0", *get_vcodec_args(), "-pix_fmt", "yuv420p", str(raw_mp4),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    print(f"[VS Comparison Card 7s | {m['id']}] Rendering 60 FPS ({duration:.1f}s)...")
+    print(f"[VS Comparison Card 6.5s | {m['id']}] Rendering 60 FPS ({duration:.1f}s, {verdict_txt})...")
     try:
         for fi in range(n_frames):
             t_s = fi / float(FPS)
             canvas = base.copy()
             for ri, (ry, rim) in enumerate(row_layers):
-                rt = t_s - (0.14 + ri * 0.19)
+                rt = t_s - (0.12 + ri * 0.17)
                 if rt <= 0:
                     continue
-                p = min(1.0, rt / 0.22)
+                p = min(1.0, rt / 0.20)
                 e = 1.0 - (1.0 - p) ** 3
-                y_off = int((1.0 - e) * 26)
+                y_off = int((1.0 - e) * 24)
                 if e >= 0.99:
                     canvas.alpha_composite(rim, dest=(0, ry))
                 else:
@@ -375,11 +300,26 @@ def main():
                     a = tmp.split()[3].point(lambda px: int(px * e))
                     tmp.putalpha(a)
                     canvas.alpha_composite(tmp, dest=(0, ry + y_off))
-            # Subtle bottom progress bar (7s loop indicator inside Safe Zone!)
+
+            # Pop Final Score Verdict Pill at t=1.45s!
+            vt = t_s - 1.45
+            if vt > 0:
+                vp = min(1.0, vt / 0.22)
+                ve = 1.0 - (1.0 - vp) ** 3
+                vy_off = int((1.0 - ve) * 20)
+                if ve >= 0.99:
+                    canvas.alpha_composite(verdict_im, dest=(0, 1146))
+                else:
+                    vtmp = verdict_im.copy()
+                    va = vtmp.split()[3].point(lambda px: int(px * ve))
+                    vtmp.putalpha(va)
+                    canvas.alpha_composite(vtmp, dest=(0, 1146 + vy_off))
+
+            # Crisp bottom progress bar (6.5s loop indicator inside Safe Zone, y=1246..1256!)
             ovp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             dp = ImageDraw.Draw(ovp)
-            dp.rounded_rectangle([card_x, 1236, card_x + card_w, 1246], radius=5, fill=(20, 22, 28, 32))
-            dp.rounded_rectangle([card_x, 1236, int(card_x + card_w * (t_s / duration)), 1246], radius=5, fill=(*l_rgb, 245))
+            dp.rounded_rectangle([card_x, 1246, card_x + card_w, 1256], radius=5, fill=(20, 22, 28, 32))
+            dp.rounded_rectangle([card_x, 1246, int(card_x + card_w * (t_s / duration)), 1256], radius=5, fill=(*verdict_rgb, 245))
             canvas.alpha_composite(ovp)
             bgr = np.asarray(canvas.convert("RGB"), dtype=np.uint8)[:, :, ::-1]
             proc.stdin.write(bgr.tobytes())
@@ -410,16 +350,14 @@ def main():
         ],
         check=True,
     )
-    dyn_title = f"{m['title']} (2026) — Hangisi Daha Güçlü? #shorts"[:96]
-    dyn_caption = (
-        f"{m['title']} 2026 karşılaştırması! {m['cta']}\n\n"
-        f"#shorts #karşılaştırma #türkiye #istatistik #bilgi"
-    )
+    tags = CAT_HASHTAGS.get(m.get("category", "ülke"), CAT_HASHTAGS["ülke"])
+    dyn_title = f"{m['title']} — Hangisi Kazandı? ({l_pts}–{r_pts}) #shorts"[:96]
+    dyn_caption = f"{m['title']} karşılaştırması! {m['cta']}\n\n{tags}"
     out_mp4.with_suffix(".meta.json").write_text(
-        json.dumps({"title": dyn_title, "caption": dyn_caption, "matchup": m["id"]}, indent=2, ensure_ascii=False),
+        json.dumps({"title": dyn_title, "caption": dyn_caption, "matchup": m["id"], "category": m.get("category", "")}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"[VS Comparison Card 7s | {m['id']}] DONE ({duration:.1f}s) -> {out_mp4}")
+    print(f"[VS Comparison Card 6.5s | {m['id']}] DONE ({duration:.1f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":

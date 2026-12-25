@@ -60,6 +60,7 @@ def check_py_compile() -> None:
         "channels/physics/07_perfect_loop_asmr.py",
         "channels/bar_race/bar_race_pro.py",
         "channels/bar_race/vs_card_pro.py",
+        "channels/bar_race/vs_matchups_bank.py",
         "channels/english/daily_english_pro.py",
         "channels/english/english_viral_modes.py",
         "channels/english/idioms_bank.py",
@@ -177,8 +178,6 @@ def check_bar_race_all_datasets() -> None:
 def check_vs_cards() -> None:
     import vs_card_pro as vs
 
-    flags_dir = ROOT / "assets" / "flags"
-    sl_dir = ROOT / "assets" / "packs" / "super_lig"
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
 
     seen_ids = set()
@@ -188,32 +187,32 @@ def check_vs_cards() -> None:
             err("VS_CARD", f"Duplicate matchup id: {mid}")
         seen_ids.add(mid)
         for side in ("left", "right"):
-            name, iso2, rgb = m[side]
-            if not iso2:
-                err("VS_CARD", f"{mid}.{side} ('{name}'): iso2 is None (generic fallback!)")
-            else:
-                has_f = (flags_dir / f"{iso2.lower()}.png").exists()
-                has_c = (sl_dir / f"{iso2.lower()}.png").exists()
-                if not (has_f or has_c):
-                    err("VS_CARD", f"{mid}.{side} ('{name}'): missing badge PNG for '{iso2}'")
-            bb = probe.textbbox((0, 0), name, font=font("display", 26))
+            name, spec, rgb = m[side]
+            try:
+                kind, p = vs.resolve_badge_path(spec)
+                with Image.open(p) as im:
+                    if min(im.size) < 32:
+                        err("VS_CARD", f"{mid}.{side}: badge PNG too small {im.size}")
+            except Exception as ex:
+                err("VS_CARD", f"{mid}.{side} ('{name}'): {ex}")
+            bb = probe.textbbox((0, 0), name, font=font("display", 16))
             if (bb[2] - bb[0]) > 268:
-                err("VS_CARD", f"{mid}.{side}: name '{name}' too wide ({bb[2]-bb[0]}px > 268px)")
+                err("VS_CARD", f"{mid}.{side}: name '{name}' too wide even at 16px ({bb[2]-bb[0]}px > 268px)")
         if len(m["rows"]) != 6:
             err("VS_CARD", f"{mid}: expected 6 rows, got {len(m['rows'])}")
         for metric, lv, rv, win_i in m["rows"]:
             if win_i not in (-1, 0, 1):
                 err("VS_CARD", f"{mid}/{metric}: invalid winner index {win_i}")
-            bb_m = probe.textbbox((0, 0), metric, font=font("ui_bold", 21))
-            if (bb_m[2] - bb_m[0]) > 218:
-                err("VS_CARD", f"{mid}: metric '{metric}' overflows center pill ({bb_m[2]-bb_m[0]}px > 218px)")
+            bb_m = probe.textbbox((0, 0), metric, font=font("ui_bold", 13))
+            if (bb_m[2] - bb_m[0]) > 226:
+                err("VS_CARD", f"{mid}: metric '{metric}' overflows center pill even at 13px ({bb_m[2]-bb_m[0]}px)")
             for val in (lv, rv):
-                bb_v = probe.textbbox((0, 0), val, font=font("display", 32))
-                if (bb_v[2] - bb_v[0]) > 255:
-                    err("VS_CARD", f"{mid}/{metric}: value '{val}' too wide ({bb_v[2]-bb_v[0]}px > 255px)")
-        bb_cta = probe.textbbox((0, 0), m["cta"], font=font("ui_bold", 22))
+                bb_v = probe.textbbox((0, 0), val, font=font("display", 19))
+                if (bb_v[2] - bb_v[0]) > 256:
+                    err("VS_CARD", f"{mid}/{metric}: value '{val}' too wide even at 19px ({bb_v[2]-bb_v[0]}px)")
+        bb_cta = probe.textbbox((0, 0), m["cta"], font=font("ui_bold", 15))
         if (bb_cta[2] - bb_cta[0]) > 820:
-            err("VS_CARD", f"{mid}: CTA too wide ({bb_cta[2]-bb_cta[0]}px > 820px)")
+            err("VS_CARD", f"{mid}: CTA too wide even at 15px ({bb_cta[2]-bb_cta[0]}px > 820px)")
     print(f"  [3/6] VS Comparison Cards: {len(vs.VS_MATCHUPS)} matchups x 6 rows audited")
 
 
