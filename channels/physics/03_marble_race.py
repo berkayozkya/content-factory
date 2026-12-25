@@ -590,14 +590,32 @@ def main():
                                 celebration = VictoryCelebration(W // 2, 680, seed=ep * 431 + 19)
                                 sound_events.append((t_sec, "win", 523.25))
 
-            # Critically-damped smooth spring camera tracking lead pack (zero jitter!)
+            # Responsive Safe-Zone camera (view_top=300..view_bot=1170): ALWAYS keeps lead marble inside frame!
             ys_sorted = sorted((m["y"] for m in marbles), reverse=True)
-            focus_y = ys_sorted[0] * 0.72 + ys_sorted[1] * 0.28
-            target_cam = max(0.0, min(finish_y - 1040.0, focus_y - 830.0))
-            stiff, damp = 28.0, 10.5
+            lead_y = ys_sorted[0]
+            second_y = ys_sorted[1] if len(ys_sorted) > 1 else lead_y
+            max_cam = max(0.0, finish_y - (view_bot - 150.0))  # Keeps finish line cleanly at y=1020 (zero empty void below!)
+            if finished_order:
+                target_cam = max_cam
+            else:
+                # Follow leader tightly (88% weight) centered at screen y=680 so obstacles below & pack above stay visible!
+                focus_y = lead_y * 0.88 + second_y * 0.12
+                target_cam = max(0.0, min(max_cam, focus_y - 680.0))
+            stiff, damp = 48.0, 14.0
             cam_ay = stiff * (target_cam - cam_y) - damp * cam_vy
             cam_vy += cam_ay * dt
             cam_y += cam_vy * dt
+            # Hard safety clamp: leading marble can NEVER escape top or bottom of Safe-Zone viewport!
+            if not finished_order:
+                min_cam_for_lead = lead_y - (view_bot - 140.0)
+                max_cam_for_lead = lead_y - (view_top + 110.0)
+                if cam_y < min_cam_for_lead:
+                    cam_y = min_cam_for_lead
+                    cam_vy = max(cam_vy, 0.0)
+                elif cam_y > max_cam_for_lead:
+                    cam_y = max_cam_for_lead
+                    cam_vy = min(cam_vy, 0.0)
+            cam_y = max(0.0, min(max_cam, cam_y))
 
             frame = bg_base.copy()
             play = frame.copy()

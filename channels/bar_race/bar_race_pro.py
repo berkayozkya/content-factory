@@ -164,19 +164,58 @@ def draw_soft_card_light(canvas: Image.Image, box, radius=18, fill=(255, 255, 25
     canvas.alpha_composite(ov)
 
 
+CLUB_BADGE_SPECS = {
+    "club_gs":  ("GS",  (214, 24, 34),  (248, 198, 22), "halves",  (255, 255, 255)),
+    "club_fb":  ("FB",  (16, 48, 132),  (248, 206, 24), "stripes", (255, 255, 255)),
+    "club_bjk": ("BJK", (18, 20, 26),   (242, 245, 250), "stripes", (255, 255, 255)),
+    "club_ts":  ("TS",  (138, 18, 56),  (58, 176, 242), "halves",  (255, 255, 255)),
+    "club_bur": ("BUR", (18, 142, 66),  (244, 248, 245), "stripes", (255, 255, 255)),
+    "club_ibk": ("İBK", (236, 108, 22), (18, 42, 98),   "halves",  (255, 255, 255)),
+}
+
+
+def _make_club_crest_badge(code: str, diameter: int) -> Image.Image:
+    """Renders a razor-sharp 4x supersampled circular Turkish club crest with authentic kit colors & monogram."""
+    abbr, c1, c2, pat, txt_c = CLUB_BADGE_SPECS[code]
+    ss = 4
+    s = diameter * ss
+    im = Image.new("RGBA", (s, s), (*c1, 255))
+    d = ImageDraw.Draw(im)
+    if pat == "halves":
+        d.rectangle([s // 2, 0, s, s], fill=(*c2, 255))
+    else:
+        n_st = 5
+        sw_st = s / float(n_st)
+        for k in range(n_st):
+            d.rectangle([int(k * sw_st), 0, int((k + 1) * sw_st) + 1, s], fill=(*(c1 if k % 2 == 0 else c2), 255))
+    # Subtle dark center pill behind monogram so 2-3 letters pop crisply over stripes!
+    pad_y = int(s * 0.28)
+    d.rounded_rectangle([int(s * 0.10), pad_y, int(s * 0.90), s - pad_y], radius=int(s * 0.16), fill=(12, 16, 24, 208))
+    f_sz = int(s * (0.34 if len(abbr) <= 2 else 0.27))
+    f_m = font("display", f_sz)
+    bb = d.textbbox((0, 0), abbr, font=f_m)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    d.text(((s - tw) // 2 - bb[0], (s - th) // 2 - bb[1]), abbr, font=f_m, fill=(*txt_c, 255))
+    im = im.resize((diameter, diameter), Image.Resampling.LANCZOS)
+    return im
+
+
 def preload_flag_badges(iso2_codes: List[str], diameter: int) -> Dict[str, Image.Image]:
-    """Pre-renders razor-sharp circular RGBA country flag badges with crisp white rim."""
+    """Pre-renders razor-sharp circular RGBA country flag OR club crest badges with crisp white rim."""
     badges = {}
     for code in sorted(set(iso2_codes)):
-        p = FLAGS_DIR / f"{code}.png"
-        if p.exists():
-            im = Image.open(p).convert("RGB")
-            sw, sh = im.size
-            s = min(sw, sh)
-            im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2))
-            im = im.resize((diameter, diameter), Image.Resampling.LANCZOS).convert("RGBA")
+        if code in CLUB_BADGE_SPECS:
+            im = _make_club_crest_badge(code, diameter)
         else:
-            im = Image.new("RGBA", (diameter, diameter), (70, 130, 220, 255))
+            p = FLAGS_DIR / f"{code}.png"
+            if p.exists():
+                im = Image.open(p).convert("RGB")
+                sw, sh = im.size
+                s = min(sw, sh)
+                im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2))
+                im = im.resize((diameter, diameter), Image.Resampling.LANCZOS).convert("RGBA")
+            else:
+                im = Image.new("RGBA", (diameter, diameter), (70, 130, 220, 255))
         mask = Image.new("L", (diameter, diameter), 0)
         ImageDraw.Draw(mask).ellipse([0, 0, diameter - 1, diameter - 1], fill=255)
         im.putalpha(mask)

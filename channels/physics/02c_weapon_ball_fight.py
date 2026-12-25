@@ -565,12 +565,23 @@ def main():
                 blit_sprite(frame, f["sprite"], f["mask"], fx, fy)
                 if f["flash"] > 0.1:
                     cv2.circle(frame, (fx, fy), int(f["r"] + 3), (255, 255, 255), 6, cv2.LINE_AA)
-                # Iconic Earclacks BIG LIVE HP NUMBER right inside each fighter ball!
-                hp_s = str(f["hp"])
-                cv2.circle(frame, (fx, fy), 25, (14, 18, 28), -1, cv2.LINE_AA)
-                cv2.circle(frame, (fx, fy), 25, f["bgr"], 3, cv2.LINE_AA)
-                ts_sz, _ = cv2.getTextSize(hp_s, cv2.FONT_HERSHEY_DUPLEX, 0.72, 2)
-                cv2.putText(frame, hp_s, (fx - ts_sz[0] // 2, fy + ts_sz[1] // 2), cv2.FONT_HERSHEY_DUPLEX, 0.72, (255, 255, 255), 2, cv2.LINE_AA)
+                # Keep club/country emblem 100% UNOBSTRUCTED: outer HP ring arc + floating HP badge ABOVE ball!
+                hp_frac = max(0.0, min(1.0, f["hp"] / float(f["max_hp"])))
+                hp_arc_bgr = (64, 215, 92) if hp_frac > 0.5 else ((42, 185, 255) if hp_frac > 0.25 else (62, 62, 250))
+                cv2.ellipse(frame, (fx, fy), (int(f["r"] + 4), int(f["r"] + 4)), 0, -90, -90 + int(360 * hp_frac), hp_arc_bgr, 4, cv2.LINE_AA)
+
+                hp_s = f"{f['hp']}"
+                ts_sz, _ = cv2.getTextSize(hp_s, cv2.FONT_HERSHEY_DUPLEX, 0.62, 2)
+                pw_h = max(24, ts_sz[0] // 2 + 10)
+                ph_h = 14
+                # Float cleanly above the ball (or below if hugging top arena wall) so logo is NEVER covered!
+                by = fy - int(f["r"]) - 20
+                if by - ph_h < int(AY1) + 6:
+                    by = fy + int(f["r"]) + 20
+                bx = max(int(AX1) + pw_h + 6, min(int(AX2) - pw_h - 6, fx))
+                cv2.rectangle(frame, (bx - pw_h, by - ph_h), (bx + pw_h, by + ph_h), (18, 22, 32), -1, cv2.LINE_AA)
+                cv2.rectangle(frame, (bx - pw_h, by - ph_h), (bx + pw_h, by + ph_h), f["bgr"], 2, cv2.LINE_AA)
+                cv2.putText(frame, hp_s, (bx - ts_sz[0] // 2, by + ts_sz[1] // 2), cv2.FONT_HERSHEY_DUPLEX, 0.62, (255, 255, 255), 2, cv2.LINE_AA)
 
             alive_sp = []
             for sp in sparks:

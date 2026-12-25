@@ -83,32 +83,32 @@
     "GS": {
       "short": "GALATASARAY",
       "full": "Galatasaray",
-      "iso2": "tr"
+      "iso2": "club_gs"
     },
     "FB": {
       "short": "FENERBAHÇE",
       "full": "Fenerbahçe",
-      "iso2": "tr"
+      "iso2": "club_fb"
     },
     "BJK": {
       "short": "BEŞİKTAŞ",
       "full": "Beşiktaş",
-      "iso2": "tr"
+      "iso2": "club_bjk"
     },
     "TS": {
       "short": "TRABZONSPOR",
       "full": "Trabzonspor",
-      "iso2": "tr"
+      "iso2": "club_ts"
     },
     "BUR": {
       "short": "BURSASPOR",
       "full": "Bursaspor",
-      "iso2": "tr"
+      "iso2": "club_bur"
     },
     "IBK": {
       "short": "BAŞAKŞEHİR",
       "full": "Başakşehir",
-      "iso2": "tr"
+      "iso2": "club_ibk"
     }
   },
   "data": {
