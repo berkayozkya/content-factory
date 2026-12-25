@@ -294,6 +294,10 @@ def check_physics_packs_and_simulations() -> None:
         if rinfo["source"] is not None:
             if rinfo["source"] not in bp.PACKS or len(bp.PACKS[rinfo["source"]]["fighters"]) < 8:
                 err("MARBLE_RACE", f"Race pack '{rpk}' invalid source '{rinfo['source']}'")
+    # Verify visual renderer in main() uses identical obs_t obstacle clock as physics (zero ghost-bounce phase desync!)
+    src_03_main = (ROOT / "channels" / "physics" / "03_marble_race.py").read_text(encoding="utf-8").split("def main():", 1)[1]
+    if "math.sin(t_sec * freq" in src_03_main or "wspd * t_sec" in src_03_main:
+        err("MARBLE_RACE", "Renderer in main() uses t_sec instead of obs_t for moving gates/spinners (causes ghost bounces!)")
     course = mod_03.build_course()
     ok_marbles = 0
     for s in range(200, 208):

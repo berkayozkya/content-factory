@@ -408,6 +408,10 @@ def step_physics_sim(
                 if dot < 0:
                     m["vx"] -= 1.72 * dot * nx
                     m["vy"] -= 1.72 * dot * ny
+                    on_screen = (cam_y is None) or (view_top - 24.0 <= (my - cam_y) <= view_bot + 24.0)
+                    if on_screen and hit_ref is not None and sound_events is not None and melody is not None:
+                        hit_ref[0] += 1
+                        sound_events.append((ev_t, "note", melody[hit_ref[0] % len(melody)]))
 
         # 5) Sliding Gates WITH REAL HORIZONTAL GATE VELOCITY!
         for x1, y1, x2, y2, gvx in gate_segs:
@@ -425,6 +429,18 @@ def step_physics_sim(
                     m["vy"] -= 1.65 * dot * ny
                     # Transfer subtle horizontal friction from moving gate
                     m["vx"] += gvx * 0.25
+                    on_screen = (cam_y is None) or (view_top - 24.0 <= (my - cam_y) <= view_bot + 24.0)
+                    if on_screen and hit_ref is not None and sound_events is not None and melody is not None:
+                        hit_ref[0] += 1
+                        sound_events.append((ev_t, "note", melody[hit_ref[0] % len(melody)]))
+
+        # Post-obstacle wall clamp (prevents spinners/gates from ever shoving a marble outside side walls!)
+        if m["x"] < TRACK_L + MARBLE_R:
+            m["x"] = TRACK_L + MARBLE_R
+            m["vx"] = abs(m["vx"]) * 0.78
+        elif m["x"] > TRACK_R - MARBLE_R:
+            m["x"] = TRACK_R - MARBLE_R
+            m["vx"] = -abs(m["vx"]) * 0.78
 
     # 6) Elastic Marble-vs-Marble Collisions (e=0.84)
     n_m = len(marbles)
@@ -462,7 +478,7 @@ def dry_run_finish_time(seed: int, course: dict) -> Optional[float]:
             "vy": rng.uniform(0, 40),
         })
     dt = 1.0 / FPS
-    substeps = 6
+    substeps = 8
     sub_dt = dt / substeps
     for f_i in range(int(78.0 * FPS)):
         t_sec = f_i * dt
@@ -597,23 +613,24 @@ def main():
     raw_mp4 = WORK_DIR / f"f03_v3_{pack_key}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
     dt = 1.0 / FPS
-    substeps = 6
+    substeps = 8
     sub_dt = dt / substeps
 
     # Pre-schedule 3 crisp countdown ticks during the 2.0s locked-gate hook!
     for k, gt in enumerate((0.25, 0.90, 1.55)):
         sound_events.append((gt, "tick", 660.0 + k * 140.0))
 
-    print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({total_video_dur:.1f}s, 2s gate hook + finish at ~{pred_fin + hold_gate:.1f}s)...")
+    print(f"[03 Marble Race 480Hz | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({total_video_dur:.1f}s, 2s gate hook + finish at ~{pred_fin + hold_gate:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
+            # Single canonical obstacle clock used identically by BOTH physics solver & renderer (ZERO phase desync!)
+            obs_t = max(0.0, (f_i - gate_frames) * dt)
 
             if f_i >= gate_frames:
-                sim_t = (f_i - gate_frames) * dt
                 for _ in range(substeps):
                     step_physics_sim(
-                        marbles, course, sim_t, sub_dt, rng,
+                        marbles, course, obs_t, sub_dt, rng,
                         sound_events, melody, hit_ref, sparks, vfx_rng,
                         cam_y=cam_y, audio_t=t_sec, view_top=view_top, view_bot=view_bot,
                     )
@@ -691,7 +708,7 @@ def main():
             for gy, half_w, amp_x, freq, ph in course["gates"]:
                 sy = int(gy - cam_y)
                 if view_top - 40 < sy < view_bot + 40:
-                    gx = W / 2.0 + math.sin(t_sec * freq + ph) * amp_x
+                    gx = W / 2.0 + math.sin(obs_t * freq + ph) * amp_x
                     cv2.line(play, (int(gx - half_w), sy), (int(gx + half_w), sy), gate_bgr, 18, cv2.LINE_AA)
                     cv2.circle(play, (int(gx - half_w), sy), 10, (255, 255, 255), -1, cv2.LINE_AA)
                     cv2.circle(play, (int(gx + half_w), sy), 10, (255, 255, 255), -1, cv2.LINE_AA)
@@ -699,7 +716,7 @@ def main():
             for sx, sy, slen, wspd, ph in course["spinners"]:
                 sc_y = int(sy - cam_y)
                 if view_top - 210 < sc_y < view_bot + 210:
-                    ang = ph + wspd * t_sec
+                    ang = ph + wspd * obs_t
                     for off in (0.0, math.pi * 0.5):
                         a = ang + off
                         p1 = (int(sx - math.cos(a) * slen), int(sc_y - math.sin(a) * slen))
