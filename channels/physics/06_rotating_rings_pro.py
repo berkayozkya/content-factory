@@ -1,15 +1,16 @@
 """
-Physics Format #6 (PRO v2): 30-40 Rotating Rings Escape — Single Ball, 100% Organic 480 Hz Physics!
+Physics Format #6 (PRO v3): 1,000–2,000 Rotating Rings Escape — Single Ball, 720 Hz O(1) Real Physics!
 (content-factory/channels/physics/06_rotating_rings_pro.py)
 
-Locked to User Specs (Themes A 'obsidian' & C 'cyber'):
-  - Clean Minimal PRO HUD: NO top eyebrow pill, NO bottom 3-col telemetry card!
-    Bold 2-line title + massive 30-40 ring neon arena + standout bottom comment CTA!
-  - LOTS of concentric neon rings (30 / 35 / 40 rings — auto-rotated per episode!)
-  - SINGLE glowing comet ball with lush silky trail & cascading musical harp/marimba chimes!
-  - 4 Hypnotic Ring Choreographies (--pattern alternating | spiral_wave | harmonic | random)
-  - 100% REAL organic physics (ZERO fake gap-widening cheat!) at 480 Hz (8 substeps/frame),
-    pre-selected via bit-for-bit deterministic dry-run to shatter ALL rings cleanly in 42-78s!
+Upgraded to User Specs (Themes A 'obsidian' & C 'cyber'):
+  - MASSIVE viral scale: 1,000 / 1,500 / 2,000 REAL concentric neon rings (auto-rotated per episode!)
+    with smooth inward conveyor zoom (~80 razor-thin crystal-clear rings visible in the vortex at once,
+    fresh outer rings seamlessly streaming in until the final collapse down to 0!).
+  - SINGLE glowing comet ball with silky continuous tapered neon ribbon trail (zero dotted gaps!)
+    + expanding neon shockwave rings on ring shatters!
+  - Ascending musical harp/marimba pentatonic glissando rising smoothly from 0% -> 100% + rich shatter thump!
+  - Full Stadium VictoryCelebration finale (golden sunburst rays, crown, fireworks, confetti, exact escape time!).
+  - 100% REAL organic physics at 720 Hz (12 substeps/frame) — O(1) active-ring collision queue!
 """
 import argparse
 import colorsys
@@ -19,21 +20,23 @@ from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw
 
 from physics_core import (
     FPS,
     H,
-    MELODIES,
     OUTPUT_DIR,
     SR,
     W,
     WORK_DIR,
+    VictoryCelebration,
     apply_fast_bloom,
     build_theme_backdrop,
     build_theme_hud_overlay,
+    draw_centered_text,
+    font,
     next_episode,
     open_nvenc_pipe,
-    stamp_center_banner,
     synth_explosion_chord,
     synth_marimba_note,
     synth_victory_fanfare,
@@ -42,19 +45,27 @@ from physics_core import (
 )
 
 CX, CY = W // 2, 775
-R_INNER = 68.0
-R_OUTER = 415.0
-BALL_R = 13.5
-GRAVITY = 980.0
+R_INNER = 96.0
+R_OUTER = 446.0
+RING_GAP = 4.6
+BALL_R = 13.0
+GRAVITY = 1040.0
 
 PATTERNS = ["spiral_lock", "spiral_tight", "spiral_wide"]
-RING_COUNTS = [32, 36, 40]
+RING_COUNTS = [1000, 1500, 2000]
 
 CTA_LIST = [
     "HOW MANY SECONDS TO ESCAPE ALL {N} RINGS? COMMENT!",
     "WAIT FOR THE FINAL RING SHATTER!",
     "CAN ONE BALL REALLY BREAK ALL {N} RINGS?",
-    "WATCH THE LAST 3 RINGS — PURE TENSION!",
+    "WATCH UNTIL THE LAST RING — PURE SATISFACTION!",
+]
+
+# Lush 3-octave ascending pentatonic harp/marimba scale (C3 -> C6)
+ASCENDING_HARP = [
+    196.00, 220.00, 261.63, 293.66, 329.63,
+    392.00, 440.00, 523.25, 587.33, 659.25,
+    783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98,
 ]
 
 
@@ -63,71 +74,117 @@ def angle_in_gap(angle_deg: float, gap_center_deg: float, gap_half_deg: float) -
     return abs(diff) <= gap_half_deg
 
 
-def build_rings(n_rings: int, pattern: str, theme: str, rng: random.Random) -> List[dict]:
+def synth_shatter_thump(freq: float) -> np.ndarray:
+    """Crisp crystalline shatter + soft warm sub-bass punch."""
+    dur = 0.28
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n, endpoint=False)
+    sub = np.sin(2 * np.pi * (92.0 * np.exp(-t * 9.0) + 46.0) * t) * np.exp(-t * 16.0)
+    bell = (
+        0.55 * np.sin(2 * np.pi * freq * t)
+        + 0.30 * np.sin(2 * np.pi * freq * 1.5 * t)
+        + 0.15 * np.sin(2 * np.pi * freq * 2.0 * t)
+    ) * (1.0 - np.exp(-t * 320.0)) * np.exp(-t * 11.0)
+    return 0.45 * sub + 0.72 * bell
+
+
+def make_escape_trophy_sprite(n_rings: int, escape_sec: float, accent_rgb: Tuple[int, int, int], radius: int = 114) -> Tuple[np.ndarray, np.ndarray]:
+    """Renders a crisp golden victory medallion displaying exact ring count & escape time."""
+    sz = radius * 2 + 8
+    im = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = sz // 2
+    d.ellipse([4, 4, sz - 5, sz - 5], fill=(22, 28, 46, 255), outline=(255, 212, 64, 255), width=8)
+    d.ellipse([16, 16, sz - 17, sz - 17], fill=(*accent_rgb, 48), outline=(255, 236, 140, 220), width=3)
+    draw_centered_text(d, c, c - 48, f"{escape_sec:.1f}s", font("display", 56), (255, 230, 96, 255))
+    draw_centered_text(d, c, c + 18, f"{n_rings:,} RINGS", font("mono", 22), (245, 248, 255, 245))
+    arr = np.asarray(im, dtype=np.float32)
+    return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
+
+
+def build_rings_counter_pill(rem_rings: int, accent_rgb: Tuple[int, int, int]) -> Tuple[np.ndarray, np.ndarray]:
+    """Crisp Google Fonts PIL glass pill for RINGS LEFT (replaces raw cv2.putText box)."""
+    pw, ph = 390, 62
+    im = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([2, 2, pw - 3, ph - 3], radius=31, fill=(14, 22, 38, 232), outline=(*accent_rgb, 235), width=2)
+    draw_centered_text(d, pw // 2, 15, f"RINGS LEFT: {rem_rings:,}", font("mono", 28), (255, 255, 255, 255))
+    arr = np.asarray(im, dtype=np.float32)
+    return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
+
+
+def make_vortex_spec(n_rings: int, pattern: str, theme: str, rng: random.Random) -> dict:
     """
-    Builds 32-40 tightly-packed concentric neon rings with 100% ORDERED, ZERO-CHAOS
-    hypnotic choreographies that NEVER scramble into visual noise!
+    O(1) parametric 1,000-2,000 ring vortex spec:
+      - Ultra-dense razor-sharp concentric rings (~80 to 125 visible simultaneously!).
+      - Invariant spiral curvature (step_deg scales with ring_gap) so 1,000, 1,500 & 2,000 rings
+        ALL produce an unmistakable viral spiral & finish organically in ~26-40s!
     """
-    rings = []
-    step_r = (R_OUTER - R_INNER) / float(max(1, n_rings - 1))
     base_ang = rng.uniform(0.0, 360.0)
     spin_dir = 1.0 if rng.random() < 0.5 else -1.0
 
+    # Pack ultra-dense concentric rings visually on screen for 1,500 / 2,000 ring editions!
+    ring_gap = 4.4 if n_rings <= 1100 else (3.4 if n_rings <= 1650 else 2.8)
+    scale_f = 1000.0 / float(max(500, n_rings))
+
+    if pattern == "spiral_tight":
+        step_deg = 2.05 * scale_f
+        speed = 66.0 * spin_dir
+        gap_half = 33.5
+    elif pattern == "spiral_wide":
+        step_deg = 1.35 * scale_f
+        speed = 56.0 * spin_dir
+        gap_half = 32.5
+    else:  # spiral_lock
+        step_deg = 1.70 * scale_f
+        speed = 62.0 * spin_dir
+        gap_half = 33.5
+
+    # Precompute vivid rainbow BGR palette for all N rings (smooth multi-cycle neon gradient!)
+    colors: List[Tuple[int, int, int]] = []
+    hue_cycles = max(2.5, n_rings / 260.0)
     for i in range(n_rings):
-        r = R_INNER + i * step_r
         frac = i / float(max(1, n_rings - 1))
-
         if theme == "cyber":
-            hue = (0.26 + frac * 0.44) % 1.0
+            hue = (0.28 + (frac * hue_cycles) % 1.0 * 0.55) % 1.0
         else:
-            hue = (0.50 + frac * 0.50) % 1.0
+            hue = (0.52 + frac * hue_cycles) % 1.0
         rf, gf, bf = colorsys.hsv_to_rgb(hue, 0.92, 1.0)
+        colors.append((int(bf * 255), int(gf * 255), int(rf * 255)))
 
-        gap_half = 28.0 - frac * 9.5  # crisp ordered gap opening (28 deg inside -> 18.5 deg outside)
+    return {
+        "n_rings": n_rings,
+        "ring_gap": ring_gap,
+        "base_ang": base_ang,
+        "spin_dir": spin_dir,
+        "step_deg": step_deg,
+        "speed": speed,
+        "gap_half": gap_half,
+        "colors": colors,
+        "first_alive": 0,
+        "r_front": R_INNER,
+        "rot_deg": 0.0,
+    }
 
-        if pattern == "spiral_tight":
-            # Tighter locked galaxy spiral (9.5 deg step) — 100% constant speed, zero chaos!
-            angle = (base_ang + i * 9.5 * spin_dir) % 360.0
-            speed = 54.0 * spin_dir
-        elif pattern == "spiral_wide":
-            # Sweeping wide galaxy spiral (5.5 deg step) — 100% constant speed, zero chaos!
-            angle = (base_ang + i * 5.5 * spin_dir) % 360.0
-            speed = 56.0 * spin_dir
-        else:  # spiral_lock (locked user favorite!)
-            # Classic locked galaxy spiral (7.5 deg step) — 100% constant speed, zero chaos!
-            angle = (base_ang + i * 7.5 * spin_dir) % 360.0
-            speed = 54.0 * spin_dir
-        wave_amp, wave_freq, wave_phase = 0.0, 0.0, 0.0
 
-        rings.append({
-            "r": r,
-            "base_angle": angle,
-            "angle": angle,
-            "speed": speed,
-            "wave_amp": wave_amp,
-            "wave_freq": wave_freq,
-            "wave_phase": wave_phase,
-            "gap_half": gap_half,
-            "color": (int(bf * 255), int(gf * 255), int(rf * 255)),
-            "alive": True,
-        })
-    return rings
+def ring_gap_angle(vortex: dict, idx: int) -> float:
+    return (vortex["base_ang"] + idx * vortex["step_deg"] * vortex["spin_dir"] + vortex["rot_deg"]) % 360.0
 
 
 def simulate_step(
-    ball: dict, rings: List[dict], t_sec: float, sub_dt: float, rng: random.Random,
-    sound_events=None, melody=None, sparks=None, vfx_rng=None, stats=None,
+    ball: dict, vortex: dict, t_sec: float, sub_dt: float, rng: random.Random,
+    sound_events=None, sparks=None, shockwaves=None, vfx_rng=None, stats=None,
 ):
-    for rg in rings:
-        if rg["alive"]:
-            if rg["wave_amp"] > 0.0:
-                rg["angle"] = (
-                    rg["base_angle"]
-                    + rg["speed"] * t_sec
-                    + rg["wave_amp"] * math.sin(rg["wave_freq"] * t_sec - rg["wave_phase"])
-                ) % 360.0
-            else:
-                rg["angle"] = (rg["angle"] + rg["speed"] * sub_dt) % 360.0
+    n_rings = vortex["n_rings"]
+    vortex["rot_deg"] = (vortex["rot_deg"] + vortex["speed"] * sub_dt) % 360.0
+
+    # Smooth conveyor pull: whenever rings shatter and expand the inner chamber, the remaining
+    # stack glides gracefully back inward toward R_INNER so outer rings stream in seamlessly!
+    if vortex["first_alive"] < n_rings and vortex["r_front"] > R_INNER:
+        excess = vortex["r_front"] - R_INNER
+        # Slightly stronger pull if a massive chain pushes past 260px so active ring stays centered!
+        pull_v = min(680.0, excess * (4.6 if vortex["r_front"] > 260.0 else 2.8))
+        vortex["r_front"] = max(R_INNER, vortex["r_front"] - pull_v * sub_dt)
 
     ball["vy"] += GRAVITY * sub_dt
     ball["x"] += ball["vx"] * sub_dt
@@ -138,47 +195,60 @@ def simulate_step(
     dist = math.hypot(dx, dy)
     ang_deg = math.degrees(math.atan2(dy, dx)) % 360.0
 
-    active = next((rg for rg in rings if rg["alive"]), None)
-    if active is not None:
-        limit_r = active["r"] - BALL_R
+    fi = vortex["first_alive"]
+    if fi < n_rings:
+        active_r = vortex["r_front"]
+        limit_r = active_r - BALL_R
         if dist >= limit_r and dist > 1e-6:
-            if angle_in_gap(ang_deg, active["angle"], active["gap_half"]):
-                # Ball slipped organically through the spinning door!
-                if dist >= active["r"] - BALL_R * 0.25:
-                    active["alive"] = False
+            g_ang = ring_gap_angle(vortex, fi)
+            if angle_in_gap(ang_deg, g_ang, vortex["gap_half"]):
+                # Ball slipped organically through the spinning spiral door -> SHATTER RING!
+                if dist >= active_r - BALL_R * 0.45:
+                    col_b = vortex["colors"][fi]
+                    vortex["first_alive"] = fi + 1
+                    vortex["r_front"] = active_r + vortex["ring_gap"]
                     if stats is not None:
                         stats["broken"] += 1
-                        stats["shake"] = min(15.0, stats["shake"] + 9.0)
-                    is_last = all(not rg["alive"] for rg in rings)
-                    if sound_events is not None and melody is not None and stats is not None:
-                        freq = melody[(stats["bounces"] + 2) % len(melody)] * 1.5
-                        sound_events.append((t_sec, "win" if is_last else "break", freq))
-                    if sparks is not None and vfx_rng is not None:
-                        step_deg = 10 if active["r"] < 260 else 7
+                        stats["shake"] = min(13.0, stats["shake"] + 1.8)
+                    is_last = (vortex["first_alive"] >= n_rings)
+                    if sound_events is not None and stats is not None:
+                        prog_f = min(1.0, stats["broken"] / float(max(1, n_rings)))
+                        base_i = int(prog_f * (len(ASCENDING_HARP) - 4))
+                        note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + (stats["broken"] % 4))]
+                        sound_events.append((t_sec, "win" if is_last else "break", note_f))
+                    # Expanding neon shockwave ring (throttled cleanly during mega-chains!)
+                    if shockwaves is not None and stats is not None:
+                        if is_last or (t_sec - stats.get("last_sw_t", -1.0)) >= 0.16:
+                            stats["last_sw_t"] = t_sec
+                            shockwaves.append([CX, CY, active_r, active_r + 115.0, 0.34, 0.34, col_b])
+                    # Luminous ring shatter sparks (capped cleanly so 60-ring chains stay silky 60 FPS!)
+                    if sparks is not None and vfx_rng is not None and len(sparks) < 260:
+                        step_deg = 24 if not is_last else 8
                         for deg in range(0, 360, step_deg):
-                            rad = math.radians(deg)
-                            sp = vfx_rng.uniform(140, 560)
+                            rad = math.radians(deg + vfx_rng.uniform(-6, 6))
+                            sp = vfx_rng.uniform(150, 520)
                             sparks.append([
-                                CX + math.cos(rad) * active["r"],
-                                CY + math.sin(rad) * active["r"],
-                                math.cos(rad) * sp, math.sin(rad) * sp - 90.0,
-                                0.72, 0.72, active["color"],
+                                CX + math.cos(rad) * active_r,
+                                CY + math.sin(rad) * active_r,
+                                math.cos(rad) * sp, math.sin(rad) * sp - 70.0,
+                                0.56, 0.56, col_b,
                             ])
             else:
-                # Crisp elastic ring bounce with natural angular energy sustain!
+                # Crisp elastic ring bounce with organic escalating speed (+1.8% per bounce)!
                 nx, ny = dx / dist, dy / dist
                 ball["x"] = CX + nx * limit_r
                 ball["y"] = CY + ny * limit_r
                 dot = ball["vx"] * nx + ball["vy"] * ny
                 if dot > 0:
-                    # Clean escalating speed boost (+2% speed every bounce -> viral BouncyBall tension!)
                     tx, ty = -ny, nx
-                    ring_tan_v = math.radians(active["speed"]) * active["r"] * 0.03
-                    ball["vx"] = (ball["vx"] - 2.0 * dot * nx) * 1.02 + tx * ring_tan_v
-                    ball["vy"] = (ball["vy"] - 2.0 * dot * ny) * 1.02 + ty * ring_tan_v
+                    ring_tan_v = math.radians(vortex["speed"]) * active_r * 0.04
+                    ball["vx"] = (ball["vx"] - 2.0 * dot * nx) * 1.018 + tx * ring_tan_v
+                    ball["vy"] = (ball["vy"] - 2.0 * dot * ny) * 1.018 + ty * ring_tan_v
                     spd = math.hypot(ball["vx"], ball["vy"])
-                    max_spd = 1380.0
-                    min_spd = 780.0
+                    # Smooth escalating speed ceiling so late-game slashes feel electric!
+                    prog_f = (stats["broken"] / float(max(1, n_rings))) if stats else 0.0
+                    max_spd = 1280.0 + 420.0 * prog_f
+                    min_spd = 860.0 + 200.0 * prog_f
                     if spd > max_spd:
                         ball["vx"] *= max_spd / spd
                         ball["vy"] *= max_spd / spd
@@ -186,44 +256,47 @@ def simulate_step(
                         ball["vx"] *= min_spd / max(1.0, spd)
                         ball["vy"] *= min_spd / max(1.0, spd)
                     if stats is not None:
-                        if sound_events is not None and melody is not None:
-                            sound_events.append((t_sec, "note", melody[stats["bounces"] % len(melody)]))
+                        if sound_events is not None:
+                            base_i = int(prog_f * (len(ASCENDING_HARP) - 4))
+                            note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + (stats["bounces"] % 4))]
+                            sound_events.append((t_sec, "note", note_f))
                         stats["bounces"] += 1
-                    ball["hue"] = (ball["hue"] + 0.025) % 1.0
-                    if sparks is not None and vfx_rng is not None:
-                        ix, iy = CX + nx * active["r"], CY + ny * active["r"]
-                        for _s in range(7):
+                    ball["hue"] = (ball["hue"] + 0.022) % 1.0
+                    if sparks is not None and vfx_rng is not None and len(sparks) < 260:
+                        ix, iy = CX + nx * active_r, CY + ny * active_r
+                        col_b = vortex["colors"][fi]
+                        for _s in range(6):
                             a_s = math.atan2(-ny, -nx) + vfx_rng.uniform(-1.0, 1.0)
-                            sp = vfx_rng.uniform(140, 440)
-                            sparks.append([ix, iy, math.cos(a_s) * sp, math.sin(a_s) * sp, 0.34, 0.34, active["color"]])
+                            sp = vfx_rng.uniform(140, 420)
+                            sparks.append([ix, iy, math.cos(a_s) * sp, math.sin(a_s) * sp, 0.30, 0.30, col_b])
     else:
-        # Escaped all rings -> bounce freely inside outer screen walls during victory hold!
-        if ball["x"] < 55 or ball["x"] > W - 55:
+        # Escaped all rings -> bounce freely inside Safe-Zone screen walls during victory hold!
+        if ball["x"] < 75 or ball["x"] > W - 75:
             ball["vx"] = -ball["vx"]
-            ball["x"] = max(55.0, min(W - 55.0, ball["x"]))
-        if ball["y"] < 330 or ball["y"] > 1470:
+            ball["x"] = max(75.0, min(W - 75.0, ball["x"]))
+        if ball["y"] < 340 or ball["y"] > 1340:
             ball["vy"] = -ball["vy"]
-            ball["y"] = max(330.0, min(1470.0, ball["y"]))
+            ball["y"] = max(340.0, min(1340.0, ball["y"]))
 
 
-def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 82.0) -> Optional[float]:
+def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 55.0) -> Optional[float]:
     rng = random.Random(seed)
-    rings = build_rings(n_rings, pattern, theme, rng)
+    vortex = make_vortex_spec(n_rings, pattern, theme, rng)
     ball = {
-        "x": CX + rng.uniform(-16.0, 16.0),
-        "y": CY - rng.uniform(10.0, 26.0),
-        "vx": rng.choice([-1.0, 1.0]) * rng.uniform(340.0, 490.0),
-        "vy": -rng.uniform(180.0, 320.0),
+        "x": CX + rng.uniform(-18.0, 18.0),
+        "y": CY - rng.uniform(12.0, 28.0),
+        "vx": rng.choice([-1.0, 1.0]) * rng.uniform(420.0, 580.0),
+        "vy": -rng.uniform(220.0, 360.0),
         "hue": 0.35 if theme == "cyber" else 0.55,
     }
     stats = {"broken": 0, "bounces": 0, "shake": 0.0}
     dt = 1.0 / FPS
-    sub_steps = 8
+    sub_steps = 12
     sub_dt = dt / sub_steps
     for f_i in range(int(max_sec * FPS)):
         t_sec = f_i * dt
         for _ in range(sub_steps):
-            simulate_step(ball, rings, t_sec, sub_dt, rng, stats=stats)
+            simulate_step(ball, vortex, t_sec, sub_dt, rng, stats=stats)
         if stats["broken"] >= n_rings:
             return t_sec
     return None
@@ -232,51 +305,51 @@ def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_s
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--theme", choices=["obsidian", "cyber", "random", "auto"], default="random")
-    parser.add_argument("--rings", type=int, default=0, help="Ring count (0 = auto 32/36/40)")
+    parser.add_argument("--rings", type=int, default=0, help="Ring count (0 = auto 1000/1500/2000)")
     parser.add_argument("--pattern", choices=PATTERNS + ["random"], default="random")
     args, _ = parser.parse_known_args()
 
     ep, base_seed, ts, theme = next_episode("rotating_rings_en", args.theme)
-    n_rings = args.rings if args.rings >= 12 else RING_COUNTS[ep % len(RING_COUNTS)]
+    n_rings = args.rings if args.rings >= 100 else RING_COUNTS[ep % len(RING_COUNTS)]
     pattern = args.pattern if args.pattern in PATTERNS else PATTERNS[ep % len(PATTERNS)]
 
-    # Pre-select 100% organic escape seed finishing in crisp viral 22..38s window!
+    # Pre-select 100% organic escape seed finishing in crisp viral 24..42s window!
     sim_seed, pred_fin = base_seed, None
     for off in range(80):
         tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=44.0)
-        if tf is not None and 22.0 <= tf <= 38.0:
+        if tf is not None and 24.0 <= tf <= 42.0:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
         for off in range(80):
-            tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=76.0)
-            if tf is not None and 18.0 <= tf <= 72.0:
+            tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=68.0)
+            if tf is not None and 18.0 <= tf <= 64.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, f"No organic escape seed found for rings={n_rings}, pattern={pattern}"
 
-    hold_end = 3.2
+    hold_end = 3.6
     duration = round(pred_fin + hold_end, 2)
     n_frames = int(math.ceil(duration * FPS))
 
     # Bit-for-bit deterministic replay of sim_seed!
     rng = random.Random(sim_seed)
     vfx_rng = random.Random(sim_seed + 777)
-    rings = build_rings(n_rings, pattern, theme, rng)
+    vortex = make_vortex_spec(n_rings, pattern, theme, rng)
     ball = {
-        "x": CX + rng.uniform(-16.0, 16.0),
-        "y": CY - rng.uniform(10.0, 26.0),
-        "vx": rng.choice([-1.0, 1.0]) * rng.uniform(340.0, 490.0),
-        "vy": -rng.uniform(180.0, 320.0),
+        "x": CX + rng.uniform(-18.0, 18.0),
+        "y": CY - rng.uniform(12.0, 28.0),
+        "vx": rng.choice([-1.0, 1.0]) * rng.uniform(420.0, 580.0),
+        "vy": -rng.uniform(220.0, 360.0),
         "hue": 0.35 if theme == "cyber" else 0.55,
     }
 
-    cta_txt = CTA_LIST[ep % len(CTA_LIST)].replace("{N}", str(n_rings))
+    cta_txt = CTA_LIST[ep % len(CTA_LIST)].replace("{N}", f"{n_rings:,}")
     bg_base = build_theme_backdrop(theme, seed=base_seed)
     hud_bgr, hud_a = build_theme_hud_overlay(
         theme=theme,
         eyebrow="",
-        title_l1=f"{n_rings} SPEED-UP RINGS",
+        title_l1=f"{n_rings:,} ROTATING RINGS",
         title_l2="EVERY BOUNCE = +2% SPEED!",
         footer_cta=cta_txt,
         show_telemetry=False,
@@ -287,67 +360,111 @@ def main():
     inv_hud_rows = 1.0 - hud_a[hud_rows]
 
     accent_rgb = (74, 255, 142) if theme == "cyber" else (56, 217, 255)
-    trail = []
+    ring_bgr = (accent_rgb[2], accent_rgb[1], accent_rgb[0])
+    trail: List[Tuple[float, float, Tuple[int, int, int]]] = []
     sparks = []
+    shockwaves = []  # [cx, cy, r0, r1, ttl, max_ttl, bgr]
     sound_events = []
-    melody = MELODIES[ep % len(MELODIES)]
-    stats = {"broken": 0, "bounces": 0, "shake": 0.0}
+    stats = {"broken": 0, "bounces": 0, "shake": 0.0, "last_sw_t": -1.0}
     escape_t = None
+    celebration = None
+    win_sprite = None
+    pill_cache = None
+    pill_key = -1
 
-    raw_mp4 = WORK_DIR / f"f06_v2_{n_rings}r_{pattern}_{theme}_ep{ep}_raw.mp4"
+    raw_mp4 = WORK_DIR / f"f06_v3_{n_rings}r_{pattern}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
     dt = 1.0 / FPS
-    sub_steps = 8
+    sub_steps = 12
     sub_dt = dt / sub_steps
-    ring_thick = 5 if n_rings <= 34 else 4
 
-    print(f"[06 Rotating Rings PRO v2 | {n_rings} rings | {pattern} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, escape at ~{pred_fin:.1f}s)...")
+    print(f"[06 Rotating Rings PRO v3 | {n_rings:,} rings | {pattern} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, escape at ~{pred_fin:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
             for _ in range(sub_steps):
-                simulate_step(ball, rings, t_sec, sub_dt, rng, sound_events, melody, sparks, vfx_rng, stats)
+                simulate_step(ball, vortex, t_sec, sub_dt, rng, sound_events, sparks, shockwaves, vfx_rng, stats)
                 if escape_t is None and stats["broken"] >= n_rings:
                     escape_t = t_sec
+                    celebration = VictoryCelebration(CX, 720, seed=ep * 613 + 7)
+                    win_sprite = make_escape_trophy_sprite(n_rings, escape_t, accent_rgb, radius=114)
+                    stats["shake"] = 18.0
 
             frame = bg_base.copy()
             sh = stats["shake"]
             sx = int(vfx_rng.uniform(-sh, sh)) if sh > 0.5 else 0
             sy = int(vfx_rng.uniform(-sh, sh)) if sh > 0.5 else 0
-            stats["shake"] = max(0.0, sh - 52.0 * dt)
+            stats["shake"] = max(0.0, sh - 54.0 * dt)
 
-            # Draw all remaining concentric neon rings + bright white gap-edge pearls on the active innermost ring!
-            first_alive_drawn = False
-            for rg in rings:
-                if not rg["alive"]:
-                    continue
-                ri = int(round(rg["r"]))
-                a1 = rg["angle"] + rg["gap_half"]
-                a2 = rg["angle"] + 360.0 - rg["gap_half"]
-                thick = ring_thick + 2 if not first_alive_drawn else ring_thick
-                cv2.ellipse(frame, (CX + sx, CY + sy), (ri, ri), 0, a1, a2, rg["color"], thick, cv2.LINE_AA)
-                if not first_alive_drawn:
-                    first_alive_drawn = True
-                    # Bright luminous door-edge markers so viewer's eye locks onto the active escape gap!
+            # Draw visible concentric razor-sharp neon rings (~80 to 125 rings inside R_OUTER at once,
+            # streaming seamlessly inward from the 1,000-2,000 ring stack with smooth outer-rim fade-in!)
+            fi = vortex["first_alive"]
+            r0 = vortex["r_front"]
+            rgap = vortex["ring_gap"]
+            gap_h = vortex["gap_half"]
+            colors = vortex["colors"]
+            base_thick = 2 if rgap >= 3.3 else 1
+            max_vis = min(n_rings, fi + int((R_OUTER - r0) / rgap) + 2)
+            for idx in range(fi, max_vis):
+                r_cur = r0 + (idx - fi) * rgap
+                if r_cur > R_OUTER:
+                    break
+                ri = int(round(r_cur))
+                g_ang = ring_gap_angle(vortex, idx)
+                a1 = g_ang + gap_h
+                a2 = g_ang + 360.0 - gap_h
+                col = colors[idx]
+                if r_cur > R_OUTER - 32.0:
+                    fade = max(0.0, (R_OUTER - r_cur) / 32.0)
+                    col = (int(col[0] * fade), int(col[1] * fade), int(col[2] * fade))
+                thick = 4 if idx == fi else base_thick
+                cv2.ellipse(frame, (CX + sx, CY + sy), (ri, ri), 0, a1, a2, col, thick, cv2.LINE_AA)
+                if idx == fi:
+                    # Bright luminous door-edge pearls on active innermost escape ring!
                     for edge_a in (a1, a2):
                         rad = math.radians(edge_a)
                         ex = int(CX + sx + math.cos(rad) * ri)
                         ey = int(CY + sy + math.sin(rad) * ri)
                         cv2.circle(frame, (ex, ey), 5, (255, 255, 255), -1, cv2.LINE_AA)
 
-            # Silky glowing comet trail for the single ball!
+            # Expanding neon shockwave rings on ring shatters!
+            alive_sw = []
+            for sw in shockwaves:
+                sw[4] -= dt
+                if sw[4] > 0:
+                    prog = 1.0 - (sw[4] / sw[5])
+                    cur_r = int(sw[2] + (sw[3] - sw[2]) * (1.0 - (1.0 - prog) ** 2))
+                    al = (sw[4] / sw[5]) ** 1.3
+                    cv2.circle(frame, (int(sw[0]) + sx, int(sw[1]) + sy), max(8, cur_r), tuple(int(c * al) for c in sw[6]), max(2, int(6 * al)), cv2.LINE_AA)
+                    alive_sw.append(sw)
+            shockwaves = alive_sw
+
+            # Silky continuous tapered neon comet ribbon (ZERO beaded dot gaps!)
             rf, gf, bf = colorsys.hsv_to_rgb(ball["hue"], 0.90, 1.0)
             bcol = (int(bf * 255), int(gf * 255), int(rf * 255))
-            trail.append((int(ball["x"]), int(ball["y"]), bcol))
-            if len(trail) > 32:
+            trail.append((ball["x"], ball["y"], bcol))
+            if len(trail) > 30:
                 trail.pop(0)
-            for ti, (tx, ty, tc) in enumerate(trail):
-                frac = (ti + 1) / float(len(trail))
-                cv2.circle(frame, (tx + sx, ty + sy), max(2, int(BALL_R * frac * 0.85)), tuple(int(c * frac * 0.58) for c in tc), -1, cv2.LINE_AA)
+            n_tr = len(trail)
+            for ti in range(1, n_tr):
+                frac = ti / float(n_tr)
+                p1 = (int(trail[ti - 1][0]) + sx, int(trail[ti - 1][1]) + sy)
+                p2 = (int(trail[ti][0]) + sx, int(trail[ti][1]) + sy)
+                tc = trail[ti][2]
+                # Soft outer glow ribbon + bright inner comet core
+                glow_c = tuple(int(c * (frac ** 1.4) * 0.78) for c in tc)
+                w_out = max(2, int(BALL_R * 1.55 * frac))
+                cv2.line(frame, p1, p2, glow_c, w_out, cv2.LINE_AA)
+                if frac > 0.35:
+                    core_c = tuple(int(min(255, c * 0.55 + 145) * frac) for c in tc)
+                    cv2.line(frame, p1, p2, core_c, max(1, int(BALL_R * 0.62 * frac)), cv2.LINE_AA)
 
-            cv2.circle(frame, (int(ball["x"]) + sx, int(ball["y"]) + sy), int(round(BALL_R)), bcol, -1, cv2.LINE_AA)
-            cv2.circle(frame, (int(ball["x"]) + sx, int(ball["y"]) + sy), int(round(BALL_R)), (255, 255, 255), 3, cv2.LINE_AA)
+            # Radiant Comet Ball Head
+            bx_i, by_i = int(ball["x"]) + sx, int(ball["y"]) + sy
+            cv2.circle(frame, (bx_i, by_i), int(round(BALL_R)), bcol, -1, cv2.LINE_AA)
+            cv2.circle(frame, (bx_i, by_i), int(round(BALL_R * 0.48)), (255, 255, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, (bx_i, by_i), int(round(BALL_R)), (255, 255, 255), 2, cv2.LINE_AA)
 
             # Ring shatter sparks!
             alive_sp = []
@@ -358,23 +475,41 @@ def main():
                 sp[4] -= dt
                 if sp[4] > 0:
                     al = sp[4] / sp[5]
-                    cv2.circle(frame, (int(sp[0]) + sx, int(sp[1]) + sy), max(2, int(6 * al)), tuple(int(c * al) for c in sp[6]), -1, cv2.LINE_AA)
+                    cv2.circle(frame, (int(sp[0]) + sx, int(sp[1]) + sy), max(2, int(5 * al)), tuple(int(c * al) for c in sp[6]), -1, cv2.LINE_AA)
                     alive_sp.append(sp)
             sparks = alive_sp
 
-            frame = apply_fast_bloom(frame, strength=0.42)
+            frame = apply_fast_bloom(frame, strength=0.40)
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
 
-            # Live remaining rings countdown right inside Safe Zone (86.4M BouncyBall anchor!)
+            # Sleek PIL Google Fonts RINGS LEFT counter pill (cleanly hidden once VictoryCelebration starts!)
             rem_rings = max(0, n_rings - stats["broken"])
-            cnt_txt = f"RINGS LEFT: {rem_rings}" if rem_rings > 0 else "ESCAPED!"
-            ts_sz, _ = cv2.getTextSize(cnt_txt, cv2.FONT_HERSHEY_DUPLEX, 0.95, 2)
-            cv2.rectangle(frame, (CX - ts_sz[0] // 2 - 22, 1212), (CX + ts_sz[0] // 2 + 22, 1266), (14, 22, 38), -1)
-            cv2.rectangle(frame, (CX - ts_sz[0] // 2 - 22, 1212), (CX + ts_sz[0] // 2 + 22, 1266), (255, 215, 70), 2)
-            cv2.putText(frame, cnt_txt, (CX - ts_sz[0] // 2, 1250), cv2.FONT_HERSHEY_DUPLEX, 0.95, (255, 255, 255), 2, cv2.LINE_AA)
-
-            if escape_t is not None:
-                stamp_center_banner(frame, theme, f"ALL {n_rings} RINGS SHATTERED", "ESCAPED!", accent_rgb, cy=775)
+            if escape_t is None:
+                if rem_rings != pill_key:
+                    pill_key = rem_rings
+                    pb, pa = build_rings_counter_pill(rem_rings, accent_rgb)
+                    pill_cache = (pb * pa, 1.0 - pa)
+                ph_i, pw_i = pill_cache[0].shape[:2]
+                px0 = CX - pw_i // 2
+                py0 = 1208
+                roi_p = frame[py0 : py0 + ph_i, px0 : px0 + pw_i]
+                frame[py0 : py0 + ph_i, px0 : px0 + pw_i] = (roi_p.astype(np.float32) * pill_cache[1] + pill_cache[0]).astype(np.uint8)
+            elif celebration is not None and win_sprite is not None:
+                celebration.update_and_draw(
+                    comp=frame,
+                    wt=max(0.0, t_sec - escape_t),
+                    dt=dt,
+                    theme=theme,
+                    win_sprite=win_sprite,
+                    eyebrow=f"ALL {n_rings:,} RINGS SHATTERED",
+                    winner_name="ESCAPED",
+                    accent_rgb=accent_rgb,
+                    ring_bgr=ring_bgr,
+                    spot_y=690,
+                    banner_y=975,
+                    eyebrow_prefix="",
+                    headline_override=f"ESCAPED IN {escape_t:.1f}s!",
+                )
 
             proc.stdin.write(frame.tobytes())
     finally:
@@ -383,19 +518,23 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    # Musical marimba + harmonic ring-shatter chord audio!
+    # Clean Ascending Pentatonic Harp/Marimba Glissando + Sub-Bass Shatter Thump!
     audio = np.zeros(int((duration + 0.5) * SR), dtype=np.float64)
     last_note_t = -1.0
+    last_brk_t = -1.0
     for ev_t, kind, freq in sound_events:
         if kind == "win":
-            clip, gain = synth_victory_fanfare(), 0.95
+            clip, gain = synth_victory_fanfare(), 1.35
         elif kind == "break":
-            clip, gain = synth_explosion_chord(freq, 0.58), 0.72
+            if ev_t - last_brk_t < 0.042:
+                continue
+            last_brk_t = ev_t
+            clip, gain = synth_shatter_thump(freq), 0.44
         else:
-            if ev_t - last_note_t < 0.042:
+            if ev_t - last_note_t < 0.052:
                 continue
             last_note_t = ev_t
-            clip, gain = synth_marimba_note(freq, 0.45), 0.42
+            clip, gain = synth_marimba_note(freq, 0.36), 0.36
         s0 = int(ev_t * SR)
         s1 = min(len(audio), s0 + len(clip))
         if s0 < len(audio):
@@ -403,13 +542,13 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"06_rings_{n_rings}_{pattern}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
-    dyn_title = f"Can 1 Ball Escape All {n_rings} Spiral Rings? #shorts"[:96]
+    dyn_title = f"Can 1 Ball Escape All {n_rings:,} Rotating Rings? #shorts"[:96]
     dyn_caption = (
-        f"Wait for the final ring shatter — how many seconds did it take? Comment your guess!\n\n"
+        f"Wait until the final ring shatters — how many seconds did it take to break all {n_rings:,} rings? Comment below!\n\n"
         f"#shorts #satisfying #physics #simulation #oddlysatisfying"
     )
-    write_video_meta(out_mp4, dyn_title, dyn_caption, {"rings": n_rings, "pattern": pattern, "theme": theme})
-    print(f"[06 Rotating Rings PRO v2 | {n_rings}r | {pattern} | {theme.upper()}] DONE ({duration:.1f}s, escape={escape_t:.1f}s) -> {out_mp4}")
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"rings": n_rings, "pattern": pattern, "theme": theme, "escape_sec": round(escape_t or duration, 1)})
+    print(f"[06 Rotating Rings PRO v3 | {n_rings:,}r | {pattern} | {theme.upper()}] DONE ({duration:.1f}s, escape={escape_t:.1f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":

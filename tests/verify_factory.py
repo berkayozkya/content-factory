@@ -323,7 +323,21 @@ def check_physics_packs_and_simulations() -> None:
         if not ok_b4:
             err("BRICK_BREAKER", f"Layout '{lay_chk}' failed to find a zero-drop organic clear seed in 18 seeds!")
 
-    print(f"  [4/6] Physics Packs & Sim Stress: {len(bp.PACKS)} packs ({total_fighters} fighters) + Duel ({ok_duels}/20) + Marble ({ok_marbles}/8) OK")
+    # Validate 06_rotating_rings_pro 1,500 & 2,000 ring O(1) physics escape
+    spec_06 = importlib.util.spec_from_file_location("mod_06", ROOT / "channels" / "physics" / "06_rotating_rings_pro.py")
+    mod_06 = importlib.util.module_from_spec(spec_06)
+    spec_06.loader.exec_module(mod_06)
+    for nr_chk in (1500, 2000):
+        ok_r6 = False
+        for s in range(100, 112):
+            tf = mod_06.dry_run_escape_time(s, nr_chk, "spiral_lock", "obsidian", max_sec=48.0)
+            if tf is not None and 20.0 <= tf <= 48.0:
+                ok_r6 = True
+                break
+        if not ok_r6:
+            err("ROTATING_RINGS", f"{nr_chk} rings failed to find an organic escape seed in 12 seeds!")
+
+    print(f"  [4/6] Physics Packs & Sim Stress: {len(bp.PACKS)} packs ({total_fighters} fighters) + Duel ({ok_duels}/20) + Marble ({ok_marbles}/8) + Rings (1500/2000) OK")
 
 
 def check_english_all_128() -> None:
