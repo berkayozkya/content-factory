@@ -94,6 +94,20 @@ RACE_PACKS = {
         "cta": "COMMENT YOUR DREAM CAR BRAND!",
         "win_eyebrow": "FASTEST CAR BRAND",
     },
+    "foods": {
+        "source": "world_food",
+        "title_l1": "8 WORLD FOODS RACE",
+        "title_l2": "WHICH DISH CROSSES 1ST?",
+        "cta": "PIZZA, KEBAB OR BAKLAVA? COMMENT!",
+        "win_eyebrow": "FASTEST WORLD FOOD",
+    },
+    "tech": {
+        "source": "tech_gaming",
+        "title_l1": "8 TECH GIANTS RACE",
+        "title_l2": "WHO TAKES THE CHECKERED FLAG?",
+        "cta": "COMMENT YOUR FAVORITE TECH BRAND!",
+        "win_eyebrow": "TECH RACE WINNER",
+    },
 }
 
 TRACK_L, TRACK_R = 88.0, W - 88.0
@@ -127,30 +141,33 @@ def sprite_to_mini_pil(sp_bgr: np.ndarray, sp_m: np.ndarray, size: int = 34) -> 
     return Image.fromarray(np.dstack([rgb, alpha])).resize((size, size), Image.Resampling.LANCZOS)
 
 
-def build_leader_pill(leader_name: str, leader_rgb: tuple, mini_pil: Image.Image, theme: str) -> Tuple[np.ndarray, np.ndarray]:
-    pw, ph = 520, 62
+def build_top3_podium_bar(top3: List[dict], theme: str) -> Tuple[np.ndarray, np.ndarray]:
+    """Sleek Safe-Zone live Top-3 Podium Bar (860x64) rebuilt ONLY on rank swap (0 FPS cost!)."""
+    pw, ph = 860, 64
     im = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     if theme == "cyber":
         edge = (74, 255, 142)
-        d.rectangle([1, 1, pw - 2, ph - 2], fill=(8, 20, 17, 232), outline=(*edge, 205), width=2)
-        d.rectangle([1, 1, 10, ph - 2], fill=(*edge, 255))
+        d.rectangle([1, 1, pw - 2, ph - 2], fill=(8, 20, 17, 234), outline=(*edge, 205), width=2)
+        d.rectangle([1, 1, 8, ph - 2], fill=(*edge, 255))
     else:
-        d.rounded_rectangle([1, 1, pw - 2, ph - 2], radius=31, fill=(14, 20, 38, 232), outline=(*leader_rgb, 215), width=2)
+        d.rounded_rectangle([1, 1, pw - 2, ph - 2], radius=32, fill=(14, 20, 38, 234), outline=(88, 178, 255, 195), width=2)
 
-    lbl = "CURRENT LEADER:"
-    f_l = font("mono", 20)
-    f_v = font("display", 28)
-    b1 = d.textbbox((0, 0), lbl, font=f_l)
-    b2 = d.textbbox((0, 0), leader_name, font=f_v)
-    w1, w2 = b1[2] - b1[0], b2[2] - b2[0]
-    total_w = w1 + 14 + 34 + 10 + w2
-    sx = max(24, (pw - total_w) // 2)
+    cw = pw // 3
+    rank_cols = [(255, 212, 64), (212, 222, 236), (235, 148, 86)]
+    f_rk = font("display", 22)
+    f_nm = font("ui_bold", 20)
+    for idx, m in enumerate(top3[:3]):
+        x0 = idx * cw
+        if idx > 0:
+            d.line([(x0, 14), (x0, ph - 14)], fill=(140, 160, 195, 72), width=1)
+        rk_txt = f"{idx + 1}."
+        d.text((x0 + 18, 18), rk_txt, font=f_rk, fill=(*rank_cols[idx], 255))
+        im.alpha_composite(m["mini_pil"], dest=(x0 + 48, (ph - 34) // 2))
+        d = ImageDraw.Draw(im)
+        nm_col = (*m["rgb"], 255) if idx == 0 else (232, 238, 248, 235)
+        d.text((x0 + 90, 20), m["short"][:11], font=f_nm, fill=nm_col)
 
-    d.text((sx, 20), lbl, font=f_l, fill=(175, 188, 210, 235))
-    im.alpha_composite(mini_pil, dest=(sx + w1 + 14, (ph - 34) // 2))
-    d = ImageDraw.Draw(im)
-    d.text((sx + w1 + 14 + 44, 14), leader_name, font=f_v, fill=(*leader_rgb, 255))
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
 
@@ -169,12 +186,12 @@ def point_seg_hit(px, py, x1, y1, x2, y2, radius):
     return False, 0.0, 0.0, 0.0, cx, cy
 
 
-def build_course() -> dict:
+def build_course(seed: int = 0) -> dict:
     """
-    Constructs a rich 21,200 px real-gravity multi-stage Algodoo-style course!
-    Real crisp Earth-like gravity (~1320 px/s^2) + switchback zig-zags, Plinko peg forests,
-    true-velocity spinning windmills, sliding gates, bouncy spring pads, and bottleneck funnels!
+    Constructs a snappy ~14,400 px real-gravity 4-stage Algodoo-style course (~36-44s viral race!)
+    with seed-randomized obstacle order so every single episode feels fresh & unpredictable!
     """
+    c_rng = random.Random(seed * 37 + 11)
     pegs = []
     spinners = []
     gates = []
@@ -182,45 +199,53 @@ def build_course() -> dict:
     ramps = []
 
     y = 660.0
-    for stage in range(5):
-        # 1) Dense Plinko Peg Forest (4 staggered rows)
-        for ri in range(4):
-            n_p = 7 if ri % 2 == 0 else 6
-            m_x = 152 if ri % 2 == 0 else 212
-            for px in np.linspace(m_x, W - m_x, n_p):
-                pegs.append((float(px), y, 14.0))
-            y += 128.0
+    # Opening Plinko spread so all 8 marbles fan out dramatically right after the gate opens!
+    for ri in range(3):
+        n_p = 7 if ri % 2 == 0 else 6
+        m_x = 152 if ri % 2 == 0 else 212
+        for px in np.linspace(m_x, W - m_x, n_p):
+            pegs.append((float(px), y, 14.0))
+        y += 124.0
 
-        # 2) Switchback Zig-Zag Chicanes (forces crisp rolling & overtakes!)
-        if stage % 2 == 0:
-            ramps.append((TRACK_L, y + 30, W - 265.0, y + 215))
-            ramps.append((TRACK_R, y + 340, 265.0, y + 525))
-            trampolines.append((TRACK_R - 8, y + 185, TRACK_R - 8, y + 315))
-            trampolines.append((TRACK_L + 8, y + 490, TRACK_L + 8, y + 620))
-        else:
-            ramps.append((TRACK_R, y + 30, 265.0, y + 215))
-            ramps.append((TRACK_L, y + 340, W - 265.0, y + 525))
-            trampolines.append((TRACK_L + 8, y + 185, TRACK_L + 8, y + 315))
-            trampolines.append((TRACK_R - 8, y + 490, TRACK_R - 8, y + 620))
-        y += 665.0
-
-        # 3) Counter-Rotating Windmills with real tangential velocity!
-        w_dir = 1.0 if stage % 2 == 0 else -1.0
-        spinners.append((315.0, y + 130, 155.0,  2.8 * w_dir, stage * 0.7))
-        spinners.append((W - 315.0, y + 130, 155.0, -2.8 * w_dir, stage * 0.7 + 1.1))
-        spinners.append((W / 2.0, y + 490, 188.0,  3.2 * (-w_dir), stage * 0.5))
-        y += 780.0
-
-        # 4) Oscillating Sliding Gate + Angled Spring Pads
-        gates.append((y + 40, 210.0, 245.0, 1.85 + stage * 0.08, stage * 1.3))
-        trampolines.append((120.0, y + 230, 320.0, y + 345))
-        trampolines.append((W - 120.0, y + 230, W - 320.0, y + 345))
-        y += 450.0
-
-        # 5) Bottleneck Funnel
-        ramps.append((TRACK_L, y, 420.0, y + 175))
-        ramps.append((TRACK_R, y, W - 420.0, y + 175))
-        y += 380.0
+    for stage in range(4):
+        modules = ["plinko", "switchback", "windmills", "sliding_gate", "funnel"]
+        c_rng.shuffle(modules)
+        for mod in modules:
+            if mod == "plinko":
+                for ri in range(3):
+                    n_p = 7 if ri % 2 == 0 else 6
+                    m_x = 152 if ri % 2 == 0 else 212
+                    for px in np.linspace(m_x, W - m_x, n_p):
+                        pegs.append((float(px), y, 14.0))
+                    y += 124.0
+            elif mod == "switchback":
+                flip = (stage + c_rng.randint(0, 1)) % 2 == 0
+                if flip:
+                    ramps.append((TRACK_L, y + 26, W - 265.0, y + 205))
+                    ramps.append((TRACK_R, y + 325, 265.0, y + 505))
+                    trampolines.append((TRACK_R - 8, y + 175, TRACK_R - 8, y + 300))
+                    trampolines.append((TRACK_L + 8, y + 470, TRACK_L + 8, y + 595))
+                else:
+                    ramps.append((TRACK_R, y + 26, 265.0, y + 205))
+                    ramps.append((TRACK_L, y + 325, W - 265.0, y + 505))
+                    trampolines.append((TRACK_L + 8, y + 175, TRACK_L + 8, y + 300))
+                    trampolines.append((TRACK_R - 8, y + 470, TRACK_R - 8, y + 595))
+                y += 630.0
+            elif mod == "windmills":
+                w_dir = 1.0 if stage % 2 == 0 else -1.0
+                spinners.append((315.0, y + 125, 152.0,  2.9 * w_dir, stage * 0.7))
+                spinners.append((W - 315.0, y + 125, 152.0, -2.9 * w_dir, stage * 0.7 + 1.1))
+                spinners.append((W / 2.0, y + 465, 184.0,  3.3 * (-w_dir), stage * 0.5))
+                y += 735.0
+            elif mod == "sliding_gate":
+                gates.append((y + 40, 205.0, 245.0, 1.9 + stage * 0.10, stage * 1.3))
+                trampolines.append((120.0, y + 220, 320.0, y + 332))
+                trampolines.append((W - 120.0, y + 220, W - 320.0, y + 332))
+                y += 430.0
+            else:  # funnel
+                ramps.append((TRACK_L, y, 420.0, y + 168))
+                ramps.append((TRACK_R, y, W - 420.0, y + 168))
+                y += 355.0
 
     # Final sprint Plinko + tight finale funnel straight onto checkered line!
     for ri in range(3):
@@ -228,9 +253,9 @@ def build_course() -> dict:
         m_x = 155 if ri % 2 == 0 else 215
         for px in np.linspace(m_x, W - m_x, n_p):
             pegs.append((float(px), y, 14.0))
-        y += 125.0
-    ramps.append((TRACK_L, y + 20, 425.0, y + 210))
-    ramps.append((TRACK_R, y + 20, W - 425.0, y + 210))
+        y += 122.0
+    ramps.append((TRACK_L, y + 20, 425.0, y + 205))
+    ramps.append((TRACK_R, y + 20, W - 425.0, y + 205))
 
     return {
         "pegs": pegs,
@@ -238,11 +263,17 @@ def build_course() -> dict:
         "gates": gates,
         "trampolines": trampolines,
         "ramps": ramps,
-        "finish_y": y + 460.0,
+        "finish_y": y + 440.0,
     }
 
 
-def step_physics_sim(marbles, course, t_sec, sub_dt, rng, sound_events=None, melody=None, hit_ref=None, sparks=None, vfx_rng=None):
+def step_physics_sim(
+    marbles, course, t_sec, sub_dt, rng,
+    sound_events=None, melody=None, hit_ref=None, sparks=None, vfx_rng=None,
+    cam_y: Optional[float] = None, audio_t: Optional[float] = None,
+    view_top: float = 300.0, view_bot: float = 1170.0,
+):
+    ev_t = t_sec if audio_t is None else audio_t
     gravity = 1320.0
     max_spd = 1020.0
     finish_y = course["finish_y"]
@@ -316,10 +347,12 @@ def step_physics_sim(marbles, course, t_sec, sub_dt, rng, sound_events=None, mel
                 if dot < 0:
                     m["vx"] -= 1.72 * dot * nx
                     m["vy"] -= 1.72 * dot * ny
-                    if hit_ref is not None and sound_events is not None and melody is not None:
+                    # Camera-culled spatial audio: ONLY visible on-screen marbles trigger sound (ZERO off-screen soup!)
+                    on_screen = (cam_y is None) or (view_top - 24.0 <= (my - cam_y) <= view_bot + 24.0)
+                    if on_screen and hit_ref is not None and sound_events is not None and melody is not None:
                         hit_ref[0] += 1
-                        if hit_ref[0] % 3 == 0:
-                            sound_events.append((t_sec, "note", melody[hit_ref[0] % len(melody)]))
+                        if hit_ref[0] % 2 == 0:
+                            sound_events.append((ev_t, "note", melody[hit_ref[0] % len(melody)]))
 
         # 2) Static Ramps / Switchbacks (clean rolling restitution e=0.45 + low friction -> fast smooth sliding!)
         for x1, y1, x2, y2 in ramps:
@@ -349,9 +382,10 @@ def step_physics_sim(marbles, course, t_sec, sub_dt, rng, sound_events=None, mel
                     imp = max(460.0, -2.28 * dot)
                     m["vx"] += imp * nx
                     m["vy"] += imp * ny
-                    if sound_events is not None:
-                        sound_events.append((t_sec, "boing", 620.0))
-                    if sparks is not None and vfx_rng is not None:
+                    on_screen = (cam_y is None) or (view_top - 24.0 <= (my - cam_y) <= view_bot + 24.0)
+                    if on_screen and sound_events is not None:
+                        sound_events.append((ev_t, "boing", 620.0))
+                    if on_screen and sparks is not None and vfx_rng is not None:
                         for _s in range(10):
                             sa = vfx_rng.uniform(0, 6.28)
                             sp = vfx_rng.uniform(140, 460)
@@ -449,19 +483,19 @@ def main():
     rpack = RACE_PACKS[pack_key]
     ep, base_seed, ts, theme = next_episode(f"marble_{pack_key}", args.theme)
 
-    course = build_course()
+    course = build_course(seed=base_seed)
     finish_y = course["finish_y"]
 
     sim_seed, pred_fin = base_seed, None
     for off in range(25):
         tf = dry_run_finish_time(base_seed + off, course)
-        if tf is not None and 34.0 <= tf <= 58.0:
+        if tf is not None and 28.0 <= tf <= 40.0:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
         for off in range(25):
             tf = dry_run_finish_time(base_seed + off, course)
-            if tf is not None and 28.0 <= tf <= 72.0:
+            if tf is not None and 22.0 <= tf <= 54.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, "Could not find marble race seed"
@@ -548,9 +582,10 @@ def main():
     melody = MELODIES[ep % len(MELODIES)]
     hit_ref = [0]
     win_sprite = None
-    leader_cache = None
-    leader_key = None
-    pill_x, pill_y = (W - 520) // 2, 1192
+    podium_cache = None
+    podium_key = None
+    prev_leader_id = None
+    pill_x, pill_y = (W - 860) // 2, 1190
 
     hold_gate = 2.0   # 2.0s locked starting gate hook ("PICK YOUR MARBLE! 3..2..1")!
     gate_frames = int(hold_gate * FPS)
@@ -577,7 +612,11 @@ def main():
             if f_i >= gate_frames:
                 sim_t = (f_i - gate_frames) * dt
                 for _ in range(substeps):
-                    step_physics_sim(marbles, course, sim_t, sub_dt, rng, sound_events, melody, hit_ref, sparks, vfx_rng)
+                    step_physics_sim(
+                        marbles, course, sim_t, sub_dt, rng,
+                        sound_events, melody, hit_ref, sparks, vfx_rng,
+                        cam_y=cam_y, audio_t=t_sec, view_top=view_top, view_bot=view_bot,
+                    )
                     for m in marbles:
                         if not m["finished"] and m["y"] >= finish_y:
                             m["finished"] = True
@@ -698,18 +737,41 @@ def main():
             cv2.line(frame, (int(TRACK_L), view_top), (int(TRACK_R), view_top), tuple(int(c * 0.45) for c in wall_bgr), 2)
             cv2.line(frame, (int(TRACK_L), view_bot), (int(TRACK_R), view_bot), tuple(int(c * 0.45) for c in wall_bgr), 2)
 
+            # Live Vertical Mini-Map Race Progress Bar on left edge (x=48, y=330..1130 -> 100% clear of right UI!)
+            mm_x, mm_y1, mm_y2 = 46, 336, 1132
+            cv2.line(frame, (mm_x, mm_y1), (mm_x, mm_y2), (54, 68, 96), 6, cv2.LINE_AA)
+            # Checkered finish tick at bottom of mini-map
+            cv2.rectangle(frame, (mm_x - 10, mm_y2 - 3), (mm_x + 10, mm_y2 + 5), (255, 255, 255), -1)
+            cv2.rectangle(frame, (mm_x - 10, mm_y2 - 3), (mm_x, mm_y2 + 1), (20, 24, 34), -1)
+            cv2.rectangle(frame, (mm_x, mm_y2 + 1), (mm_x + 10, mm_y2 + 5), (20, 24, 34), -1)
+            # Draw all 8 marbles' live vertical progress dots!
+            sorted_live = sorted(marbles, key=lambda x: (x["rank"] if x["rank"] is not None else 999, -x["y"]))
+            lead_id_now = sorted_live[0]["id"]
+            for m in reversed(sorted_live):
+                prog = max(0.0, min(1.0, (m["y"] - 410.0) / max(1.0, finish_y - 410.0)))
+                dot_y = int(mm_y1 + prog * (mm_y2 - mm_y1))
+                is_ld = (m["id"] == lead_id_now)
+                cv2.circle(frame, (mm_x, dot_y), 9 if is_ld else 6, m["bgr"], -1, cv2.LINE_AA)
+                if is_ld:
+                    cv2.circle(frame, (mm_x, dot_y), 10, (255, 255, 255), 2, cv2.LINE_AA)
+
             frame = apply_fast_bloom(frame, strength=0.35)
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
             comp = frame
 
-            cur_leader = finished_order[0] if finished_order else max(marbles, key=lambda x: x["y"])
-            if cur_leader["id"] != leader_key:
-                leader_key = cur_leader["id"]
-                lb, la = build_leader_pill(cur_leader["short"], cur_leader["rgb"], cur_leader["mini_pil"], theme)
-                leader_cache = (lb * la, 1.0 - la)
-            lh, lw = leader_cache[0].shape[:2]
+            # Live Top-3 Podium Strip + Overtake Chime!
+            top3 = sorted_live[:3]
+            if prev_leader_id is not None and top3[0]["id"] != prev_leader_id and t_sec > hold_gate + 1.0 and not finished_order:
+                sound_events.append((t_sec, "overtake", 880.0))
+            prev_leader_id = top3[0]["id"]
+            p_key = tuple(x["id"] for x in top3)
+            if p_key != podium_key:
+                podium_key = p_key
+                pb, pa = build_top3_podium_bar(top3, theme)
+                podium_cache = (pb * pa, 1.0 - pa)
+            lh, lw = podium_cache[0].shape[:2]
             roi_l = comp[pill_y : pill_y + lh, pill_x : pill_x + lw]
-            comp[pill_y : pill_y + lh, pill_x : pill_x + lw] = (roi_l.astype(np.float32) * leader_cache[1] + leader_cache[0]).astype(np.uint8)
+            comp[pill_y : pill_y + lh, pill_x : pill_x + lw] = (roi_l.astype(np.float32) * podium_cache[1] + podium_cache[0]).astype(np.uint8)
 
             # Draw glowing locked starting gate + 3..2..1 countdown during first 2.0s!
             if f_i < gate_frames:
@@ -744,21 +806,27 @@ def main():
 
     audio = np.zeros(int((total_video_dur + 0.5) * SR), dtype=np.float64)
     last_t = -1.0
+    last_ov_t = -1.0
     for ev_t, kind, freq in sound_events:
         if kind == "win":
             clip, gain = synth_victory_fanfare(), 1.35
         elif kind == "tick":
             clip, gain = synth_marimba_note(freq, dur=0.18), 0.70
+        elif kind == "overtake":
+            if ev_t - last_ov_t < 0.75:
+                continue
+            last_ov_t = ev_t
+            clip, gain = synth_marimba_note(freq, dur=0.22), 0.52
         elif kind == "boing":
-            if ev_t - last_t < 0.08:
+            if ev_t - last_t < 0.10:
                 continue
             last_t = ev_t
-            clip, gain = synth_explosion_chord(freq, 0.25), 0.35
+            clip, gain = synth_explosion_chord(freq, 0.24), 0.36
         else:
-            if ev_t - last_t < 0.055:
+            if ev_t - last_t < 0.085:
                 continue
             last_t = ev_t
-            clip, gain = synth_marimba_note(freq, dur=0.32), 0.38
+            clip, gain = synth_marimba_note(freq, dur=0.28), 0.40
         s0 = int(ev_t * SR)
         s1 = min(len(audio), s0 + len(clip))
         if s0 < len(audio):
