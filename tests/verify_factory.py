@@ -64,6 +64,7 @@ def check_py_compile() -> None:
         "channels/english/daily_english_pro.py",
         "channels/english/english_viral_modes.py",
         "channels/english/idioms_bank.py",
+        "channels/english/imessage_bank.py",
         "channels/mystery_quiz/mystery_quiz_pro.py",
         "channels/mystery_quiz/mystery_bank.py",
         "publisher/publish_daily.py",
@@ -352,7 +353,31 @@ def check_english_all_128() -> None:
         if "_" not in bh and len(it["meaning"]) > 2:
             warn("ENGLISH", f"Blank hint for '{it['meaning']}' had no blanks: '{bh}'")
 
-    print(f"  [5/6] English Bank: {len(ib.IDIOMS_BANK)} idioms x 3 layouts (Quiz/iMessage/Cheat-Sheet) audited")
+    # Audit ALL 16 curated 4-pair iMessage packs (64 daily reaction pairs!)
+    import imessage_bank as imb
+    seen_im_ids = set()
+    seen_im_en = set()
+    total_im_pairs = 0
+    for pk in imb.IMESSAGE_PACKS:
+        pid = pk.get("id")
+        if not pid or pid in seen_im_ids:
+            err("IMESSAGE", f"Missing or duplicate iMessage pack id: {pid}")
+        seen_im_ids.add(pid)
+        if len(pk.get("pairs", [])) != 4:
+            err("IMESSAGE", f"Pack '{pid}' must have exactly 4 pairs, got {len(pk.get('pairs', []))}")
+        for tr_t, en_t, ph_t in pk.get("pairs", []):
+            total_im_pairs += 1
+            if not (tr_t.strip() and en_t.strip() and ph_t.strip()):
+                err("IMESSAGE", f"Pack '{pid}' has empty pair value: {(tr_t, en_t, ph_t)}")
+            if en_t.lower() in seen_im_en:
+                err("IMESSAGE", f"Duplicate iMessage English phrase across packs: '{en_t}'")
+            seen_im_en.add(en_t.lower())
+            if (probe.textbbox((0, 0), tr_t, font=font("ui_bold", 18))[2]) > 450:
+                err("IMESSAGE", f"Pack '{pid}' TR bubble overflow even at 18px: '{tr_t}'")
+            if (probe.textbbox((0, 0), en_t, font=font("display", 20))[2]) > 470:
+                err("IMESSAGE", f"Pack '{pid}' EN bubble overflow even at 20px: '{en_t}'")
+
+    print(f"  [5/6] English Bank: {len(ib.IDIOMS_BANK)} idioms + {total_im_pairs} iMessage reaction pairs audited")
 
 
 def check_mystery_all_50() -> None:

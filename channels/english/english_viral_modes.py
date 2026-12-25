@@ -44,6 +44,7 @@ from daily_english_pro import (
     synth_warm_bed,
 )
 from idioms_bank import CATEGORIES, IDIOMS_BANK
+from imessage_bank import IMESSAGE_PACKS
 from pro_ui import draw_centered_text, font
 from vps_codec import get_vcodec_args
 
@@ -77,17 +78,42 @@ def _synth_pop_bubble() -> np.ndarray:
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * (1.0 - np.exp(-t * 360.0)) * np.exp(-t * 36.0) * 0.42
 
 
+def _fit_cell(d: ImageDraw.ImageDraw, txt: str, role: str, max_sz: int, max_w: int, min_sz: int = 15):
+    sz = max_sz
+    f = font(role, sz)
+    while sz > min_sz:
+        bb = d.textbbox((0, 0), txt, font=f)
+        if (bb[2] - bb[0]) <= max_w:
+            return f
+        sz -= 1
+        f = font(role, sz)
+    return f
+
+
 def render_imessage_mode(ep: int, voice_key: str) -> Path:
-    """15-19s rapid 🇹🇷 vs 🇺🇸 left/right iMessage speech bubbles (3 pairs, 100% Universal Safe Zone!)."""
-    cat_key, items = select_episode_items(ep, category="auto", count=3)
-    cat_meta = CATEGORIES[cat_key]
+    """14-18s pure iOS Light Mode 🇹🇷 vs 🇺🇸 4-pair iMessage bubbles with typing indicator (7.36M Çilem Akar style!)."""
     host_voice = HOST_VOICE_MAP.get(voice_key, "en-US-BrianMultilingualNeural")
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # Prepare short crisp Turkish meaning + English phrase audio pairs (~5s per pair -> ~16-19s total!)
+    # Prioritize the 16 curated viral daily-reaction packs, then seamlessly weave 4-pair idiom packs for 48+ unique episodes!
+    n_curated = len(IMESSAGE_PACKS)
+    if (ep - 1) % 3 != 2:
+        # 2 out of 3 episodes use the punchy daily-reaction packs (7.36M formula!)
+        pk = IMESSAGE_PACKS[(ep - 1) % n_curated]
+        cat_key = pk["id"]
+        cat_tag = pk["tag"]
+        hook_title = pk["header"]
+        raw_pairs = [{"meaning": tr, "phrase": en, "phonetic": ph} for tr, en, ph in pk["pairs"]]
+    else:
+        cat_key, raw_pairs = select_episode_items(ep, category="auto", count=4)
+        cat_tag = CATEGORIES[cat_key]["header_tag"]
+        hook_title = "BUNLARI İNGİLİZCE NASIL DERSİN?"
+
+    # Prepare 4 crisp TR -> typing(...) -> EN audio pairs (~14-18s total!)
+    typing_dur = 0.42
     pairs = []
-    t_cur = 0.20
-    for idx, it in enumerate(items):
+    t_cur = 0.18
+    for idx, it in enumerate(raw_pairs):
         tr_prompt = it["meaning"]
         w_tr = ensure_tts_wav(tr_prompt, host_voice, is_tr=True)
         w_en = ensure_tts_wav(it["phrase"], host_voice, is_tr=False)
@@ -96,15 +122,17 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
         d_tr = len(a_tr) / float(SR)
         d_en = len(a_en) / float(SR)
         t_tr_in = t_cur
-        t_en_in = t_tr_in + d_tr + 0.25
-        dur = (t_en_in - t_tr_in) + d_en + 0.55
+        t_typ_in = t_tr_in + d_tr + 0.14
+        t_en_in = t_typ_in + typing_dur
+        dur = (t_en_in - t_tr_in) + d_en + 0.52
         pairs.append({
             "idx": idx, "item": it, "tr_text": tr_prompt,
-            "t_tr": t_tr_in, "t_en": t_en_in, "a_tr": a_tr, "a_en": a_en,
+            "t_tr": t_tr_in, "t_typ": t_typ_in, "t_en": t_en_in,
+            "a_tr": a_tr, "a_en": a_en,
         })
         t_cur += dur
 
-    total_dur = round(t_cur + 0.85, 2)
+    total_dur = round(t_cur + 0.90, 2)
     n_frames = int(math.ceil(total_dur * FPS))
     n_samp = int((total_dur + 0.5) * SR)
     voice_bus = np.zeros(n_samp, dtype=np.float64)
@@ -120,71 +148,91 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
 
     for pr in pairs:
         mix(sfx_bus, pop, pr["t_tr"], 0.85)
-        mix(voice_bus, pr["a_tr"], pr["t_tr"] + 0.05, 0.96)
-        mix(sfx_bus, chime, pr["t_en"], 0.65)
-        mix(voice_bus, pr["a_en"], pr["t_en"] + 0.06, 0.98)
+        mix(voice_bus, pr["a_tr"], pr["t_tr"] + 0.04, 0.96)
+        mix(sfx_bus, pop, pr["t_en"], 0.65)
+        mix(sfx_bus, chime, pr["t_en"] + 0.02, 0.55)
+        mix(voice_bus, pr["a_en"], pr["t_en"] + 0.05, 0.98)
 
     bed = synth_warm_bed(total_dur, seed=ep * 17 + 3)
-    master = voice_bus * 0.92 + sfx_bus * 0.85 + bed[:n_samp]
+    master = voice_bus * 0.92 + sfx_bus * 0.82 + bed[:n_samp]
     peak = float(np.max(np.abs(master))) + 1e-9
     master_i16 = np.clip((master / peak) * 0.90 * 32767.0, -32768, 32767).astype(np.int16)
 
-    # Warm terracotta-cream studio backdrop (7.36M Çilem Akar warm contrast palette!)
-    bg = make_paper_canvas((246, 238, 228), grain=1.6, seed=ep * 29)
+    # Pure Crisp iOS Light Mode Backdrop (clean soft cool-white canvas!)
+    bg = make_paper_canvas((244, 246, 250), grain=1.0, seed=ep * 29)
     card_x, card_w = 64, 860
     cx = card_x + card_w // 2
     ink = (22, 24, 30)
-    terra = (204, 72, 46)
-    imsg_blue = (18, 122, 255)
-    imsg_gray = (232, 234, 240)
+    terra = (212, 62, 42)
+    imsg_blue = (0, 122, 255)    # Authentic iOS Light Mode iMessage Blue (#007AFF)
+    imsg_gray = (233, 233, 235)  # Authentic iOS Light Mode Incoming Gray (#E9E9EB)
 
     ov0 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d0 = ImageDraw.Draw(ov0)
-    # Top Safe-Zone header (y=148..252)
-    d0.rounded_rectangle([card_x, 146, card_x + card_w, 232], radius=24, fill=(*terra, 248))
-    draw_centered_text(d0, cx, 160, "BUNLARI İNGİLİZCE NASIL DERSİN?", font("display", 38), (255, 255, 255, 255))
-    draw_centered_text(d0, cx, 202, f"TR  →  EN  •  {cat_meta['header_tag']}", font("mono", 19), (255, 235, 220, 245))
 
-    # Chat container frame (y=252..1238)
-    d0.rounded_rectangle([card_x, 252, card_x + card_w, 1238], radius=30, fill=(255, 255, 255, 242), outline=(224, 214, 202, 255), width=3)
-    # Bottom CTA pill (y=1262..1338, 100% inside Safe Zone!)
-    d0.rounded_rectangle([card_x, 1262, card_x + card_w, 1338], radius=38, fill=(*ink, 245))
-    draw_centered_text(d0, cx, 1286, "HANGİSİNİ İLK KEZ DUYDUN? YORUMA YAZ + KAYDET!", font("ui_bold", 22), (255, 220, 72, 255))
+    # Top Safe-Zone Hook Pill (y=138..208)
+    d0.rounded_rectangle([card_x, 138, card_x + card_w, 208], radius=22, fill=(*terra, 252))
+    f_hk = _fit_cell(d0, hook_title, "display", 35, card_w - 40, min_sz=22)
+    draw_centered_text(d0, cx, 155, hook_title, f_hk, (255, 255, 255, 255))
+
+    # Crisp White iOS Light Mode Chat Frame (y=222..1254)
+    d0.rounded_rectangle([card_x, 222, card_x + card_w, 1254], radius=30, fill=(255, 255, 255, 255), outline=(212, 216, 226, 255), width=3)
+    # Realistic iOS iMessage Contact Header Bar inside top of frame (y=222..294)
+    d0.rounded_rectangle([card_x + 2, 224, card_x + card_w - 2, 294], radius=28, fill=(246, 247, 250, 255))
+    d0.rectangle([card_x + 2, 268, card_x + card_w - 2, 294], fill=(246, 247, 250, 255))
+    d0.line([(card_x + 4, 294), (card_x + card_w - 4, 294)], fill=(224, 226, 232, 255), width=2)
+    # "< Mesajlar" back button on left
+    d0.text((card_x + 24, 246), "< Mesajlar", font=font("ui_bold", 22), fill=(*imsg_blue, 255))
+    # Centered Contact Name + green online dot
+    draw_centered_text(d0, cx, 234, "Native Friend", font("ui_bold", 24), (*ink, 255))
+    d0.ellipse([cx - 56, 267, cx - 44, 279], fill=(42, 198, 92, 255))
+    d0.text((cx - 38, 263), "Çevrimiçi", font=font("ui_semi", 17), fill=(96, 104, 118, 255))
+    # Category pill on right of header bar
+    f_tg = _fit_cell(d0, cat_tag, "mono", 15, 196, min_sz=11)
+    tbb = d0.textbbox((0, 0), cat_tag, font=f_tg)
+    tw_tag = (tbb[2] - tbb[0]) + 22
+    d0.rounded_rectangle([card_x + card_w - tw_tag - 18, 242, card_x + card_w - 18, 274], radius=14, fill=(232, 238, 250, 255))
+    draw_centered_text(d0, card_x + card_w - 18 - tw_tag // 2, 249, cat_tag, f_tg, (*imsg_blue, 255))
+
+    # Bottom CTA pill (y=1274..1346, 100% inside Safe Zone!)
+    d0.rounded_rectangle([card_x, 1274, card_x + card_w, 1346], radius=36, fill=(*ink, 248))
+    draw_centered_text(d0, cx, 1297, "KAÇ TANESİNİ BİLİYORDUN? YORUMA YAZ + KAYDET!", font("ui_bold", 21), (255, 220, 72, 255))
     bg.alpha_composite(ov0)
 
-    fl_tr = _circle_flag("tr", diam=56)
-    fl_us = _circle_flag("us", diam=56)
+    fl_tr = _circle_flag("tr", diam=50)
+    fl_us = _circle_flag("us", diam=50)
 
-    # Pre-render 3 stacked left (TR gray) + right (EN blue) iMessage bubble sprites!
+    # Pre-render 4 stacked left (TR gray) + right (EN iOS blue) iMessage bubble sprites!
+    # Vertical slot pitch = 232px (y=310..1224 -> 4 pairs fit cleanly inside frame with generous breathing room!)
     bubble_layers = []
     for i, pr in enumerate(pairs):
-        y_base = 286 + i * 310
+        y_base = 310 + i * 232
         it = pr["item"]
 
-        # Left bubble (TR gray + TR flag)
-        b_tr = Image.new("RGBA", (W, 130), (0, 0, 0, 0))
+        # Left incoming bubble (TR light gray + circular TR flag)
+        b_tr = Image.new("RGBA", (W, 96), (0, 0, 0, 0))
         d_tr = ImageDraw.Draw(b_tr)
-        bx1, bx2 = card_x + 104, card_x + 650
-        d_tr.rounded_rectangle([bx1, 10, bx2, 106], radius=28, fill=(*imsg_gray, 255))
-        # Chat tail on bottom-left
-        d_tr.polygon([(bx1 + 6, 84), (bx1 - 16, 104), (bx1 + 26, 104)], fill=(*imsg_gray, 255))
-        f_t = fit_font(d_tr, pr["tr_text"], "ui_bold", 38, (bx2 - bx1) - 48)
-        draw_centered_text(d_tr, (bx1 + bx2) // 2, 36, pr["tr_text"], f_t, (*ink, 255))
-        b_tr.alpha_composite(fl_tr, dest=(card_x + 26, 28))
+        bx1, bx2 = card_x + 92, card_x + 586
+        d_tr.rounded_rectangle([bx1, 6, bx2, 84], radius=24, fill=(*imsg_gray, 255))
+        d_tr.polygon([(bx1 + 6, 64), (bx1 - 14, 82), (bx1 + 24, 82)], fill=(*imsg_gray, 255))
+        f_t = _fit_cell(d_tr, pr["tr_text"], "ui_bold", 32, (bx2 - bx1) - 44, min_sz=18)
+        t_bb = d_tr.textbbox((0, 0), pr["tr_text"], font=f_t)
+        draw_centered_text(d_tr, (bx1 + bx2) // 2, 6 + (78 - (t_bb[3] - t_bb[1])) // 2 - 2, pr["tr_text"], f_t, (*ink, 255))
+        b_tr.alpha_composite(fl_tr, dest=(card_x + 22, 18))
 
-        # Right bubble (EN electric blue + US flag + phonetic!)
-        b_en = Image.new("RGBA", (W, 165), (0, 0, 0, 0))
+        # Right outgoing bubble (EN iOS blue + circular US flag + phonetic!)
+        b_en = Image.new("RGBA", (W, 126), (0, 0, 0, 0))
         d_en = ImageDraw.Draw(b_en)
-        ex1, ex2 = card_x + 210, card_x + card_w - 104
-        d_en.rounded_rectangle([ex1, 8, ex2, 146], radius=28, fill=(*imsg_blue, 255))
-        # Chat tail on bottom-right
-        d_en.polygon([(ex2 - 6, 122), (ex2 + 16, 142), (ex2 - 26, 142)], fill=(*imsg_blue, 255))
-        f_e = fit_font(d_en, it["phrase"], "display", 44, (ex2 - ex1) - 44)
-        draw_centered_text(d_en, (ex1 + ex2) // 2, 26, it["phrase"], f_e, (255, 255, 255, 255))
-        draw_centered_text(d_en, (ex1 + ex2) // 2, 92, it["phonetic"], font("mono", 22), (210, 232, 255, 245))
-        b_en.alpha_composite(fl_us, dest=(card_x + card_w - 88, 52))
+        ex1, ex2 = card_x + 258, card_x + card_w - 92
+        d_en.rounded_rectangle([ex1, 4, ex2, 114], radius=24, fill=(*imsg_blue, 255))
+        d_en.polygon([(ex2 - 6, 94), (ex2 + 14, 112), (ex2 - 24, 112)], fill=(*imsg_blue, 255))
+        f_e = _fit_cell(d_en, it["phrase"], "display", 37, (ex2 - ex1) - 40, min_sz=20)
+        draw_centered_text(d_en, (ex1 + ex2) // 2, 18, it["phrase"], f_e, (255, 255, 255, 255))
+        f_ph = _fit_cell(d_en, it["phonetic"], "mono", 20, (ex2 - ex1) - 36, min_sz=14)
+        draw_centered_text(d_en, (ex1 + ex2) // 2, 72, it["phonetic"], f_ph, (214, 236, 255, 248))
+        b_en.alpha_composite(fl_us, dest=(card_x + card_w - 78, 32))
 
-        bubble_layers.append((y_base, pr["t_tr"], b_tr, y_base + 114, pr["t_en"], b_en))
+        bubble_layers.append((y_base, pr["t_tr"], b_tr, y_base + 94, pr["t_typ"], pr["t_en"], b_en))
 
     raw_mp4 = WORK_DIR / f"eng_imsg_ep{ep}_raw.mp4"
     cmd = [
@@ -194,23 +242,54 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
         "-i", "pipe:0", *get_vcodec_args(), "-pix_fmt", "yuv420p", str(raw_mp4),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    print(f"[Daily English iMessage | Ep #{ep}] Rendering 60 FPS ({total_dur:.1f}s)...")
+    print(f"[Daily English iMessage 4-Pair Light | {cat_key} | Ep #{ep}] Rendering 60 FPS ({total_dur:.1f}s)...")
     try:
         for fi in range(n_frames):
             t_s = fi / float(FPS)
             canvas = bg.copy()
-            for y1, t1, l1, y2, t2, l2 in bubble_layers:
-                for yy, tt, lay in ((y1, t1, l1), (y2, t2, l2)):
-                    if t_s >= tt:
-                        p = min(1.0, (t_s - tt) / 0.22)
-                        e = 1.0 - (1.0 - p) ** 3
-                        y_off = int((1.0 - e) * 24)
-                        if e >= 0.99:
-                            canvas.alpha_composite(lay, dest=(0, yy))
-                        else:
-                            tmp = lay.copy()
-                            tmp.putalpha(tmp.split()[3].point(lambda px: int(px * e)))
-                            canvas.alpha_composite(tmp, dest=(0, yy + y_off))
+            for y1, t1, l1, y2, t_typ, t2, l2 in bubble_layers:
+                # Incoming TR bubble
+                if t_s >= t1:
+                    p = min(1.0, (t_s - t1) / 0.20)
+                    e = 1.0 - (1.0 - p) ** 3
+                    y_off = int((1.0 - e) * 20)
+                    if e >= 0.99:
+                        canvas.alpha_composite(l1, dest=(0, y1))
+                    else:
+                        tmp = l1.copy()
+                        tmp.putalpha(tmp.split()[3].point(lambda px: int(px * e)))
+                        canvas.alpha_composite(tmp, dest=(0, y1 + y_off))
+
+                # Animated iMessage "..." typing indicator right before EN bubble drops!
+                if t_typ <= t_s < t2:
+                    ovt = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                    dt_d = ImageDraw.Draw(ovt)
+                    tx2 = card_x + card_w - 92
+                    tx1 = tx2 - 126
+                    dt_d.rounded_rectangle([tx1, y2 + 12, tx2, y2 + 72], radius=24, fill=(226, 236, 252, 255))
+                    dt_d.polygon([(tx2 - 6, y2 + 54), (tx2 + 12, y2 + 70), (tx2 - 22, y2 + 70)], fill=(226, 236, 252, 255))
+                    phase = (t_s - t_typ) * 9.0
+                    for dk in range(3):
+                        bounce = math.sin(phase - dk * 1.1)
+                        dy = int(-bounce * 5)
+                        al_d = int(125 + 125 * (0.5 + 0.5 * bounce))
+                        cx_d = tx1 + 34 + dk * 29
+                        dt_d.ellipse([cx_d - 8, y2 + 34 + dy, cx_d + 8, y2 + 50 + dy], fill=(*imsg_blue, al_d))
+                    ovt.alpha_composite(fl_us, dest=(card_x + card_w - 78, y2 + 14))
+                    canvas.alpha_composite(ovt)
+
+                # Outgoing EN bubble
+                if t_s >= t2:
+                    p = min(1.0, (t_s - t2) / 0.20)
+                    e = 1.0 - (1.0 - p) ** 3
+                    y_off = int((1.0 - e) * 20)
+                    if e >= 0.99:
+                        canvas.alpha_composite(l2, dest=(0, y2))
+                    else:
+                        tmp = l2.copy()
+                        tmp.putalpha(tmp.split()[3].point(lambda px: int(px * e)))
+                        canvas.alpha_composite(tmp, dest=(0, y2 + y_off))
+
             bgr = np.asarray(canvas.convert("RGB"), dtype=np.uint8)[:, :, ::-1]
             proc.stdin.write(bgr.tobytes())
     finally:
@@ -235,18 +314,18 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
         ],
         check=True,
     )
-    first_tr = items[0]["meaning"]
-    dyn_title = f"İngilizce'de '{first_tr}' Nasıl Denir? (3 Kalıp) #shorts"[:96]
+    first_tr = raw_pairs[0]["meaning"]
+    dyn_title = f"İngilizce'de '{first_tr}' Nasıl Denir? (4 Kalıp) #shorts"[:96]
     dyn_caption = (
-        f"Günlük İngilizce konuşma kalıpları: {' · '.join(x['phrase'] for x in items)}\n"
-        f"Lazım olur diye kaydet ve yorumda en beğendiğini yaz!\n\n"
+        f"Günlük İngilizce kalıplar: {' · '.join(x['phrase'] for x in raw_pairs)}\n"
+        f"Lazım olur diye kaydet ve kaçını bildiğini yoruma yaz!\n\n"
         f"#shorts #ingilizce #ingilizceöğreniyorum #ingilizcedersi #ingilizcekelimeler"
     )
     out_mp4.with_suffix(".meta.json").write_text(
         json.dumps({"title": dyn_title, "caption": dyn_caption, "mode": "imessage", "category": cat_key}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"[Daily English iMessage | Ep #{ep}] DONE ({total_dur:.1f}s) -> {out_mp4}")
+    print(f"[Daily English iMessage 4-Pair Light | {cat_key} | Ep #{ep}] DONE ({total_dur:.1f}s) -> {out_mp4}")
     return out_mp4
 
 
