@@ -157,7 +157,18 @@ def build_live_legend_strip(
 
         t_col = (244, 248, 255, 248) if is_alive else (105, 114, 132, 115)
         d = ImageDraw.Draw(im)
-        d.text((x0 + icon_sz + 8, yc + (icon_sz - 18) // 2 - 1), name[:12], font=f_nm, fill=t_col)
+        if not is_alive:
+            # Crisp red X over eliminated mini-icon so knockouts read instantly!
+            d.line([(x0 + 3, yc + 3), (x0 + icon_sz - 3, yc + icon_sz - 3)], fill=(255, 68, 86, 230), width=3)
+            d.line([(x0 + icon_sz - 3, yc + 3), (x0 + 3, yc + icon_sz - 3)], fill=(255, 68, 86, 230), width=3)
+        nm_txt = name[:12]
+        tx_nm = x0 + icon_sz + 8
+        ty_nm = yc + (icon_sz - 18) // 2 - 1
+        d.text((tx_nm, ty_nm), nm_txt, font=f_nm, fill=t_col)
+        if not is_alive:
+            nbb = d.textbbox((tx_nm, ty_nm), nm_txt, font=f_nm)
+            my_st = (nbb[1] + nbb[3]) // 2
+            d.line([(tx_nm, my_st), (nbb[2], my_st)], fill=(255, 72, 92, 155), width=2)
 
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
@@ -183,8 +194,10 @@ def main():
 
     ep, seed, ts, theme = next_episode(f"br_{pack_key}", args.theme)
     rng = random.Random(seed)
-    duration = 44.0  # Minimum 40s viral Shorts retention pacing (~35-40s climax!)
-    n_frames = int(duration * FPS)
+    max_duration = 56.0  # Dynamic end: exits exactly 4.0s after winner (zero dead wait!)
+    n_frames = int(max_duration * FPS)
+    hold_win_sec = 4.0
+    hook_lock_sec = 1.8  # Closed-ring 'PICK YOUR WINNER!' hook before escape gap unlocks!
     has_legend = len(pack["fighters"]) <= 16
     is_mega = len(pack["fighters"]) > 16
     is_16_grid = len(pack["fighters"]) > 12 and not is_mega
@@ -257,6 +270,7 @@ def main():
             "mask": sp_mask,
             "alive": True,
             "falling": False,
+            "trail": [],
         })
 
     # Arena dynamic state
@@ -273,11 +287,26 @@ def main():
     last_elim_name = ""
     ticker_cache = None
     ticker_key = None
+    out_flash = 0.0
+    gap_unlocked = False
+    last_hb_t = -1.0
+    final_pill_cache = None
+    final_pill_key = None
+    frames_written = 0
     shake = 0.0
     winner = None
     winner_time = None
     win_sprite = None
     celebration = None
+
+    # Pre-render 1.8s locked-ring 'PICK YOUR WINNER!' hook badge (0 FPS overhead!)
+    hk_im = Image.new("RGBA", (540, 82), (0, 0, 0, 0))
+    hk_d = ImageDraw.Draw(hk_im)
+    hk_d.rounded_rectangle([4, 4, 536, 78], radius=36, fill=(10, 16, 30, 224), outline=(*accent_rgb, 245), width=3)
+    draw_centered_text(hk_d, 270, 22, "PICK YOUR WINNER!", font("display", 34), (255, 255, 255, 255))
+    hk_arr = np.asarray(hk_im, dtype=np.float32)
+    hk_bgr = hk_arr[:, :, [2, 1, 0]]
+    hk_a_base = hk_arr[:, :, 3:4] / 255.0
     melody = MELODIES[ep % len(MELODIES)]
     legend_cache = None
     legend_alive_key = None
@@ -291,12 +320,13 @@ def main():
     sub_dt = dt / substeps
 
     def eliminate_warrior(w, t_sec: float, drop_out: bool = False):
-        nonlocal elim_count, shake, last_elim_name
+        nonlocal elim_count, shake, last_elim_name, out_flash
         w["alive"] = False
         if drop_out:
             w["falling"] = True
         elim_count += 1
         last_elim_name = w["name"]
+        out_flash = 1.0
         shake = 10.0 if is_mega else 14.0
         freq = melody[elim_count % len(melody)]
         sound_events.append((t_sec, "elim", freq))
@@ -310,6 +340,25 @@ def main():
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
+            # Stop cleanly exactly 4.0s after winner is crowned (ZERO dead waiting!)
+            if winner is not None and winner_time is not None and (t_sec - winner_time) >= hold_win_sec:
+                break
+
+            # Trigger crisp unlock flash + chime when the 1.8s locked-ring hook opens!
+            if not gap_unlocked and t_sec >= hook_lock_sec:
+                gap_unlocked = True
+                sound_events.append((t_sec, "unlock", 783.99))
+                shake = 8.0
+                for edge_a in (rot_ang - gap_half, rot_ang + gap_half):
+                    rad = math.radians(edge_a)
+                    ex, ey = cx + math.cos(rad) * arena_r, cy + math.sin(rad) * arena_r
+                    for _s in range(18):
+                        sa = rng.uniform(0, 2 * math.pi)
+                        sp = rng.uniform(120, 480)
+                        sparks.append([ex, ey, math.cos(sa) * sp, math.sin(sa) * sp, 0.45, 0.45, blade_bgr])
+
+            out_flash = max(0.0, out_flash - dt * 2.4)
+
             # Update falling warriors (for escape_gap visual tumble!)
             for w in warriors:
                 if w["falling"]:
@@ -320,33 +369,36 @@ def main():
                         w["falling"] = False
 
             if winner is None:
-                # Smooth 44-second escalating pacing: steady eliminations across 0..34s, tense finale at ~35-40s!
+                # Smooth dynamic escalating pacing: guaranteed climax without TIME UP!
                 alive_now = sum(1 for x in warriors if x["alive"])
-                late_boost = max(0.0, t_sec - 32.0)
+                late_boost = max(0.0, t_sec - 28.0)
+                if alive_now == 2 and (t_sec - last_hb_t) >= 0.46:
+                    last_hb_t = t_sec
+                    sound_events.append((t_sec, "hb", 58.0))
 
                 if arena_mode == "escape_gap":
                     if is_mega:
-                        shrink_r = 2.4 if t_sec < 24.0 else (4.8 if t_sec < 33.0 else 8.2)
-                        base_gap = 15.5 + t_sec * 0.44 + late_boost * 2.4
-                    elif t_sec < 20.0:
-                        shrink_r = 1.6
-                        base_gap = 10.5 + t_sec * 0.20
-                    elif t_sec < 33.0:
-                        shrink_r = 3.6
-                        base_gap = 14.5 + (t_sec - 20.0) * 0.45
+                        shrink_r = 2.6 if t_sec < 22.0 else (5.4 if t_sec < 30.0 else 9.0)
+                        base_gap = 16.5 + t_sec * 0.48 + late_boost * 2.8
+                    elif t_sec < 18.0:
+                        shrink_r = 1.8
+                        base_gap = 11.5 + t_sec * 0.24
+                    elif t_sec < 29.0:
+                        shrink_r = 4.0
+                        base_gap = 15.8 + (t_sec - 18.0) * 0.50
                     else:
-                        shrink_r = 7.8
-                        base_gap = 20.4 + late_boost * 2.2
+                        shrink_r = 8.4
+                        base_gap = 21.5 + late_boost * 2.8
 
-                    if alive_now <= 2 and t_sec < 31.0:
-                        base_gap = min(base_gap, 9.5)
-                    elif alive_now <= 3 and t_sec < 24.0:
+                    if alive_now <= 2 and t_sec < 24.0:
                         base_gap = min(base_gap, 11.0)
+                    elif alive_now <= 3 and t_sec < 18.0:
+                        base_gap = min(base_gap, 12.5)
 
-                    arena_r = max(195.0, arena_r - shrink_r * dt)
-                    final_boost = 1.28 if alive_now <= 3 else 1.0
-                    rot_speed = (54.0 + t_sec * 1.9) * final_boost
-                    gap_half = min(40.0, base_gap)
+                    arena_r = max(188.0, arena_r - shrink_r * dt)
+                    final_boost = 1.32 if alive_now <= 2 else (1.18 if alive_now == 3 else 1.0)
+                    rot_speed = (56.0 + t_sec * 2.0) * final_boost
+                    gap_half = min(54.0, base_gap)
                 elif arena_mode == "polygon_hex":
                     shrink_r = 5.5 if t_sec < 11.0 else (9.0 if t_sec < 16.5 else 13.5)
                     arena_r = max(175.0, arena_r - shrink_r * dt)
@@ -396,7 +448,7 @@ def main():
                             if dist >= arena_r - ball_r and dist > 1e-6:
                                 ang_deg = math.degrees(math.atan2(dy, dx)) % 360.0
                                 diff = (ang_deg - rot_ang + 180.0) % 360.0 - 180.0
-                                if abs(diff) <= gap_half and cur_alive_cnt > 1 and t_sec > 2.2:
+                                if abs(diff) <= gap_half and cur_alive_cnt > 1 and t_sec >= hook_lock_sec:
                                     if dist > arena_r + ball_r * 0.18:
                                         eliminate_warrior(w, t_sec, drop_out=True)
                                     continue
@@ -573,18 +625,33 @@ def main():
             shake = max(0.0, shake - 58.0 * dt)
             dcx, dcy = cx + sx, cy + sy
 
+            alive_render = [w for w in warriors if w["alive"]]
+            is_final_1v1 = (winner is None and len(alive_render) == 2 and t_sec >= hook_lock_sec)
+
             if arena_mode == "escape_gap":
                 ar_i = int(arena_r)
-                # Subtle ghost ring + bold glowing ring with open exit gap!
-                cv2.circle(frame, (dcx, dcy), ar_i, tuple(int(c * 0.16) for c in ring_bgr), 3, cv2.LINE_AA)
-                cv2.ellipse(frame, (dcx, dcy), (ar_i, ar_i), 0, rot_ang + gap_half, rot_ang + 360.0 - gap_half, ring_bgr, 12, cv2.LINE_AA)
-                # Glowing red gate posts framing the exit gap
-                for edge_a in (rot_ang - gap_half, rot_ang + gap_half):
-                    rad = math.radians(edge_a)
-                    ex = int(dcx + math.cos(rad) * ar_i)
-                    ey = int(dcy + math.sin(rad) * ar_i)
-                    cv2.circle(frame, (ex, ey), 14, blade_bgr, -1, cv2.LINE_AA)
-                    cv2.circle(frame, (ex, ey), 7, (255, 255, 255), -1, cv2.LINE_AA)
+                if not gap_unlocked:
+                    # First 1.8s LOCKED solid ring (no gap open yet!)
+                    cv2.circle(frame, (dcx, dcy), ar_i, ring_bgr, 12, cv2.LINE_AA)
+                else:
+                    # Pulse crimson-gold fire ring during intense FINAL 1v1 showdown!
+                    if is_final_1v1:
+                        pulse_f = 0.5 + 0.5 * math.sin(t_sec * 14.0)
+                        cur_ring = (
+                            int(52 + 12 * pulse_f),
+                            int(76 + 135 * pulse_f),
+                            255,
+                        )
+                    else:
+                        cur_ring = ring_bgr
+                    cv2.circle(frame, (dcx, dcy), ar_i, tuple(int(c * 0.16) for c in cur_ring), 3, cv2.LINE_AA)
+                    cv2.ellipse(frame, (dcx, dcy), (ar_i, ar_i), 0, rot_ang + gap_half, rot_ang + 360.0 - gap_half, cur_ring, 12, cv2.LINE_AA)
+                    for edge_a in (rot_ang - gap_half, rot_ang + gap_half):
+                        rad = math.radians(edge_a)
+                        ex = int(dcx + math.cos(rad) * ar_i)
+                        ey = int(dcy + math.sin(rad) * ar_i)
+                        cv2.circle(frame, (ex, ey), 14, blade_bgr, -1, cv2.LINE_AA)
+                        cv2.circle(frame, (ex, ey), 7, (255, 255, 255), -1, cv2.LINE_AA)
 
             elif arena_mode == "polygon_hex":
                 verts = [
@@ -646,9 +713,18 @@ def main():
                     rad = math.radians(edge_a)
                     cv2.circle(frame, (int(dcx + math.cos(rad) * ar_i), int(dcy + math.sin(rad) * ar_i)), 13, (130, 130, 255), -1, cv2.LINE_AA)
 
-            # Alive + tumbling-out warriors
+            # Motion trails + alive & tumbling-out warriors
+            trail_max = 5 if is_mega else 8
             for w in warriors:
                 if w["alive"] or w["falling"]:
+                    w["trail"].append((int(w["x"]), int(w["y"])))
+                    if len(w["trail"]) > trail_max:
+                        w["trail"].pop(0)
+                    t_len = len(w["trail"])
+                    for ti, (tx_p, ty_p) in enumerate(w["trail"][:-1]):
+                        frac = (ti + 1) / float(t_len)
+                        tr_r = max(3, int(ball_r * frac * 0.56))
+                        cv2.circle(frame, (tx_p + sx, ty_p + sy), tr_r, tuple(int(c * frac * 0.45) for c in w["bgr"]), -1, cv2.LINE_AA)
                     blit_sprite(frame, w["sprite"], w["mask"], int(w["x"]) + sx, int(w["y"]) + sy)
 
             # Sparks
@@ -668,10 +744,36 @@ def main():
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
             comp = frame
 
+            # 1.8s Locked-Ring 'PICK YOUR WINNER!' Hook Badge
+            if t_sec < hook_lock_sec:
+                fade_hk = 1.0 if t_sec < hook_lock_sec - 0.25 else max(0.0, (hook_lock_sec - t_sec) / 0.25)
+                hx0, hy0 = (W - 540) // 2, cy - 41
+                ha = hk_a_base * fade_hk
+                roi_h = comp[hy0 : hy0 + 82, hx0 : hx0 + 540]
+                comp[hy0 : hy0 + 82, hx0 : hx0 + 540] = (roi_h.astype(np.float32) * (1.0 - ha) + hk_bgr * ha).astype(np.uint8)
+
+            # Live FINAL 1v1 Clutch Showdown Pill (y=282..338, cleanly between title & shrunk ring!)
+            if is_final_1v1:
+                fpair = (alive_render[0]["name"], alive_render[1]["name"])
+                if fpair != final_pill_key:
+                    final_pill_key = fpair
+                    fp_im = Image.new("RGBA", (780, 62), (0, 0, 0, 0))
+                    fp_d = ImageDraw.Draw(fp_im)
+                    fp_d.rounded_rectangle([2, 2, 778, 58], radius=28, fill=(56, 12, 20, 238), outline=(255, 204, 52, 255), width=3)
+                    vs_txt = f"FINAL 1v1  •  {fpair[0][:13]}  vs  {fpair[1][:13]}"
+                    draw_centered_text(fp_d, 390, 15, vs_txt, font("display", 26), (255, 236, 130, 255))
+                    fp_arr = np.asarray(fp_im, dtype=np.float32)
+                    fp_a = fp_arr[:, :, 3:4] / 255.0
+                    final_pill_cache = (fp_arr[:, :, [2, 1, 0]] * fp_a, 1.0 - fp_a)
+                fx0, fy0 = (W - 780) // 2, 282
+                roi_f = comp[fy0 : fy0 + 62, fx0 : fx0 + 780]
+                comp[fy0 : fy0 + 62, fx0 : fx0 + 780] = (roi_f.astype(np.float32) * final_pill_cache[1] + final_pill_cache[0]).astype(np.uint8)
+
             # Live FLAGS LEFT + Red OUT Elimination Ticker (50-Country Mega Format!)
             if is_mega:
                 alive_cnt_now = sum(1 for w in warriors if w["alive"])
-                tk_now = (alive_cnt_now, last_elim_name, elim_count)
+                fl_bucket = int(round(out_flash * 4))
+                tk_now = (alive_cnt_now, last_elim_name, elim_count, fl_bucket)
                 if tk_now != ticker_key:
                     ticker_key = tk_now
                     tk_im = Image.new("RGBA", (860, 108), (0, 0, 0, 0))
@@ -679,9 +781,12 @@ def main():
                     tk_d.rounded_rectangle([0, 6, 320, 92], radius=22, fill=(14, 24, 44, 232), outline=(*accent_rgb, 235), width=2)
                     draw_centered_text(tk_d, 160, 18, "FLAGS LEFT", font("mono", 18), (*accent_rgb, 235))
                     draw_centered_text(tk_d, 160, 42, f"{alive_cnt_now} / {n_f}", font("display", 34), (255, 255, 255, 255))
-                    tk_d.rounded_rectangle([340, 6, 860, 92], radius=22, fill=(48, 14, 22, 235), outline=(255, 76, 98, 240), width=2)
+                    fl_v = fl_bucket / 4.0
+                    out_bg = (int(48 + 145 * fl_v), int(14 + 22 * fl_v), int(22 + 24 * fl_v), 242)
+                    out_br = (255, int(76 + 145 * fl_v), int(98 + 120 * fl_v), 255)
+                    tk_d.rounded_rectangle([340, 6, 860, 92], radius=22, fill=out_bg, outline=out_br, width=3 if fl_v > 0.2 else 2)
                     out_hdr = f"OUT ({elim_count}/{n_f - 1})" if last_elim_name else "WAITING FOR 1ST DROP..."
-                    draw_centered_text(tk_d, 600, 18, out_hdr, font("mono", 18), (255, 130, 145, 240))
+                    draw_centered_text(tk_d, 600, 18, out_hdr, font("mono", 18), (255, 160, 170, 245))
                     draw_centered_text(tk_d, 600, 44, (last_elim_name or "GET READY!")[:18], font("display", 30), (255, 255, 255, 255))
                     tk_arr = np.asarray(tk_im, dtype=np.float32)
                     tk_a = tk_arr[:, :, 3:4] / 255.0
@@ -721,21 +826,38 @@ def main():
                 )
 
             proc.stdin.write(comp.tobytes())
+            frames_written += 1
     finally:
         proc.stdin.close()
         err = proc.stderr.read().decode("utf-8", errors="replace")
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
+    # Exact dynamic video duration (winner_time + 4.0s -> ZERO 24-second dead celebration!)
+    duration = round(frames_written / float(FPS), 2)
+
     # Synthesize audio
     audio = np.zeros(int((duration + 0.5) * SR), dtype=np.float64)
     for ev_t, kind, freq in sound_events:
+        if ev_t >= duration:
+            continue
         if kind == "elim":
             clip = synth_explosion_chord(freq, 0.65)
             gain = 0.72
         elif kind == "win":
             clip = synth_victory_fanfare()
             gain = 1.45
+        elif kind == "unlock":
+            clip = synth_explosion_chord(freq, 0.35)
+            gain = 0.60
+        elif kind == "hb":
+            # Tension heartbeat double-thump during FINAL 1v1!
+            hn = int(0.24 * SR)
+            th = np.linspace(0, 0.24, hn, endpoint=False)
+            p1 = np.sin(2 * np.pi * 62.0 * th) * np.exp(-th * 26.0)
+            p2 = np.sin(2 * np.pi * 54.0 * np.maximum(0.0, th - 0.11)) * np.exp(-np.maximum(0.0, th - 0.11) * 28.0) * (th >= 0.11)
+            clip = (p1 + 0.72 * p2)
+            gain = 0.75
         else:
             clip = synth_pop_click(freq)
             gain = 0.26
@@ -755,7 +877,7 @@ def main():
     )
     write_video_meta(out_mp4, dyn_title, dyn_caption, {"pack": pack_key, "arena": arena_mode, "theme": theme})
     wt_str = f"{winner_time:.1f}s ({winner['name']})" if winner else "TIME UP"
-    print(f"[Battle Royale PRO | {pack_key} | {arena_mode} | {theme.upper()}] DONE -> {out_mp4} | Finish: {wt_str}")
+    print(f"[Battle Royale PRO | {pack_key} | {arena_mode} | {theme.upper()}] DONE ({duration:.1f}s) -> {out_mp4} | Finish: {wt_str}")
 
 
 if __name__ == "__main__":
