@@ -65,6 +65,7 @@ def check_py_compile() -> None:
         "channels/english/english_viral_modes.py",
         "channels/english/idioms_bank.py",
         "channels/english/imessage_bank.py",
+        "channels/english/cheatsheet_bank.py",
         "channels/mystery_quiz/mystery_quiz_pro.py",
         "channels/mystery_quiz/mystery_bank.py",
         "publisher/publish_daily.py",
@@ -377,7 +378,33 @@ def check_english_all_128() -> None:
             if (probe.textbbox((0, 0), en_t, font=font("display", 20))[2]) > 470:
                 err("IMESSAGE", f"Pack '{pid}' EN bubble overflow even at 20px: '{en_t}'")
 
-    print(f"  [5/6] English Bank: {len(ib.IDIOMS_BANK)} idioms + {total_im_pairs} iMessage reaction pairs audited")
+    # Audit ALL 20 curated CEFR Cheat-Sheet pages (200 entries!)
+    import cheatsheet_bank as csb
+    seen_cs_ids = set()
+    total_cs_rows = 0
+    for pg in csb.CHEATSHEET_PAGES:
+        cid = pg.get("id")
+        if not cid or cid in seen_cs_ids:
+            err("CHEATSHEET", f"Missing or duplicate cheat-sheet id: {cid}")
+        seen_cs_ids.add(cid)
+        if pg.get("level") not in csb.LEVEL_COLORS:
+            err("CHEATSHEET", f"Page '{cid}' invalid level '{pg.get('level')}'")
+        if len(pg.get("rows", [])) != 10:
+            err("CHEATSHEET", f"Page '{cid}' must have 10 rows, got {len(pg.get('rows', []))}")
+        seen_in_page = set()
+        for en_t, tr_t, ph_t in pg.get("rows", []):
+            total_cs_rows += 1
+            if not (en_t.strip() and tr_t.strip() and ph_t.strip()):
+                err("CHEATSHEET", f"Page '{cid}' has empty cell: {(en_t, tr_t, ph_t)}")
+            if en_t.lower() in seen_in_page:
+                err("CHEATSHEET", f"Page '{cid}' duplicate row '{en_t}'")
+            seen_in_page.add(en_t.lower())
+            for ci, (txt, cw, fkey) in enumerate([(en_t, 242, "ui_bold"), (tr_t, 248, "ui_bold"), (ph_t, 234, "mono")]):
+                bb = probe.textbbox((0, 0), txt, font=font(fkey, 12))
+                if (bb[2] - bb[0]) > cw:
+                    err("CHEATSHEET", f"Page '{cid}' col{ci} overflow even at 12px: '{txt}' ({bb[2]-bb[0]}px>{cw}px)")
+
+    print(f"  [5/6] English Bank: {len(ib.IDIOMS_BANK)} idioms + {total_im_pairs} iMessage + {total_cs_rows} Cheat-Sheet entries audited")
 
 
 def check_mystery_all_50() -> None:

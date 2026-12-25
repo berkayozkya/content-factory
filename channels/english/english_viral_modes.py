@@ -43,6 +43,7 @@ from daily_english_pro import (
     synth_reveal_chime,
     synth_warm_bed,
 )
+from cheatsheet_bank import CHEATSHEET_PAGES, LEVEL_COLORS
 from idioms_bank import CATEGORIES, IDIOMS_BANK
 from imessage_bank import IMESSAGE_PACKS
 from pro_ui import draw_centered_text, font
@@ -330,56 +331,91 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
 
 
 def render_cheatsheet_mode(ep: int) -> Path:
-    """6.0-second 'Kaydet/Durdur' 3-Column Lined-Notebook Cheat-Sheet Table (1.27M Fehmi Hoca Formula!)."""
-    cat_keys = list(CATEGORIES.keys())
-    cat_key = cat_keys[(ep - 1) % len(cat_keys)]
-    pool = [c for c in IDIOMS_BANK if c.get("category") == cat_key]
-    start = ((ep - 1) * 10) % len(pool)
-    rows = [pool[(start + i) % len(pool)] for i in range(10)]
+    """6.0-second 'Kaydet/Durdur' 3-Column Spiral-Notebook Cheat-Sheet with CEFR Level Badge (1.27M Fehmi Hoca Formula!)."""
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
+    # Prioritize the 20 curated level/topic-tagged sheets (200 practical words), then weave idiom sheets!
+    n_curated = len(CHEATSHEET_PAGES)
+    if (ep - 1) % 3 != 2:
+        pg = CHEATSHEET_PAGES[(ep - 1) % n_curated]
+        sheet_id = pg["id"]
+        lvl = pg["level"]
+        sheet_title = pg["title"]
+        rows = pg["rows"]  # list of (en, tr, ph)
+    else:
+        cat_keys = list(CATEGORIES.keys())
+        cat_key = cat_keys[(ep - 1) % len(cat_keys)]
+        pool = [c for c in IDIOMS_BANK if c.get("category") == cat_key]
+        start = ((ep - 1) * 10) % len(pool)
+        sheet_id = cat_key
+        lvl = "B1" if cat_key in ("business_idioms", "phrasal_verbs") else "GÜNLÜK"
+        sheet_title = CATEGORIES[cat_key]["header_tag"]
+        rows = [(pool[(start + i) % len(pool)]["phrase"], pool[(start + i) % len(pool)]["meaning"], pool[(start + i) % len(pool)]["phonetic"].strip("/ ")) for i in range(10)]
+
+    lvl_rgb = LEVEL_COLORS.get(lvl, (212, 46, 48))
     duration = 6.0
     n_frames = int(round(duration * FPS))
     card_x, card_w = 64, 860
     cx = card_x + card_w // 2
-    ink = (22, 24, 28)
 
-    bg = make_paper_canvas((252, 250, 244), grain=1.2, seed=ep * 13)
+    bg = make_paper_canvas((248, 245, 238), grain=1.2, seed=ep * 13)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
 
-    # Notebook sheet frame inside Safe Zone (y=142..1245)
-    d.rounded_rectangle([card_x, 142, card_x + card_w, 1246], radius=24, fill=(255, 255, 255, 255), outline=(210, 206, 198, 255), width=3)
-    # Red spiral margin line
-    d.line([(card_x + 28, 224), (card_x + card_w - 28, 224)], fill=(214, 48, 48, 240), width=4)
-    draw_centered_text(d, cx, 162, f"GÜNLÜK İNGİLİZCE ÖZET TABLO  •  {CATEGORIES[cat_key]['header_tag']}", font("display", 32), (214, 48, 48, 255))
+    # Notebook sheet frame inside Safe Zone (x=72..924, y=142..1246) with soft shadow!
+    sheet_x1, sheet_x2 = card_x + 12, card_x + card_w
+    d.rounded_rectangle([sheet_x1 + 6, 148, sheet_x2 + 6, 1252], radius=22, fill=(24, 28, 36, 26))
+    d.rounded_rectangle([sheet_x1, 142, sheet_x2, 1246], radius=22, fill=(255, 255, 255, 255), outline=(202, 198, 188, 255), width=3)
 
-    # 3 Color-Coded Column Headers (y=238..294)
-    col_x = [card_x + 16, card_x + 308, card_x + 586, card_x + card_w - 16]
+    # Authentic Vertical Margin Line (pinkish-red notebook rule next to spiral holes!)
+    d.line([(sheet_x1 + 36, 145), (sheet_x1 + 36, 1243)], fill=(236, 165, 165, 155), width=2)
+
+    # Realistic Brushed Metallic Spiral Binding Rings along left edge (13 crisp rings, zero text overlap!)
+    for ri_sp in range(13):
+        ry_sp = 186 + ri_sp * 84
+        # Punched notebook paper hole
+        d.ellipse([sheet_x1 + 10, ry_sp - 9, sheet_x1 + 28, ry_sp + 9], fill=(224, 220, 212, 255), outline=(175, 170, 162, 255), width=2)
+        # Double metallic wire spiral arch bridging from left margin into punched hole
+        d.rounded_rectangle([card_x - 10, ry_sp - 7, sheet_x1 + 22, ry_sp + 5], radius=6, fill=(104, 112, 126, 255), outline=(66, 72, 84, 255), width=2)
+        d.line([(card_x - 4, ry_sp - 3), (sheet_x1 + 16, ry_sp - 3)], fill=(228, 234, 244, 240), width=2)
+
+    # Top Header Row inside Sheet (y=156..218): Crisp CEFR Level Badge Pill + Sheet Title!
+    content_x1 = sheet_x1 + 46
+    content_x2 = sheet_x2 - 18
+    # Level badge pill on top-left of header (e.g. 'A1', 'B1', 'GÜNLÜK')
+    lvl_w = 104 if len(lvl) <= 2 else 148
+    d.rounded_rectangle([content_x1, 158, content_x1 + lvl_w, 208], radius=14, fill=(*lvl_rgb, 255))
+    draw_centered_text(d, content_x1 + lvl_w // 2, 169, lvl, font("display", 26 if len(lvl) <= 2 else 22), (255, 255, 255, 255))
+
+    # Bold Sheet Title centered in remaining top header area
+    title_x1 = content_x1 + lvl_w + 14
+    title_cx = (title_x1 + content_x2) // 2
+    f_hdr = _fit_cell(d, sheet_title, "display", 32, (content_x2 - title_x1) - 10, min_sz=20)
+    hbb = d.textbbox((0, 0), sheet_title, font=f_hdr)
+    draw_centered_text(d, title_cx, 158 + (50 - (hbb[3] - hbb[1])) // 2 - 2, sheet_title, f_hdr, (28, 32, 40, 255))
+
+    # Red header rule
+    d.line([(content_x1, 222), (content_x2, 222)], fill=(214, 48, 48, 235), width=3)
+
+    # 3 Color-Coded Column Headers (y=236..286 -> total width 784px: 262 | 268 | 254)
+    col_x = [content_x1, content_x1 + 262, content_x1 + 530, content_x2]
     hdrs = [("İNGİLİZCESİ", (22, 138, 76)), ("TÜRKÇESİ", (208, 42, 46)), ("OKUNUŞU", (32, 98, 212))]
     for ci, (htxt, hcol) in enumerate(hdrs):
-        d.rounded_rectangle([col_x[ci] + 4, 240, col_x[ci + 1] - 4, 288], radius=12, fill=(*hcol, 245))
-        draw_centered_text(d, (col_x[ci] + col_x[ci + 1]) // 2, 251, htxt, font("ui_bold", 22), (255, 255, 255, 255))
+        d.rounded_rectangle([col_x[ci] + 4, 236, col_x[ci + 1] - 4, 284], radius=12, fill=(*hcol, 248))
+        draw_centered_text(d, (col_x[ci] + col_x[ci + 1]) // 2, 248, htxt, font("ui_bold", 21), (255, 255, 255, 255))
 
-    # 10 Crisp Lined Rows (y=302..1232 -> 92px per row!)
-    for ri, it in enumerate(rows):
-        ry = 304 + ri * 92
+    # 10 Crisp Lined Notebook Rows (y=298..1218 -> 92px per row!)
+    for ri, (en_t, tr_t, ph_t) in enumerate(rows):
+        ry = 298 + ri * 92
         if ri % 2 == 1:
-            d.rectangle([card_x + 18, ry, card_x + card_w - 18, ry + 86], fill=(246, 248, 252, 255))
-        d.line([(card_x + 18, ry + 88), (card_x + card_w - 18, ry + 88)], fill=(195, 212, 232, 165), width=2)
-        vals = [it["phrase"], it["meaning"], it["phonetic"].strip("/ ")]
+            d.rectangle([content_x1, ry, content_x2, ry + 86], fill=(245, 248, 253, 255))
+        d.line([(content_x1, ry + 88), (content_x2, ry + 88)], fill=(192, 210, 232, 175), width=2)
+        vals = [en_t, tr_t, ph_t.strip("/ ")]
         cols_rgb = [(22, 24, 30), (186, 36, 42), (34, 88, 178)]
         for ci, (vt, vc) in enumerate(zip(vals, cols_rgb)):
-            cw_c = (col_x[ci + 1] - col_x[ci]) - 24
+            cw_c = (col_x[ci + 1] - col_x[ci]) - 20
             fkey = "ui_bold" if ci < 2 else "mono"
-            sz = 23 if ci < 2 else 18
-            fv = font(fkey, sz)
-            while sz > 12:
-                bb = d.textbbox((0, 0), vt, font=fv)
-                if (bb[2] - bb[0]) <= cw_c:
-                    break
-                sz -= 1
-                fv = font(fkey, sz)
+            fv = _fit_cell(d, vt, fkey, 24 if ci < 2 else 19, cw_c, min_sz=12)
             bb = d.textbbox((0, 0), vt, font=fv)
             th = bb[3] - bb[1]
             draw_centered_text(d, (col_x[ci] + col_x[ci + 1]) // 2, ry + max(18, (86 - th) // 2 - 2), vt, fv, (*vc, 255))
@@ -397,16 +433,15 @@ def render_cheatsheet_mode(ep: int) -> Path:
         "-i", "pipe:0", *get_vcodec_args(), "-pix_fmt", "yuv420p", str(raw_mp4),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    print(f"[Daily English 6s Cheat-Sheet | Ep #{ep}] Rendering 60 FPS (6.0s)...")
+    print(f"[Daily English 6s Spiral Cheat-Sheet | {lvl} {sheet_id} | Ep #{ep}] Rendering 60 FPS (6.0s)...")
     try:
         for fi in range(n_frames):
             t_s = fi / float(FPS)
             canvas = bg.copy()
-            # Subtle scanning progress line across top margin so video feels alive & loops smoothly!
             ovp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             dp = ImageDraw.Draw(ovp)
-            dp.rounded_rectangle([card_x + 28, 1228, card_x + card_w - 28, 1236], radius=4, fill=(20, 22, 28, 30))
-            dp.rounded_rectangle([card_x + 28, 1228, int(card_x + 28 + (card_w - 56) * (t_s / duration)), 1236], radius=4, fill=(214, 48, 48, 240))
+            dp.rounded_rectangle([content_x1, 1226, content_x2, 1234], radius=4, fill=(20, 22, 28, 30))
+            dp.rounded_rectangle([content_x1, 1226, int(content_x1 + (content_x2 - content_x1) * (t_s / duration)), 1234], radius=4, fill=(*lvl_rgb, 245))
             canvas.alpha_composite(ovp)
             bgr = np.asarray(canvas.convert("RGB"), dtype=np.uint8)[:, :, ::-1]
             proc.stdin.write(bgr.tobytes())
@@ -425,7 +460,7 @@ def render_cheatsheet_mode(ep: int) -> Path:
         wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(SR)
         wf.writeframes(norm.tobytes())
 
-    out_mp4 = OUTPUT_DIR / f"daily_english_cheatsheet_{cat_key}_ep{ep:02d}_{ts}.mp4"
+    out_mp4 = OUTPUT_DIR / f"daily_english_cheatsheet_{sheet_id}_ep{ep:02d}_{ts}.mp4"
     subprocess.run(
         [
             "ffmpeg", "-y", "-nostdin", "-loglevel", "error",
@@ -436,17 +471,17 @@ def render_cheatsheet_mode(ep: int) -> Path:
         ],
         check=True,
     )
-    dyn_title = f"Kaydet Lazım Olur! 10 Günlük İngilizce Kalıp & Okunuşları #shorts"
+    dyn_title = f"{lvl} İngilizce: {sheet_title.title()} — Durdur & Kaydet! #shorts"[:96]
     dyn_caption = (
-        f"Durdur ve kaydet! 10 kritik İngilizce kalıp + Türkçe anlamı + okunuşu.\n"
-        f"Kaç tanesini zaten biliyordun? Yorumlara yaz!\n\n"
+        f"Durdur ve kaydet! {lvl} seviye {sheet_title.lower()} + Türkçesi + okunuşu.\n"
+        f"10 kelimeden kaçını biliyordun? Yorumlara yaz!\n\n"
         f"#shorts #ingilizce #ingilizceöğreniyorum #ingilizcekelimeler #ingilizcedersi"
     )
     out_mp4.with_suffix(".meta.json").write_text(
-        json.dumps({"title": dyn_title, "caption": dyn_caption, "mode": "cheatsheet", "category": cat_key}, indent=2, ensure_ascii=False),
+        json.dumps({"title": dyn_title, "caption": dyn_caption, "mode": "cheatsheet", "level": lvl, "sheet_id": sheet_id}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"[Daily English 6s Cheat-Sheet | Ep #{ep}] DONE (6.0s) -> {out_mp4}")
+    print(f"[Daily English 6s Spiral Cheat-Sheet | {lvl} {sheet_id} | Ep #{ep}] DONE (6.0s) -> {out_mp4}")
     return out_mp4
 
 
