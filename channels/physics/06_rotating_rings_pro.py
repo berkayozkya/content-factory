@@ -171,14 +171,14 @@ def simulate_step(
                 ball["y"] = CY + ny * limit_r
                 dot = ball["vx"] * nx + ball["vy"] * ny
                 if dot > 0:
-                    # Clean silky elastic bounce (calm, readable, musical — zero chaotic lateral jitter!)
+                    # Clean escalating speed boost (+2% speed every bounce -> viral BouncyBall tension!)
                     tx, ty = -ny, nx
                     ring_tan_v = math.radians(active["speed"]) * active["r"] * 0.03
-                    ball["vx"] = (ball["vx"] - 2.0 * dot * nx) * 1.003 + tx * ring_tan_v
-                    ball["vy"] = (ball["vy"] - 2.0 * dot * ny) * 1.003 + ty * ring_tan_v
+                    ball["vx"] = (ball["vx"] - 2.0 * dot * nx) * 1.02 + tx * ring_tan_v
+                    ball["vy"] = (ball["vy"] - 2.0 * dot * ny) * 1.02 + ty * ring_tan_v
                     spd = math.hypot(ball["vx"], ball["vy"])
-                    max_spd = 1120.0
-                    min_spd = 720.0
+                    max_spd = 1380.0
+                    min_spd = 780.0
                     if spd > max_spd:
                         ball["vx"] *= max_spd / spd
                         ball["vy"] *= max_spd / spd
@@ -240,22 +240,22 @@ def main():
     n_rings = args.rings if args.rings >= 12 else RING_COUNTS[ep % len(RING_COUNTS)]
     pattern = args.pattern if args.pattern in PATTERNS else PATTERNS[ep % len(PATTERNS)]
 
-    # Pre-select 100% organic escape seed finishing cleanly in 42..78s (strictly within 40s-120s rule!)
+    # Pre-select 100% organic escape seed finishing in crisp viral 22..38s window!
     sim_seed, pred_fin = base_seed, None
     for off in range(80):
-        tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=80.0)
-        if tf is not None and 42.0 <= tf <= 76.0:
+        tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=44.0)
+        if tf is not None and 22.0 <= tf <= 38.0:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
         for off in range(80):
-            tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=112.0)
-            if tf is not None and 38.0 <= tf <= 108.0:
+            tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=76.0)
+            if tf is not None and 18.0 <= tf <= 72.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, f"No organic escape seed found for rings={n_rings}, pattern={pattern}"
 
-    hold_end = 4.0
+    hold_end = 3.2
     duration = round(pred_fin + hold_end, 2)
     n_frames = int(math.ceil(duration * FPS))
 
@@ -276,8 +276,8 @@ def main():
     hud_bgr, hud_a = build_theme_hud_overlay(
         theme=theme,
         eyebrow="",
-        title_l1=f"{n_rings} ROTATING RINGS",
-        title_l2="CAN 1 BALL ESCAPE ALL OF THEM?",
+        title_l1=f"{n_rings} SPEED-UP RINGS",
+        title_l2="EVERY BOUNCE = +2% SPEED!",
         footer_cta=cta_txt,
         show_telemetry=False,
         show_eyebrow=False,
@@ -365,8 +365,16 @@ def main():
             frame = apply_fast_bloom(frame, strength=0.42)
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
 
+            # Live remaining rings countdown right inside Safe Zone (86.4M BouncyBall anchor!)
+            rem_rings = max(0, n_rings - stats["broken"])
+            cnt_txt = f"RINGS LEFT: {rem_rings}" if rem_rings > 0 else "ESCAPED!"
+            ts_sz, _ = cv2.getTextSize(cnt_txt, cv2.FONT_HERSHEY_DUPLEX, 0.95, 2)
+            cv2.rectangle(frame, (CX - ts_sz[0] // 2 - 22, 1212), (CX + ts_sz[0] // 2 + 22, 1266), (14, 22, 38), -1)
+            cv2.rectangle(frame, (CX - ts_sz[0] // 2 - 22, 1212), (CX + ts_sz[0] // 2 + 22, 1266), (255, 215, 70), 2)
+            cv2.putText(frame, cnt_txt, (CX - ts_sz[0] // 2, 1250), cv2.FONT_HERSHEY_DUPLEX, 0.95, (255, 255, 255), 2, cv2.LINE_AA)
+
             if escape_t is not None:
-                stamp_center_banner(frame, theme, f"ALL {n_rings} RINGS SHATTERED", "ESCAPED!", accent_rgb, cy=900)
+                stamp_center_banner(frame, theme, f"ALL {n_rings} RINGS SHATTERED", "ESCAPED!", accent_rgb, cy=775)
 
             proc.stdin.write(frame.tobytes())
     finally:

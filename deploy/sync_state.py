@@ -22,6 +22,7 @@ STATE_DIR.mkdir(parents=True, exist_ok=True)
 STATE_FILES = [
     ("physics_pro_history.json", "work/physics_pro/physics_pro_history.json"),
     ("bar_race_history.json", "work/bar_race_pro/bar_race_history.json"),
+    ("vs_card_history.json", "work/bar_race_pro/vs_card_history.json"),
     ("english_pro_history.json", "work/english_pro/english_pro_history.json"),
     ("mystery_state.json", "work/mystery_quiz/mystery_state.json"),
     ("published_history.json", "output/logs/published_history.json"),

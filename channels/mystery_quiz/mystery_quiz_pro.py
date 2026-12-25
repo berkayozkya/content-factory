@@ -60,13 +60,16 @@ for _d in (OUTPUT_DIR, WORK_DIR, TTS_CACHE):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 72, 208, W - 144, 500
-CARD_Y, CARD_H = 732, 728
+# Universal Safe-Zone coordinates (x=64..924, y=136..1342 -> 100% clear of Shorts/Reels UI!)
+CARD_X, CARD_W = 64, 860
+CARD_CX = CARD_X + CARD_W // 2
+STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 438
+CARD_Y, CARD_H = 670, 520
 
-# 100% NATIVE TURKISH VOICES ONLY (Zero English-accented multilingual voices!)
+# 100% NATIVE TURKISH VOICES ONLY — Energetic viral documentary pace (+14% / +13%)!
 NATIVE_TR_VOICES = {
-    "emel": ("tr-TR-EmelNeural", "+2%", "+0Hz"),
-    "ahmet": ("tr-TR-AhmetNeural", "+1%", "-1Hz"),
+    "emel": ("tr-TR-EmelNeural", "+14%", "+0Hz"),
+    "ahmet": ("tr-TR-AhmetNeural", "+13%", "-1Hz"),
 }
 
 
@@ -117,7 +120,7 @@ async def _gen_tts(text: str, voice: str, mp3_out: Path, rate: str, pitch: str) 
 
 def ensure_tts_wav(text: str, voice_key: str) -> Path:
     v_name, rate, pitch = NATIVE_TR_VOICES.get(voice_key, NATIVE_TR_VOICES["emel"])
-    h = hashlib.md5(f"tr_native_v3|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
+    h = hashlib.md5(f"tr_native_v4_fast|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
     wav_p = TTS_CACHE / f"{voice_key}_{h}.wav"
     if wav_p.exists() and wav_p.stat().st_size > 2000:
         return wav_p
@@ -259,7 +262,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "headline": story["title"],
         "body": p1["hook"],
         "tts": p1.get("tts_hook", p1["hook"]),
-        "pad_after": 0.22,
+        "pad_after": 0.10,
     })
     for b in p1["beats"]:
         segs.append({
@@ -269,7 +272,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"],
-            "pad_after": 0.24,
+            "pad_after": 0.10,
         })
 
     # QUESTION + INTERACTIVE 3-2-1 COMMENT PAUSE!
@@ -282,11 +285,11 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []),
         "mode": story["mode"],
         "tts": p1["tts_question"],
-        "countdown_sec": 3.0,   # Live 3... 2... 1... comment pause AFTER voice finishes asking!
-        "pad_after": 0.15,
+        "countdown_sec": 2.6,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
+        "pad_after": 0.08,
     })
 
-    # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI (part_phase = 2 -> Emerald!)
+    # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI
     segs.append({
         "kind": "reveal",
         "phase": 2,
@@ -296,12 +299,12 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []) if story["mode"] == "abc" else [],
         "correct_opt": p1.get("correct_opt", ""),
         "tts": "Yazdıysan, cevabı veriyorum! " + p2["tts_reveal"],
-        "pad_after": 0.30,
+        "pad_after": 0.14,
     })
 
     for idx, b in enumerate(p2["beats"]):
         is_last = idx == len(p2["beats"]) - 1
-        outro = " Doğru tahmin edebildin mi? Yorumlara yaz, yarın yeni bir gizemde görüşürüz!" if is_last else ""
+        outro = " Doğru bildin mi? Yorumlara yaz!" if is_last else ""
         segs.append({
             "kind": "beat",
             "phase": 2,
@@ -309,7 +312,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"] + outro,
-            "pad_after": 0.95 if is_last else 0.24,
+            "pad_after": 0.55 if is_last else 0.10,
         })
 
     return segs
@@ -346,7 +349,7 @@ def make_rounded_mask(w: int, h: int, radius: int) -> np.ndarray:
 
 
 def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> np.ndarray:
-    """Pre-renders crisp BGR backdrop for Phase 1 (SORU / MERAK) or Phase 2 (CEVAP / GERÇEK)."""
+    """Pre-renders Universal Safe-Zone BGR backdrop (y=136..1342, x=64..924 clear of Shorts/Reels UI!)."""
     cta = "VİDEOYU DURDUR — TAHMİNİNİ YORUMA YAZ!" if phase == 1 else "DOĞRU BİLDİN Mİ? YORUMA YAZ • TAKİP ET!"
     pill = f"GİZEM DOSYASI  •  {story['category']}" if phase == 1 else "GERÇEK CEVAP  •  HİKAYENİN KALANI"
 
@@ -356,16 +359,15 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         accent = (196, 52, 46) if phase == 1 else (28, 128, 92)
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        f_p = font("mono", 22)
+        f_p = font("mono", 20)
         pbb = d.textbbox((0, 0), pill, font=f_p)
-        pw = min(W - 144, (pbb[2] - pbb[0]) + 56)
-        d.rounded_rectangle([72, 118, 72 + pw, 166], radius=24, fill=(*accent, 255))
-        draw_centered_text(d, 72 + pw // 2, 129, pill, f_p, (255, 255, 255, 255))
-        d.line([(72, 188), (W - 72, 188)], fill=(*ink, 45), width=2)
-        d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=34, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([72, 1595, W - 72, 1675], radius=40, fill=(*ink, 245))
-        f_cta, _ = fit_wrapped_lines(d, cta, "mono", 23, 17, W - 190, 1)
-        draw_centered_text(d, W // 2, 1621, cta, f_cta, (250, 246, 238, 255))
+        pw = min(CARD_W, (pbb[2] - pbb[0]) + 48)
+        d.rounded_rectangle([CARD_X, 156, CARD_X + pw, 198], radius=21, fill=(*accent, 255))
+        draw_centered_text(d, CARD_X + pw // 2, 165, pill, f_p, (255, 255, 255, 255))
+        d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
+        d.rounded_rectangle([CARD_X, 1266, CARD_X + CARD_W, 1340], radius=37, fill=(*ink, 245))
+        f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
+        draw_centered_text(d, CARD_CX, 1290, cta, f_cta, (250, 246, 238, 255))
         bg.alpha_composite(ov)
     else:
         orb1 = (255, 178, 56) if phase == 1 else (48, 226, 156)
@@ -374,22 +376,87 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         accent = (255, 198, 72) if phase == 1 else (74, 242, 168)
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        f_p = font("mono", 22)
+        f_p = font("mono", 20)
         pbb = d.textbbox((0, 0), pill, font=f_p)
-        pw = min(W - 144, (pbb[2] - pbb[0]) + 64)
-        d.rounded_rectangle([W // 2 - pw // 2, 122, W // 2 + pw // 2, 172], radius=25, fill=(14, 18, 28, 225), outline=(*accent, 235), width=2)
-        draw_centered_text(d, W // 2, 134, pill, f_p, (*accent, 255))
-        d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=34, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([72, 1595, W - 72, 1678], radius=41, fill=(14, 18, 28, 230), outline=(*accent, 220), width=3)
-        f_cta, _ = fit_wrapped_lines(d, cta, "mono", 23, 17, W - 190, 1)
-        draw_centered_text(d, W // 2, 1623, cta, f_cta, (250, 252, 255, 255))
+        pw = min(CARD_W, (pbb[2] - pbb[0]) + 54)
+        d.rounded_rectangle([CARD_CX - pw // 2, 156, CARD_CX + pw // 2, 200], radius=22, fill=(14, 18, 28, 225), outline=(*accent, 235), width=2)
+        draw_centered_text(d, CARD_CX, 166, pill, f_p, (*accent, 255))
+        d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
+        d.rounded_rectangle([CARD_X, 1266, CARD_X + CARD_W, 1340], radius=37, fill=(14, 18, 28, 234), outline=(*accent, 220), width=3)
+        f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
+        draw_centered_text(d, CARD_CX, 1290, cta, f_cta, (250, 252, 255, 255))
         bg.alpha_composite(ov)
 
     return np.asarray(bg.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
 
 
+def build_hormozi_word_sprites(text: str, phase: int, is_light: bool) -> List[Tuple[np.ndarray, np.ndarray]]:
+    """
+    Pre-renders crisp Hormozi-style 3-word karaoke captions highlighting each active word in
+    neon yellow (#FFE600) or neon green (#22FF66) with bold dark stroke (6.15M BilgiProfessor style!).
+    Returns one RGBA sprite per spoken word (indexed by word_idx).
+    """
+    words = [w for w in text.strip().split() if w]
+    if not words:
+        return []
+    box_w, box_h = CARD_W - 64, 185
+    active_col = (255, 230, 0, 255) if phase == 1 else (34, 255, 102, 255)
+    if is_light:
+        active_col = (212, 42, 46, 255) if phase == 1 else (18, 148, 86, 255)
+    idle_col = (28, 26, 24, 235) if is_light else (248, 250, 255, 245)
+    stroke_col = (255, 255, 255, 220) if is_light else (10, 12, 18, 255)
+    f_cap = font("display", 52)
+
+    sprites = []
+    chunk_sz = 3
+    for wi in range(len(words)):
+        ch_start = (wi // chunk_sz) * chunk_sz
+        chunk = words[ch_start : ch_start + chunk_sz]
+        local_active = wi - ch_start
+
+        im = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        # Auto-fit chunk font width cleanly inside box_w
+        f_use = f_cap
+        full_s = " ".join(chunk).upper()
+        for sz in (54, 48, 42, 36):
+            f_try = font("display", sz)
+            bb = d.textbbox((0, 0), full_s, font=f_try)
+            if (bb[2] - bb[0]) <= box_w - 30:
+                f_use = f_try
+                break
+
+        # Measure each word width + space to center the 3-word line cleanly
+        sp_w = d.textbbox((0, 0), " ", font=f_use)[2] + 6
+        ws = []
+        tot_w = 0
+        for ci, w_txt in enumerate(chunk):
+            wu = w_txt.upper()
+            bb = d.textbbox((0, 0), wu, font=f_use)
+            ww = bb[2] - bb[0]
+            ws.append((wu, ww))
+            tot_w += ww + (sp_w if ci > 0 else 0)
+
+        cur_x = (box_w - tot_w) // 2
+        cy_txt = (box_h - f_use.size) // 2 - 4
+        for ci, (wu, ww) in enumerate(ws):
+            is_act = (ci == local_active)
+            col = active_col if is_act else idle_col
+            if is_act:
+                # Subtle glowing highlight pill behind active word!
+                pill_bg = (255, 230, 0, 42) if (not is_light and phase == 1) else ((34, 255, 102, 42) if not is_light else (255, 220, 90, 95))
+                d.rounded_rectangle([cur_x - 12, cy_txt - 8, cur_x + ww + 12, cy_txt + f_use.size + 14], radius=14, fill=pill_bg)
+            d.text((cur_x, cy_txt), wu, font=f_use, fill=col, stroke_width=4, stroke_fill=stroke_col)
+            cur_x += ww + sp_w
+
+        arr = np.asarray(im, dtype=np.float32)
+        a = arr[:, :, 3:4] / 255.0
+        sprites.append((arr[:, :, [2, 1, 0]] * a, 1.0 - a))
+    return sprites
+
+
 def render_segment_card(seg: dict, theme: str) -> Tuple[np.ndarray, np.ndarray]:
-    """Pre-renders the crisp lower editorial story card (W x CARD_H) as (BGR_float32, Alpha_float32)."""
+    """Pre-renders Universal Safe-Zone lower story card (W x CARD_H) — body replaced by live Hormozi captions!"""
     im = Image.new("RGBA", (W, CARD_H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
 
@@ -411,41 +478,41 @@ def render_segment_card(seg: dict, theme: str) -> Tuple[np.ndarray, np.ndarray]:
         opt_fill = (24, 30, 48, 238)
 
     kind = seg["kind"]
-    px1, py1, px2, py2 = 72, 6, W - 72, CARD_H - 6
+    px1, py1, px2, py2 = CARD_X, 6, CARD_X + CARD_W, CARD_H - 6
     if kind == "reveal":
         fill_c = (20, 56, 44, 245) if not is_light else (232, 248, 240, 255)
         edge_c = (74, 242, 168, 255) if not is_light else (28, 128, 92, 255)
-        d.rounded_rectangle([px1, py1, px2, py2], radius=34, fill=fill_c, outline=edge_c, width=4)
+        d.rounded_rectangle([px1, py1, px2, py2], radius=28, fill=fill_c, outline=edge_c, width=4)
     else:
-        d.rounded_rectangle([px1, py1, px2, py2], radius=34, fill=card_fill, outline=card_edge, width=3)
+        d.rounded_rectangle([px1, py1, px2, py2], radius=28, fill=card_fill, outline=card_edge, width=3)
 
     tag = seg["tag"]
-    f_tag = font("mono", 24)
+    f_tag = font("mono", 21)
     tbb = d.textbbox((0, 0), tag, font=f_tag)
-    tw = (tbb[2] - tbb[0]) + 56
-    d.rounded_rectangle([W // 2 - tw // 2, py1 + 36, W // 2 + tw // 2, py1 + 86], radius=25, fill=(*accent, 38), outline=(*accent, 210), width=2)
-    draw_centered_text(d, W // 2, py1 + 49, tag, f_tag, (*accent, 255))
+    tw = (tbb[2] - tbb[0]) + 44
+    d.rounded_rectangle([CARD_CX - tw // 2, py1 + 22, CARD_CX + tw // 2, py1 + 64], radius=21, fill=(*accent, 38), outline=(*accent, 210), width=2)
+    draw_centered_text(d, CARD_CX, py1 + 32, tag, f_tag, (*accent, 255))
 
     opts = seg.get("options", [])
     hl_family = "display" if kind in ("hook", "reveal", "beat") else "serif"
-    hl_max = 62 if (kind == "reveal" and not opts) else (50 if opts else 56)
-    f_hl, hl_lines = fit_wrapped_lines(d, seg["headline"], hl_family, hl_max, 30, (px2 - px1) - 96, 3)
+    hl_max = 50 if (kind == "reveal" and not opts) else (40 if opts else 44)
+    f_hl, hl_lines = fit_wrapped_lines(d, seg["headline"], hl_family, hl_max, 26, CARD_W - 76, 2)
     hl_color = (*accent, 255) if kind == "reveal" else (*ink, 255)
 
-    cur_y = py1 + 114
-    lh = int(f_hl.size * 1.22)
+    cur_y = py1 + 82
+    lh = int(f_hl.size * 1.18)
     for ln in hl_lines:
-        draw_centered_text(d, W // 2, cur_y, ln, f_hl, hl_color)
+        draw_centered_text(d, CARD_CX, cur_y, ln, f_hl, hl_color)
         cur_y += lh
 
+    cur_y += 12
+    d.line([(CARD_CX - 100, cur_y), (CARD_CX + 100, cur_y)], fill=(*accent, 190), width=3)
     cur_y += 18
-    d.line([(W // 2 - 120, cur_y), (W // 2 + 120, cur_y)], fill=(*accent, 190), width=4)
-    cur_y += 28
 
     if opts:
         correct_opt = seg.get("correct_opt", "")
-        opt_h = 92
-        opt_gap = 16
+        opt_h = 74
+        opt_gap = 12
         for oi, opt_txt in enumerate(opts):
             oy1 = cur_y + oi * (opt_h + opt_gap)
             oy2 = oy1 + opt_h
@@ -458,28 +525,19 @@ def render_segment_card(seg: dict, theme: str) -> Tuple[np.ndarray, np.ndarray]:
                 bfill = opt_fill
                 bedge = (*accent, 125) if not is_light else (200, 192, 180, 255)
                 tcol = (*ink, 240 if not (kind == "reveal" and correct_opt) else 125)
-            d.rounded_rectangle([px1 + 42, oy1, px2 - 42, oy2], radius=20, fill=bfill, outline=bedge, width=3 if is_win else 2)
-            f_opt, opt_lns = fit_wrapped_lines(d, opt_txt, "ui_bold", 30, 21, (px2 - px1) - 140, 2)
+            d.rounded_rectangle([px1 + 32, oy1, px2 - 32, oy2], radius=16, fill=bfill, outline=bedge, width=3 if is_win else 2)
+            f_opt, opt_lns = fit_wrapped_lines(d, opt_txt, "ui_bold", 26, 19, CARD_W - 110, 2)
             if len(opt_lns) == 1:
-                draw_centered_text(d, W // 2, oy1 + (opt_h - f_opt.size) // 2 - 3, opt_lns[0], f_opt, tcol)
+                draw_centered_text(d, CARD_CX, oy1 + (opt_h - f_opt.size) // 2 - 2, opt_lns[0], f_opt, tcol)
             else:
-                draw_centered_text(d, W // 2, oy1 + 14, opt_lns[0], f_opt, tcol)
-                draw_centered_text(d, W // 2, oy1 + 48, opt_lns[1], f_opt, tcol)
-    elif seg.get("body"):
-        f_bd, bd_lines = fit_wrapped_lines(d, seg["body"], "ui_semi", 39, 27, (px2 - px1) - 104, 5)
-        blh = int(f_bd.size * 1.40)
-        rem_h = (py2 - 26) - cur_y
-        block_h = len(bd_lines) * blh
-        start_by = cur_y + max(0, (rem_h - block_h) // 2 - 6)
-        for ln in bd_lines:
-            draw_centered_text(d, W // 2, start_by, ln, f_bd, (*ink, 236))
-            start_by += blh
+                draw_centered_text(d, CARD_CX, oy1 + 10, opt_lns[0], f_opt, tcol)
+                draw_centered_text(d, CARD_CX, oy1 + 40, opt_lns[1], f_opt, tcol)
     elif kind == "question":
-        draw_centered_text(d, W // 2, cur_y + 24, "?", font("display", 140), (*accent, 235))
-        draw_centered_text(d, W // 2, cur_y + 195, "VİDEOYU DURDUR & YORUMA YAZ!", font("mono", 26), (*muted, 240))
-        draw_centered_text(d, W // 2, cur_y + 240, "3 SANİYE SONRA CEVAP GELİYOR...", font("mono", 22), (*accent, 245))
+        draw_centered_text(d, CARD_CX, cur_y + 10, "?", font("display", 112), (*accent, 235))
+        draw_centered_text(d, CARD_CX, cur_y + 144, "VİDEOYU DURDUR & YORUMA YAZ!", font("mono", 23), (*muted, 240))
+        draw_centered_text(d, CARD_CX, cur_y + 180, "CEVAP AZ SONRA GELİYOR...", font("mono", 20), (*accent, 245))
     elif kind == "reveal":
-        draw_centered_text(d, W // 2, cur_y + 70, "YAZDIYSAN İŞTE GERÇEK HİKAYE...", font("mono", 26), (*muted, 240))
+        draw_centered_text(d, CARD_CX, cur_y + 42, "YAZDIYSAN İŞTE GERÇEK HİKAYE...", font("mono", 23), (*muted, 240))
 
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
@@ -547,15 +605,22 @@ def main():
         seg_dur = 0.20 + d_aud + cd_sec + float(sg["pad_after"])
         if sg["kind"] == "reveal":
             reveal_t = t_cur
+        hormozi_sprites = (
+            build_hormozi_word_sprites(sg["body"], sg["phase"], is_light)
+            if (sg.get("body") and not sg.get("options"))
+            else []
+        )
         timeline.append({
             "idx": idx,
             "seg": sg,
             "spec": doc_specs[idx],
             "card": render_segment_card(sg, theme),
+            "hormozi": hormozi_sprites,
+            "d_aud": d_aud,
             "audio": aud,
             "t_start": t_cur,
-            "t_voice": t_cur + 0.14,
-            "t_countdown": (t_cur + 0.14 + d_aud + 0.10) if cd_sec > 0 else -1.0,
+            "t_voice": t_cur + 0.10,
+            "t_countdown": (t_cur + 0.10 + d_aud + 0.06) if cd_sec > 0 else -1.0,
             "cd_sec": cd_sec,
             "dur": seg_dur,
         })
@@ -705,28 +770,40 @@ def main():
                     roi_c = frame[cy0:cy1, :].astype(np.float32)
                     frame[cy0:cy1, :] = (roi_c * (1.0 - ca_eff) + card_bgr[:ch_act] * ca_eff).astype(np.uint8)
 
-            # 3) Segmented story progress bar at top!
-            seg_w = (W - 144 - (n_seg - 1) * 8) / float(n_seg)
+            # 2b) Live Hormozi Word-by-Word Neon Active Captions inside Safe-Zone Card!
+            hz = cur.get("hormozi") or []
+            if hz and vis_a > 0.25:
+                v_elapsed = max(0.0, t_s - cur["t_voice"])
+                v_frac = min(0.999, v_elapsed / max(0.15, cur["d_aud"]))
+                w_idx = min(len(hz) - 1, int(v_frac * len(hz)))
+                hb, ha = hz[w_idx]
+                hh, hw = hb.shape[:2]
+                hx0, hy0 = CARD_X + 32, CARD_Y + 292
+                roi_hz = frame[hy0 : hy0 + hh, hx0 : hx0 + hw]
+                frame[hy0 : hy0 + hh, hx0 : hx0 + hw] = (roi_hz.astype(np.float32) * ha + hb).astype(np.uint8)
+
+            # 3) Segmented story progress bar inside Safe Zone (y=136..144)!
+            seg_w = (CARD_W - (n_seg - 1) * 6) / float(n_seg)
             bar_bg = (210, 206, 198) if is_light else (46, 52, 68)
             for si in range(n_seg):
-                sx1 = int(72 + si * (seg_w + 8))
+                sx1 = int(CARD_X + si * (seg_w + 6))
                 sx2 = int(sx1 + seg_w)
-                cv2.rectangle(frame, (sx1, 78), (sx2, 86), bar_bg, -1)
+                cv2.rectangle(frame, (sx1, 136), (sx2, 144), bar_bg, -1)
                 if si < idx:
-                    cv2.rectangle(frame, (sx1, 78), (sx2, 86), accent_bgr, -1)
+                    cv2.rectangle(frame, (sx1, 136), (sx2, 144), accent_bgr, -1)
                 elif si == idx:
-                    cv2.rectangle(frame, (sx1, 78), (int(sx1 + seg_w * max(0.04, prog)), 86), accent_bgr, -1)
+                    cv2.rectangle(frame, (sx1, 136), (int(sx1 + seg_w * max(0.04, prog)), 144), accent_bgr, -1)
 
-            # 4) Live audio-driven waveform at y=1518!
+            # 4) Live audio-driven waveform inside Safe Zone (y=1228)!
             amp_e = float(env_f[fi])
-            sx_w = (W - (28 * 8 + 27 * 10)) // 2
-            for bi in range(28):
-                cd_b = abs(bi - 13.5) / 14.0
+            sx_w = CARD_CX - (24 * 8 + 23 * 10) // 2
+            for bi in range(24):
+                cd_b = abs(bi - 11.5) / 12.0
                 wv = 0.20 + 0.80 * abs(math.sin(t_s * 12.0 + bi * 0.55)) * (0.25 + 0.88 * amp_e)
                 amp = (1.0 - 0.50 * cd_b) * wv
-                bh = int(8 + amp * 48)
+                bh = int(6 + amp * 36)
                 x0_b = sx_w + bi * 18
-                cv2.rectangle(frame, (x0_b, 1518 - bh // 2), (x0_b + 8, 1518 + bh // 2), accent_bgr, -1)
+                cv2.rectangle(frame, (x0_b, 1228 - bh // 2), (x0_b + 8, 1228 + bh // 2), accent_bgr, -1)
 
             proc.stdin.write(frame.tobytes())
     finally:

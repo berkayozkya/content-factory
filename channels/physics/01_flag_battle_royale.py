@@ -23,7 +23,7 @@ import numpy as np
 
 from battle_packs import PACKS, ZODIAC_GLYPHS, make_fighter_sprite
 from PIL import Image, ImageDraw, ImageFont
-from pro_ui import draw_glass_card, font
+from pro_ui import draw_centered_text, draw_glass_card, font
 from physics_core import (
     FPS,
     H,
@@ -47,7 +47,7 @@ from physics_core import (
     write_wav_and_mux,
 )
 
-ALL_PACKS = ["countries_eu", "football_ucl", "car_brands", "tech_gaming", "nba_teams", "zodiac_signs"]
+ALL_PACKS = ["countries_eu", "world_50", "football_ucl", "car_brands", "tech_gaming", "nba_teams", "zodiac_signs"]
 ALL_ARENAS = ["escape_gap"]
 
 ARENA_SUBTITLES = {
@@ -185,9 +185,10 @@ def main():
     rng = random.Random(seed)
     duration = 44.0  # Minimum 40s viral Shorts retention pacing (~35-40s climax!)
     n_frames = int(duration * FPS)
-    has_legend = True
-    is_16_grid = len(pack["fighters"]) > 12
-    cx, cy = W // 2, (675 if is_16_grid else 715)
+    has_legend = len(pack["fighters"]) <= 16
+    is_mega = len(pack["fighters"]) > 16
+    is_16_grid = len(pack["fighters"]) > 12 and not is_mega
+    cx, cy = W // 2, (715 if is_mega else (675 if is_16_grid else 715))
 
     bg_base = build_theme_backdrop(theme, seed=seed)
     hud_bgr, hud_a = build_theme_hud_overlay(
@@ -217,23 +218,29 @@ def main():
     fighters_spec = list(pack["fighters"])
     canonical_order = list(pack["fighters"])
     rng.shuffle(fighters_spec)
-    ball_r = 43 if not is_16_grid else 38
-    arena_r = 350.0 if is_16_grid else 365.0
-    mini_icons = {f[0]: make_mini_icon_pil(pack_key, f, size=30 if is_16_grid else 28) for f in canonical_order}
+    n_f = len(fighters_spec)
+    ball_r = 20 if is_mega else (43 if not is_16_grid else 38)
+    arena_r = 372.0 if is_mega else (350.0 if is_16_grid else 365.0)
+    mini_icons = {f[0]: make_mini_icon_pil(pack_key, f, size=30 if is_16_grid else 28) for f in canonical_order} if has_legend else {}
     sq_half = 415.0
     saw_r = 76.0
 
     warriors = []
     for i, fspec in enumerate(fighters_spec):
         fid, name, abbr, c1, c2, _ = fspec
-        ang = (2 * math.pi * i) / len(fighters_spec) + rng.uniform(-0.07, 0.07)
-        if arena_mode == "center_saw":
-            dist = rng.uniform(190, 355)
-        elif arena_mode == "square_cage":
-            dist = rng.uniform(110, 310)
+        if is_mega:
+            frac_r = math.sqrt((i + 0.5) / float(n_f)) * (arena_r - ball_r - 30.0)
+            ang = i * 2.399963229728653
+            dist = frac_r
         else:
-            dist = rng.uniform(115, 330)
-        spd = rng.uniform(340, 510)
+            ang = (2 * math.pi * i) / n_f + rng.uniform(-0.07, 0.07)
+            if arena_mode == "center_saw":
+                dist = rng.uniform(190, 355)
+            elif arena_mode == "square_cage":
+                dist = rng.uniform(110, 310)
+            else:
+                dist = rng.uniform(115, 310)
+        spd = rng.uniform(340, 480) if is_mega else rng.uniform(340, 510)
         vang = rng.uniform(0, 2 * math.pi)
         sp_bgr, sp_mask = make_fighter_sprite(pack_key, fspec, ball_r)
         warriors.append({
@@ -263,6 +270,9 @@ def main():
     sparks = []
     sound_events = []
     elim_count = 0
+    last_elim_name = ""
+    ticker_cache = None
+    ticker_key = None
     shake = 0.0
     winner = None
     winner_time = None
@@ -281,12 +291,13 @@ def main():
     sub_dt = dt / substeps
 
     def eliminate_warrior(w, t_sec: float, drop_out: bool = False):
-        nonlocal elim_count, shake
+        nonlocal elim_count, shake, last_elim_name
         w["alive"] = False
         if drop_out:
             w["falling"] = True
         elim_count += 1
-        shake = 14.0
+        last_elim_name = w["name"]
+        shake = 10.0 if is_mega else 14.0
         freq = melody[elim_count % len(melody)]
         sound_events.append((t_sec, "elim", freq))
         for _s in range(34):
@@ -314,7 +325,10 @@ def main():
                 late_boost = max(0.0, t_sec - 32.0)
 
                 if arena_mode == "escape_gap":
-                    if t_sec < 20.0:
+                    if is_mega:
+                        shrink_r = 2.4 if t_sec < 24.0 else (4.8 if t_sec < 33.0 else 8.2)
+                        base_gap = 15.5 + t_sec * 0.44 + late_boost * 2.4
+                    elif t_sec < 20.0:
                         shrink_r = 1.6
                         base_gap = 10.5 + t_sec * 0.20
                     elif t_sec < 33.0:
@@ -324,15 +338,15 @@ def main():
                         shrink_r = 7.8
                         base_gap = 20.4 + late_boost * 2.2
 
-                    # Tension guard: narrow the physical gap smoothly if down to final 2-3 early (100% physically honest!)
                     if alive_now <= 2 and t_sec < 31.0:
                         base_gap = min(base_gap, 9.5)
                     elif alive_now <= 3 and t_sec < 24.0:
                         base_gap = min(base_gap, 11.0)
 
-                    arena_r = max(205.0, arena_r - shrink_r * dt)
-                    rot_speed = 54.0 + t_sec * 1.9
-                    gap_half = min(38.0, base_gap)
+                    arena_r = max(195.0, arena_r - shrink_r * dt)
+                    final_boost = 1.28 if alive_now <= 3 else 1.0
+                    rot_speed = (54.0 + t_sec * 1.9) * final_boost
+                    gap_half = min(40.0, base_gap)
                 elif arena_mode == "polygon_hex":
                     shrink_r = 5.5 if t_sec < 11.0 else (9.0 if t_sec < 16.5 else 13.5)
                     arena_r = max(175.0, arena_r - shrink_r * dt)
@@ -654,8 +668,30 @@ def main():
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
             comp = frame
 
-            # Universal live survivor legend strip for ALL packs (only rebuilt on elimination -> 0 FPS overhead!)
-            if has_legend:
+            # Live FLAGS LEFT + Red OUT Elimination Ticker (50-Country Mega Format!)
+            if is_mega:
+                alive_cnt_now = sum(1 for w in warriors if w["alive"])
+                tk_now = (alive_cnt_now, last_elim_name, elim_count)
+                if tk_now != ticker_key:
+                    ticker_key = tk_now
+                    tk_im = Image.new("RGBA", (860, 108), (0, 0, 0, 0))
+                    tk_d = ImageDraw.Draw(tk_im)
+                    tk_d.rounded_rectangle([0, 6, 320, 92], radius=22, fill=(14, 24, 44, 232), outline=(*accent_rgb, 235), width=2)
+                    draw_centered_text(tk_d, 160, 18, "FLAGS LEFT", font("mono", 18), (*accent_rgb, 235))
+                    draw_centered_text(tk_d, 160, 42, f"{alive_cnt_now} / {n_f}", font("display", 34), (255, 255, 255, 255))
+                    tk_d.rounded_rectangle([340, 6, 860, 92], radius=22, fill=(48, 14, 22, 235), outline=(255, 76, 98, 240), width=2)
+                    out_hdr = f"OUT ({elim_count}/{n_f - 1})" if last_elim_name else "WAITING FOR 1ST DROP..."
+                    draw_centered_text(tk_d, 600, 18, out_hdr, font("mono", 18), (255, 130, 145, 240))
+                    draw_centered_text(tk_d, 600, 44, (last_elim_name or "GET READY!")[:18], font("display", 30), (255, 255, 255, 255))
+                    tk_arr = np.asarray(tk_im, dtype=np.float32)
+                    tk_a = tk_arr[:, :, 3:4] / 255.0
+                    ticker_cache = (tk_arr[:, :, [2, 1, 0]] * tk_a, 1.0 - tk_a)
+                tx0, ty0 = (W - 860) // 2, 1152
+                roi_t = comp[ty0 : ty0 + 108, tx0 : tx0 + 860]
+                comp[ty0 : ty0 + 108, tx0 : tx0 + 860] = (roi_t.astype(np.float32) * ticker_cache[1] + ticker_cache[0]).astype(np.uint8)
+
+            # Universal live survivor legend strip for <=16 packs (only rebuilt on elimination -> 0 FPS overhead!)
+            elif has_legend:
                 cur_alive_ids = frozenset(w["id"] for w in warriors if w["alive"])
                 if cur_alive_ids != legend_alive_key:
                     legend_alive_key = cur_alive_ids

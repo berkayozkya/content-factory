@@ -42,6 +42,7 @@ from physics_core import (
     synth_explosion_chord,
     synth_marimba_note,
     synth_victory_fanfare,
+    VictoryCelebration,
     write_video_meta,
     write_wav_and_mux,
 )
@@ -452,15 +453,15 @@ def main():
     finish_y = course["finish_y"]
 
     sim_seed, pred_fin = base_seed, None
-    for off in range(40):
+    for off in range(25):
         tf = dry_run_finish_time(base_seed + off, course)
-        if tf is not None and 42.0 <= tf <= 68.0:
+        if tf is not None and 34.0 <= tf <= 58.0:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
-        for off in range(40):
+        for off in range(25):
             tf = dry_run_finish_time(base_seed + off, course)
-            if tf is not None and 36.0 <= tf <= 76.0:
+            if tf is not None and 28.0 <= tf <= 72.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, "Could not find marble race seed"
@@ -551,28 +552,43 @@ def main():
     leader_key = None
     pill_x, pill_y = (W - 520) // 2, 1192
 
+    hold_gate = 2.0   # 2.0s locked starting gate hook ("PICK YOUR MARBLE! 3..2..1")!
+    gate_frames = int(hold_gate * FPS)
+    n_frames = int(math.ceil((duration + hold_gate) * FPS))
+    total_video_dur = round(duration + hold_gate, 2)
+    celebration = None
+    win_t = None
+
     raw_mp4 = WORK_DIR / f"f03_v3_{pack_key}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
     dt = 1.0 / FPS
     substeps = 6
     sub_dt = dt / substeps
 
-    print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, finish at ~{pred_fin:.1f}s)...")
+    # Pre-schedule 3 crisp countdown ticks during the 2.0s locked-gate hook!
+    for k, gt in enumerate((0.25, 0.90, 1.55)):
+        sound_events.append((gt, "tick", 660.0 + k * 140.0))
+
+    print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({total_video_dur:.1f}s, 2s gate hook + finish at ~{pred_fin + hold_gate:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
-            for _ in range(substeps):
-                step_physics_sim(marbles, course, t_sec, sub_dt, rng, sound_events, melody, hit_ref, sparks, vfx_rng)
-                for m in marbles:
-                    if not m["finished"] and m["y"] >= finish_y:
-                        m["finished"] = True
-                        m["rank"] = len(finished_order) + 1
-                        m["finish_t"] = t_sec
-                        finished_order.append(m)
-                        if m["rank"] == 1:
-                            win_sprite = m["win_fn"]()
-                            sound_events.append((t_sec, "win", 523.25))
+            if f_i >= gate_frames:
+                sim_t = (f_i - gate_frames) * dt
+                for _ in range(substeps):
+                    step_physics_sim(marbles, course, sim_t, sub_dt, rng, sound_events, melody, hit_ref, sparks, vfx_rng)
+                    for m in marbles:
+                        if not m["finished"] and m["y"] >= finish_y:
+                            m["finished"] = True
+                            m["rank"] = len(finished_order) + 1
+                            m["finish_t"] = t_sec
+                            finished_order.append(m)
+                            if m["rank"] == 1:
+                                win_sprite = m["win_fn"]()
+                                win_t = t_sec
+                                celebration = VictoryCelebration(W // 2, 680, seed=ep * 431 + 19)
+                                sound_events.append((t_sec, "win", 523.25))
 
             # Critically-damped smooth spring camera tracking lead pack (zero jitter!)
             ys_sorted = sorted((m["y"] for m in marbles), reverse=True)
@@ -677,11 +693,29 @@ def main():
             roi_l = comp[pill_y : pill_y + lh, pill_x : pill_x + lw]
             comp[pill_y : pill_y + lh, pill_x : pill_x + lw] = (roi_l.astype(np.float32) * leader_cache[1] + leader_cache[0]).astype(np.uint8)
 
-            if finished_order and win_sprite is not None:
+            # Draw glowing locked starting gate + 3..2..1 countdown during first 2.0s!
+            if f_i < gate_frames:
+                gate_y = int(455 - cam_y)
+                cv2.line(comp, (int(TRACK_L), gate_y), (int(TRACK_R), gate_y), (68, 80, 255), 14, cv2.LINE_AA)
+                cv2.line(comp, (int(TRACK_L), gate_y), (int(TRACK_R), gate_y), (255, 255, 255), 4, cv2.LINE_AA)
+                cd_num = "3" if t_sec < 0.70 else ("2" if t_sec < 1.35 else "1")
+                stamp_center_banner(comp, theme, "PICK YOUR MARBLE NOW!", f"DROP IN  {cd_num}", (255, 215, 70), cy=735)
+
+            if finished_order and win_sprite is not None and celebration is not None:
                 w0 = finished_order[0]
-                cv2.circle(comp, (W // 2, 740), 130, w0["bgr"], 8, cv2.LINE_AA)
-                blit_sprite(comp, win_sprite[0], win_sprite[1], W // 2, 740)
-                stamp_center_banner(comp, theme, rpack["win_eyebrow"], f"{w0['name']} WINS!", w0["rgb"], cy=995)
+                celebration.update_and_draw(
+                    comp=comp,
+                    wt=max(0.0, t_sec - (win_t or t_sec)),
+                    dt=dt,
+                    theme=theme,
+                    win_sprite=win_sprite,
+                    eyebrow=rpack["win_eyebrow"],
+                    winner_name=w0["name"],
+                    accent_rgb=w0["rgb"],
+                    ring_bgr=w0["bgr"],
+                    spot_y=680,
+                    banner_y=945,
+                )
 
             proc.stdin.write(comp.tobytes())
     finally:
@@ -690,11 +724,13 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    audio = np.zeros(int((duration + 0.5) * SR), dtype=np.float64)
+    audio = np.zeros(int((total_video_dur + 0.5) * SR), dtype=np.float64)
     last_t = -1.0
     for ev_t, kind, freq in sound_events:
         if kind == "win":
-            clip, gain = synth_victory_fanfare(), 0.95
+            clip, gain = synth_victory_fanfare(), 1.35
+        elif kind == "tick":
+            clip, gain = synth_marimba_note(freq, dur=0.18), 0.70
         elif kind == "boing":
             if ev_t - last_t < 0.08:
                 continue
@@ -711,7 +747,7 @@ def main():
             audio[s0:s1] += clip[: s1 - s0] * gain
 
     out_mp4 = OUTPUT_DIR / f"03_marble_360hz_{pack_key}_{theme}_ep{ep:02d}_{ts}.mp4"
-    write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
+    write_wav_and_mux(raw_mp4, audio, total_video_dur, out_mp4, WORK_DIR)
     dyn_title = f"{rpack['title_l1']} — Pick Before the Drop! #shorts"[:96]
     dyn_caption = (
         f"Pick your favorite before the marbles drop — did it finish 1st? Comment below!\n\n"
@@ -719,7 +755,7 @@ def main():
     )
     write_video_meta(out_mp4, dyn_title, dyn_caption, {"pack": pack_key, "theme": theme})
     ft = f"{finished_order[0]['finish_t']:.1f}s ({finished_order[0]['name']})" if finished_order else "DNF"
-    print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] DONE ({duration:.1f}s, finish={ft}) -> {out_mp4}")
+    print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] DONE ({total_video_dur:.1f}s, finish={ft}) -> {out_mp4}")
 
 
 if __name__ == "__main__":

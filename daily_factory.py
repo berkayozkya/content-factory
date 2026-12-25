@@ -52,22 +52,22 @@ if str(DESIGN_DIR) not in sys.path:
 
 from vps_codec import encoder_label, has_nvenc
 
-# Channel 1 locked formats (Format #5 Chaos Pendulum intentionally excluded)
+# Channel 1 locked formats (6 viral physics formats incl. 7s Perfect Loop ASMR!)
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     (
         "01_flag_battle_royale.py",
-        "16 Teams Enter — Only 1 Survives! #shorts",
-        "Who did you root for? Drop your pick in the comments!\n\n#shorts #physics #battleroyale #simulation #satisfying",
+        "50 Countries Enter — Only 1 Survives! #shorts",
+        "Where did YOUR country go out? Drop your pick in the comments!\n\n#shorts #physics #battleroyale #simulation #satisfying",
     ),
     (
         "02c_weapon_ball_fight.py",
-        "4 Equal Weapons — Last Warrior Standing Wins! #shorts",
-        "Sword vs Axe vs Spear vs Mace — balanced physics duel! Comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
+        "Scaling Weapons — Last Warrior Standing Wins! #shorts",
+        "Sword (+DMG) vs Dagger (+SPD) vs Spear (+Reach) vs Mace — comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
     ),
     (
         "03_marble_race.py",
-        "8-Marble Extreme Gauntlet Race! #shorts",
-        "Pick your marble before the drop — did it survive to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
+        "Pick Your Marble Before Drop — 8-Marble Race! #shorts",
+        "Did your marble survive the gauntlet to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
     ),
     (
         "04_block_breaker_multiply.py",
@@ -76,8 +76,13 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     ),
     (
         "06_rotating_rings_pro.py",
-        "Can 1 Ball Escape All 40 Spiral Rings? #shorts",
+        "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
         "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
+    ),
+    (
+        "07_perfect_loop_asmr.py",
+        "Oddly Satisfying 7-Second Perfect Physics Loop #shorts",
+        "Did you notice where the loop restarted? Watch closely!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
     ),
 ]
 
@@ -217,8 +222,16 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
     t0 = time.time()
     if generator == "physics":
         script, title, caption = random.choice(PHYSICS_FORMATS)
-        theme = random.choice(["obsidian", "cyber"])
-        _run_with_retry([sys.executable, "-u", script, "--theme", theme], CHANNELS_DIR / "physics", env, log_file)
+        if script == "02c_weapon_ball_fight.py":
+            theme = random.choice(["earclacks", "obsidian", "cyber"])
+            cmd = [sys.executable, "-u", script, "--theme", theme]
+        elif script == "01_flag_battle_royale.py":
+            theme = random.choice(["obsidian", "cyber"])
+            cmd = [sys.executable, "-u", script, "--theme", theme, "--pack", "random"]
+        else:
+            theme = random.choice(["obsidian", "cyber"])
+            cmd = [sys.executable, "-u", script, "--theme", theme]
+        _run_with_retry(cmd, CHANNELS_DIR / "physics", env, log_file)
         mp4 = _newest_mp4(OUTPUT_DIR / "physics_pro", t0)
         if not mp4:
             raise FileNotFoundError("Physics generator produced no MP4.")
@@ -228,16 +241,29 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
         )
 
     if generator == "bar_race":
+        # Rotate seamlessly between Turkish Bar Chart Race (incl. Süper Lig!) and 7s Viral VS Comparison Card!
+        if random.random() < 0.35:
+            _run_with_retry([sys.executable, "-u", "vs_card_pro.py", "--matchup", "auto"], CHANNELS_DIR / "bar_race", env, log_file)
+            mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
+            if not mp4:
+                raise FileNotFoundError("VS Card generator produced no MP4.")
+            title = "2026 Güç Karşılaştırması — Hangisi Daha Güçlü? #shorts"
+            caption = "Sence hangi taraf önde? Yorumlara yaz ve arkadaşına gönder!\n\n#shorts #karşılaştırma #türkiye #istatistik #bilgi"
+            return _stage_daily_pack(
+                day_dir, brand_channel, generator, mp4, title, caption,
+                {"format": "vs_card_pro.py", "theme": "editorial_cream", "language": "tr"}, move_output,
+            )
+
         theme = random.choice(["vox", "terminal"])
         _run_with_retry([sys.executable, "-u", "bar_race_pro.py", "--dataset", "random", "--theme", theme], CHANNELS_DIR / "bar_race", env, log_file)
         mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
         if not mp4:
             raise FileNotFoundError("Bar Race generator produced no MP4.")
         title = "Dünya Verileri Yarışıyor — Hangi Ülke Zirvede? #shorts"
-        caption = "Resmi Dünya Bankası verileriyle ülkelerin yarışı! En çok hangi ülke şaşırttı? Yorumlara yaz!\n\n#shorts #veriyarışı #istatistik #ekonomi #dünya #bilgi"
+        caption = "Resmi verilerle dev yarış! En çok hangi sıralama şaşırttı? Yorumlara yaz!\n\n#shorts #veriyarışı #istatistik #türkiye #bilgi"
         return _stage_daily_pack(
             day_dir, brand_channel, generator, mp4, title, caption,
-            {"theme": theme, "language": "tr"}, move_output,
+            {"format": "bar_race_pro.py", "theme": theme, "language": "tr"}, move_output,
         )
 
     if generator == "mystery_quiz":
@@ -246,23 +272,29 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
         if not mp4:
             raise FileNotFoundError("Mystery Quiz generator produced no MP4.")
         title = "Bunu Doğru Tahmin Edebilecek Misin? #shorts"
-        caption = "Cevap gelmeden videoyu durdurup tahminini yorumlara yaz — doğru bildin mi?\n\n#gizem #bilgi #tarih #bilim #genelkültür #shorts #reels"
+        caption = "Cevap gelmeden videoyu durdurup tahminini yorumlara yaz — doğru bildin mi?\n\n#shorts #ilginçbilgiler #bilim #tarih #genelkültür"
         return _stage_daily_pack(
             day_dir, brand_channel, generator, mp4, title, caption,
             {"theme": "auto_noir_dossier", "language": "tr"}, move_output,
         )
 
     if generator == "english":
-        theme = random.choice(["magazine", "cinema"])
-        _run_with_retry([sys.executable, "-u", "daily_english_pro.py", "--theme", theme], CHANNELS_DIR / "english", env, log_file)
+        # Rotate cleanly across all 3 proven viral Turkish English modes (Quiz + iMessage Bubbles + 6s Notebook Cheat-Sheet!)
+        eng_mode = random.choice(["quiz", "imessage", "cheatsheet"])
+        if eng_mode == "quiz":
+            theme = random.choice(["magazine", "cinema"])
+            _run_with_retry([sys.executable, "-u", "daily_english_pro.py", "--theme", theme], CHANNELS_DIR / "english", env, log_file)
+        else:
+            theme = eng_mode
+            _run_with_retry([sys.executable, "-u", "english_viral_modes.py", "--mode", eng_mode], CHANNELS_DIR / "english", env, log_file)
         mp4 = _newest_mp4(OUTPUT_DIR / "english_pro", t0)
         if not mp4:
             raise FileNotFoundError("Daily English generator produced no MP4.")
         title = "Günde 3 Viral İngilizce Kalıp Öğren! #shorts"
-        caption = "Kaydet ve sesli tekrar et — hangisini ilk kez duydun? Yorumlara yaz!\n\n#ingilizce #ingilizceöğreniyorum #ingilizcekelimeler #shorts #reels"
+        caption = "Kaydet ve sesli tekrar et — hangisini ilk kez duydun? Yorumlara yaz!\n\n#shorts #ingilizce #ingilizceöğreniyorum #ingilizcekelimeler #ingilizcedersi"
         return _stage_daily_pack(
             day_dir, brand_channel, generator, mp4, title, caption,
-            {"theme": theme, "language": "tr"}, move_output,
+            {"mode": eng_mode, "theme": theme, "language": "tr"}, move_output,
         )
 
     raise ValueError(f"Unknown generator: {generator}")

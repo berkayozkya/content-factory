@@ -260,7 +260,8 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
             d.line([(0, gy), (W, gy)], fill=(56, 217, 255, 14), width=1)
 
         d.rectangle([54, 132, W - 140, 182], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
-        d.text((76, 144), "VERİ TERMİNALİ // DÜNYA BANKASI", font=font("mono", 19), fill=(*cyan, 255))
+        src_hdr = "VERİ TERMİNALİ // TFF RESMİ ARŞİV" if "SÜPER" in meta["title"].upper() else "VERİ TERMİNALİ // DÜNYA BANKASI"
+        d.text((76, 144), src_hdr, font=font("mono", 19), fill=(*cyan, 255))
 
         f_tt = fit_font("display", 56, meta["title"].upper(), W - 196, min_size=34)
         d.text((54, 196), meta["title"].upper(), font=f_tt, fill=(255, 255, 255, 255))
@@ -268,8 +269,9 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
         f_ts = fit_font("mono", 19, sub_txt, W - 196, min_size=14)
         d.text((54, 272), sub_txt, font=f_ts, fill=(*amber, 235))
 
-        # 8 Safe-Zone track lanes (y=328..1080 -> 100% clear of top, bottom & right UI!)
-        for slot_i in range(8):
+        # Safe-Zone track lanes (matches actual top_k so 6-club Süper Lig has zero empty lanes!)
+        n_lanes = min(8, int(meta.get("n_lanes", 8)))
+        for slot_i in range(n_lanes):
             sy1 = 328 + slot_i * 94
             d.rectangle([54, sy1, W - 140, sy1 + 80], fill=(9, 22, 42, 184), outline=(56, 217, 255, 56), width=1)
 
@@ -426,13 +428,14 @@ def main():
         if iso3 in COUNTRY_TR:
             cinfo["short"], cinfo["full"] = COUNTRY_TR[iso3]
 
-    # Apply regional edition filter cleanly!
+    # Apply regional edition filter cleanly (skip for non-ISO local Turkish datasets like super_lig_champions!)
     rcfg = REGION_FILTERS[region_key]
-    if rcfg["codes"] is not None:
+    if rcfg["codes"] is not None and any(k in rcfg["codes"] for k in all_countries):
         countries = {k: v for k, v in all_countries.items() if k in rcfg["codes"]}
         meta["title"] = f"{rcfg['label']}{meta['title']}"
     else:
         countries = all_countries
+        region_key = "global"
 
     ep, seed, ts, theme = next_episode(f"{ds_key}_{region_key}", args.theme)
     # Crisp viral pacing: 35-42s total so completion rate & rewatch stay high!
@@ -441,12 +444,14 @@ def main():
     hold_end = 3.2
     race_dur = duration - hold_end
     n_frames = int(duration * FPS)
-    top_k = 8
+    top_k = min(8, len(countries))
+    meta["n_lanes"] = top_k
 
-    # Assign deterministic high-contrast color per country (Turkey gets iconic crimson!)
+    # Assign deterministic high-contrast color per country/club (Turkey & Turkish clubs get iconic colors!)
+    CLUB_COLS = {"GS": (224, 42, 46), "FB": (245, 198, 28), "BJK": (212, 218, 228), "TS": (152, 32, 68), "BUR": (34, 178, 84), "IBK": (242, 118, 32)}
     pal = VOX_PALETTE if theme == "vox" else TERM_PALETTE
     iso3_list = sorted(countries.keys())
-    col_map = {iso3: ((226, 36, 46) if iso3 == "TUR" else pal[i % len(pal)]) for i, iso3 in enumerate(iso3_list)}
+    col_map = {iso3: (CLUB_COLS[iso3] if iso3 in CLUB_COLS else ((226, 36, 46) if iso3 == "TUR" else pal[i % len(pal)])) for i, iso3 in enumerate(iso3_list)}
     tur_ci = iso3_list.index("TUR") if "TUR" in iso3_list else -1
 
     badge_diam = 46 if theme == "vox" else 42
@@ -602,6 +607,8 @@ def main():
                 d.rounded_rectangle([64, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 245))
                 if tur_ci >= 0 and tur_val > 0:
                     tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
+                elif ds_key == "super_lig_champions":
+                    tr_txt = "SENİN TAKIMIN HANGİSİ? YORUMA YAZ!"
                 else:
                     tr_txt = "EN ÇOK HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
                 draw_centered_text(d, (64 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
@@ -657,7 +664,7 @@ def main():
                 l_info = countries[iso3_list[leader_ci]]
                 l_val_s = fmt_val(float(vals[leader_ci]), meta)
 
-                d.text((78, 1132), f"ZİRVE LİDERİ  //  İLK-8 PAYI %{dom_pct:.1f}", font=f_ldr_term_sub, fill=(*amber, 245))
+                d.text((78, 1132), f"ZİRVE LİDERİ  //  {'ŞAMPİYONLUK PAYI' if ds_key == 'super_lig_champions' else 'İLK-8 PAYI'} %{dom_pct:.1f}", font=f_ldr_term_sub, fill=(*amber, 245))
                 d.text((78, 1168), l_info["full"].upper()[:15], font=f_ldr_term_name, fill=(255, 255, 255, 255))
                 vbb = d.textbbox((0, 0), l_val_s, font=f_ldr_term_val)
                 d.text((W - 164 - (vbb[2] - vbb[0]), 1168), l_val_s, font=f_ldr_term_val, fill=(*cyan, 255))
@@ -666,6 +673,8 @@ def main():
                 d.rounded_rectangle([54, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 238), outline=(255, 215, 70, 220), width=2)
                 if tur_ci >= 0 and tur_val > 0:
                     tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
+                elif ds_key == "super_lig_champions":
+                    tr_txt = "SENİN TAKIMIN HANGİSİ? YORUMA YAZ!"
                 else:
                     tr_txt = "HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
                 draw_centered_text(d, (54 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
@@ -716,12 +725,20 @@ def main():
         ],
         check=True,
     )
-    dyn_title = f"{meta['title']} ({years[0]}–{years[-1]}) — Türkiye Kaçıncı Sırada? #shorts"[:96]
-    dyn_caption = (
-        f"Resmi Dünya Bankası verileriyle {meta['title']} ({years[0]}–{years[-1]})! "
-        f"Türkiye'nin sırası seni şaşırttı mı? Arkadaşına gönder ve yoruma yaz!\n\n"
-        f"#shorts #veriyarışı #istatistik #türkiye #ekonomi"
-    )
+    if ds_key == "super_lig_champions":
+        dyn_title = f"Süper Lig Şampiyonluk Yarışı ({years[0]}–{years[-1]}) — Zirvede Kim Var? #shorts"[:96]
+        dyn_caption = (
+            f"1959'dan günümüze Süper Lig şampiyonluk yarışı! "
+            f"Senin takımın hangisi? Arkadaşına gönder ve yoruma yaz!\n\n"
+            f"#shorts #süperlig #galatasaray #fenerbahçe #beşiktaş"
+        )
+    else:
+        dyn_title = f"{meta['title']} ({years[0]}–{years[-1]}) — Türkiye Kaçıncı Sırada? #shorts"[:96]
+        dyn_caption = (
+            f"Resmi Dünya Bankası verileriyle {meta['title']} ({years[0]}–{years[-1]})! "
+            f"Türkiye'nin sırası seni şaşırttı mı? Arkadaşına gönder ve yoruma yaz!\n\n"
+            f"#shorts #veriyarışı #istatistik #türkiye #ekonomi"
+        )
     out_mp4.with_suffix(".meta.json").write_text(
         json.dumps({"title": dyn_title, "caption": dyn_caption, "dataset": ds_key, "region": region_key, "theme": theme}, indent=2, ensure_ascii=False),
         encoding="utf-8",
