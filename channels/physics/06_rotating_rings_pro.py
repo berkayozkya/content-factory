@@ -37,12 +37,13 @@ from physics_core import (
     synth_explosion_chord,
     synth_marimba_note,
     synth_victory_fanfare,
+    write_video_meta,
     write_wav_and_mux,
 )
 
-CX, CY = W // 2, 900
-R_INNER = 78.0
-R_OUTER = 472.0
+CX, CY = W // 2, 775
+R_INNER = 68.0
+R_OUTER = 415.0
 BALL_R = 13.5
 GRAVITY = 980.0
 
@@ -394,6 +395,12 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"06_rings_{n_rings}_{pattern}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
+    dyn_title = f"Can 1 Ball Escape All {n_rings} Spiral Rings? #shorts"[:96]
+    dyn_caption = (
+        f"Wait for the final ring shatter — how many seconds did it take? Comment your guess!\n\n"
+        f"#shorts #satisfying #physics #simulation #oddlysatisfying"
+    )
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"rings": n_rings, "pattern": pattern, "theme": theme})
     print(f"[06 Rotating Rings PRO v2 | {n_rings}r | {pattern} | {theme.upper()}] DONE ({duration:.1f}s, escape={escape_t:.1f}s) -> {out_mp4}")
 
 

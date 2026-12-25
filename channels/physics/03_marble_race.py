@@ -42,6 +42,7 @@ from physics_core import (
     synth_explosion_chord,
     synth_marimba_note,
     synth_victory_fanfare,
+    write_video_meta,
     write_wav_and_mux,
 )
 
@@ -538,7 +539,7 @@ def main():
         m["rank"] = None
         m["finish_t"] = None
 
-    view_top, view_bot = 320, 1392
+    view_top, view_bot = 300, 1170
     cam_y, cam_vy = 0.0, 0.0
     finished_order = []
     sound_events = []
@@ -548,7 +549,7 @@ def main():
     win_sprite = None
     leader_cache = None
     leader_key = None
-    pill_x, pill_y = (W - 520) // 2, 1424
+    pill_x, pill_y = (W - 520) // 2, 1192
 
     raw_mp4 = WORK_DIR / f"f03_v3_{pack_key}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
@@ -711,6 +712,12 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"03_marble_360hz_{pack_key}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
+    dyn_title = f"{rpack['title_l1']} — Pick Before the Drop! #shorts"[:96]
+    dyn_caption = (
+        f"Pick your favorite before the marbles drop — did it finish 1st? Comment below!\n\n"
+        f"#shorts #marblerace #physics #satisfying #simulation"
+    )
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"pack": pack_key, "theme": theme})
     ft = f"{finished_order[0]['finish_t']:.1f}s ({finished_order[0]['name']})" if finished_order else "DNF"
     print(f"[03 Marble Race 360Hz | {pack_key} | {theme.upper()}] DONE ({duration:.1f}s, finish={ft}) -> {out_mp4}")
 

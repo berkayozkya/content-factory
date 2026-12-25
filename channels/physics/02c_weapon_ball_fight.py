@@ -36,6 +36,7 @@ from physics_core import (
     synth_explosion_chord,
     synth_pop_click,
     synth_victory_fanfare,
+    write_video_meta,
     write_wav_and_mux,
 )
 
@@ -101,7 +102,7 @@ DUEL_PACKS = {
     },
 }
 
-AX1, AY1, AX2, AY2 = 84.0, 336.0, W - 84.0, 1446.0
+AX1, AY1, AX2, AY2 = 84.0, 310.0, W - 120.0, 1215.0
 SPAWNS = [(275.0, 560.0), (W - 275.0, 560.0), (275.0, 1220.0), (W - 275.0, 1220.0)]
 
 
@@ -480,9 +481,9 @@ def main():
             comp = frame
 
             if winner is not None and win_sprite is not None:
-                cv2.circle(comp, (W // 2, 795), 140, winner["bgr"], 8, cv2.LINE_AA)
-                blit_sprite(comp, win_sprite[0], win_sprite[1], W // 2, 795)
-                stamp_center_banner(comp, theme, dpack["win_eyebrow"], f"{winner['name']} WINS!", winner["rgb"], cy=1065)
+                cv2.circle(comp, (W // 2, 680), 130, winner["bgr"], 8, cv2.LINE_AA)
+                blit_sprite(comp, win_sprite[0], win_sprite[1], W // 2, 680)
+                stamp_center_banner(comp, theme, dpack["win_eyebrow"], f"{winner['name']} WINS!", winner["rgb"], cy=945)
 
             proc.stdin.write(comp.tobytes())
     finally:
@@ -515,6 +516,14 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"02c_weapon_duel_{pack_key}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
+    fnames = [f["name"] for f in fighters[:4]]
+    vs_s = " vs ".join(fnames[:2]) if len(fnames) >= 2 else dpack["title_l1"]
+    dyn_title = f"{vs_s} — 4-Way Weapon Ball Duel! #shorts"[:96]
+    dyn_caption = (
+        f"{' vs '.join(fnames)} — who wins this physics weapon duel? Comment your pick!\n\n"
+        f"#shorts #physics #weaponball #simulation #satisfying"
+    )
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"pack": pack_key, "theme": theme})
     print(f"[02c Weapon Duel PRO | {pack_key} | {theme.upper()}] DONE ({duration:.1f}s -> {winner['name']}) -> {out_mp4}")
 
 

@@ -169,6 +169,21 @@ def _stage_daily_pack(
     meta: dict,
     move_instead_of_copy: bool = False,
 ) -> dict:
+    # Prefer dynamic topic-specific title/caption/hashtags sidecar emitted by each generator!
+    sidecar_p = src_mp4.with_suffix(".meta.json")
+    if sidecar_p.exists():
+        try:
+            sc = json.loads(sidecar_p.read_text(encoding="utf-8"))
+            if sc.get("title"):
+                title = str(sc["title"]).strip()
+            if sc.get("caption"):
+                caption = str(sc["caption"]).strip()
+            meta = {**meta, **{k: v for k, v in sc.items() if k not in ("title", "caption")}}
+            if move_instead_of_copy:
+                sidecar_p.unlink(missing_ok=True)
+        except Exception:
+            pass
+
     dest_dir = day_dir / brand_channel
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_mp4 = dest_dir / f"{brand_channel}_{generator}_{src_mp4.stem}.mp4"

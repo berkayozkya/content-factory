@@ -111,8 +111,8 @@ def ensure_tts_wav(text: str, voice: str, is_tr: bool = False) -> Path:
     seen = set()
     candidates = [c for c in candidates if not (c in seen or seen.add(c))]
 
-    # Lively natural podcast cadence (+2% speed, gentle natural lift for expressive intonation!)
-    rate = "+2%" if is_tr else "+0%"
+    # Energetic viral Shorts cadence (+8% TR, +5% EN) — crisp, natural, zero dragging!
+    rate = "+8%" if is_tr else "+5%"
     pitch = "+1Hz" if is_tr else "+0Hz"
     ok = False
     for v in candidates:
@@ -223,100 +223,126 @@ def fit_font(draw: ImageDraw.ImageDraw, text: str, family: str, max_size: int, m
     return font(family, 26)
 
 
+def _make_blank_hint(meaning: str) -> str:
+    """Turns a Turkish meaning into a viral A _ _ _ _ letter-blank clue (keeps first letter of each word!)."""
+    out_words = []
+    for w in meaning.strip().split():
+        clean = w.strip(".,!?:;")
+        if len(clean) <= 1:
+            out_words.append(clean.upper())
+        else:
+            blanks = " ".join("_" for _ in range(min(5, len(clean) - 1)))
+            out_words.append(f"{clean[0].upper()} {blanks}")
+    return "   ".join(out_words[:3])
+
+
 def build_card_layers_magazine(item: dict) -> Dict[str, Image.Image]:
-    """Builds Theme B (Warm Magazine Light) 3 crisp pre-rendered card layers."""
+    """Builds Theme B (Warm Magazine Light) Universal Safe-Zone cards (x=64..920, y=260..1240)."""
     ink = (28, 25, 23)
     muted = (120, 113, 106)
     terra = (196, 82, 54)
-    sage = (34, 122, 92)
-    cw = W - 144  # 936
-
-    # Layer 1: Hero Idiom Card (without dynamic waveform — waveform drawn live!)
-    l1 = make_soft_card_sprite(cw, 500, radius=34, fill=(255, 254, 250), border=(226, 219, 208))
-    d1 = ImageDraw.Draw(l1)
+    sage = (26, 128, 92)
+    cw = 860  # x=64..924 -> 100% clear of right Like/Comment icon column!
     pad = 36
     cx = pad + cw // 2
-    draw_centered_text(d1, cx, pad + 54, item.get("badge", "GÜNÜN DEYİMİ"), font("mono", 23), (*terra, 255))
-    f_phr = fit_font(d1, item["phrase"], "serif", 102, cw - 70)
-    draw_centered_text(d1, cx, pad + 132, item["phrase"], f_phr, (*ink, 255))
-    # Phonetic pill
+
+    # Layer 1: Hero English Phrase Card (h=316 -> y=262..578)
+    l1 = make_soft_card_sprite(cw, 316, radius=28, fill=(255, 254, 250), border=(226, 219, 208))
+    d1 = ImageDraw.Draw(l1)
+    draw_centered_text(d1, cx, pad + 26, f"EN  •  {item.get('badge', 'GÜNÜN DEYİMİ')}", font("mono", 21), (*terra, 255))
+    f_phr = fit_font(d1, item["phrase"], "serif", 82, cw - 60)
+    draw_centered_text(d1, cx, pad + 76, item["phrase"], f_phr, (*ink, 255))
     ptxt = item["phonetic"]
-    pbb = d1.textbbox((0, 0), ptxt, font=font("mono", 27))
-    pw = max(320, (pbb[2] - pbb[0]) + 64)
-    d1.rounded_rectangle([cx - pw // 2, pad + 282, cx + pw // 2, pad + 342], radius=30, fill=(242, 237, 228, 255))
-    draw_centered_text(d1, cx, pad + 294, ptxt, font("mono", 27), (*muted, 255))
+    pbb = d1.textbbox((0, 0), ptxt, font=font("mono", 24))
+    pw = max(280, (pbb[2] - pbb[0]) + 52)
+    d1.rounded_rectangle([cx - pw // 2, pad + 184, cx + pw // 2, pad + 234], radius=25, fill=(242, 237, 228, 255))
+    draw_centered_text(d1, cx, pad + 194, ptxt, font("mono", 24), (*muted, 255))
 
-    # Layer 2: Sage Meaning Reveal Card
-    l2 = make_soft_card_sprite(cw, 380, radius=34, fill=(234, 245, 240), border=(184, 218, 204))
+    # Layer 1b: Interactive Blank-Letter Quiz Hint Card (fills screen BEFORE reveal -> ZERO empty void!)
+    lq = make_soft_card_sprite(cw, 304, radius=28, fill=(255, 248, 235), border=(236, 198, 128))
+    dq = ImageDraw.Draw(lq)
+    draw_centered_text(dq, cx, pad + 36, "SENCE NE ANLAMA GELİYOR?", font("ui_bold", 26), (*terra, 255))
+    hint_txt = _make_blank_hint(item["meaning"])
+    f_hint = fit_font(dq, hint_txt, "mono", 44, cw - 60)
+    draw_centered_text(dq, cx, pad + 114, hint_txt, f_hint, (*ink, 240))
+    draw_centered_text(dq, cx, pad + 214, "3 SANİYEDE TAHMİN ET!", font("mono", 21), (*muted, 235))
+
+    # Layer 2: Sage Meaning Reveal Card (h=304 -> y=598..902)
+    l2 = make_soft_card_sprite(cw, 304, radius=28, fill=(230, 246, 238), border=(162, 212, 190))
     d2 = ImageDraw.Draw(l2)
-    draw_centered_text(d2, cx, pad + 56, item["trap"], font("ui_bold", 26), (*terra, 255))
-    f_m = fit_font(d2, item["meaning"], "serif", 76, cw - 70)
-    draw_centered_text(d2, cx, pad + 134, item["meaning"], f_m, (*sage, 255))
-    f_s = fit_font(d2, item["sub"], "ui_semi", 34, cw - 80)
-    draw_centered_text(d2, cx, pad + 252, item["sub"], f_s, (*ink, 230))
+    draw_centered_text(d2, cx, pad + 32, f"X  {item['trap']}", font("ui_bold", 24), (*terra, 255))
+    f_m = fit_font(d2, item["meaning"], "serif", 64, cw - 60)
+    draw_centered_text(d2, cx, pad + 92, item["meaning"], f_m, (*sage, 255))
+    f_s = fit_font(d2, item["sub"], "ui_semi", 30, cw - 70)
+    draw_centered_text(d2, cx, pad + 196, item["sub"], f_s, (*ink, 230))
 
-    # Layer 3: Warm Example Card
-    l3 = make_soft_card_sprite(cw, 380, radius=34, fill=(255, 254, 250), border=(226, 219, 208))
+    # Layer 3: Warm Bilingual Example Bubble Card (h=302 -> y=922..1224, 100% ABOVE Shorts/Reels UI!)
+    l3 = make_soft_card_sprite(cw, 302, radius=28, fill=(255, 254, 250), border=(226, 219, 208))
     d3 = ImageDraw.Draw(l3)
-    draw_centered_text(d3, cx, pad + 50, "ÖRNEK CÜMLE", font("mono", 22), (*muted, 255))
-    l1_txt = item["example_en_l1"].strip()
-    if l1_txt in ("", '"'):
-        full_ex = f'"{item["example_en_full"]}"'
-        f_full = fit_font(d3, full_ex, "serif", 50, cw - 80)
-        draw_centered_text(d3, cx, pad + 144, full_ex, f_full, (*terra, 255))
-    else:
-        f_e1 = fit_font(d3, item["example_en_l1"], "ui_bold", 39, cw - 80)
-        f_e2 = fit_font(d3, item["example_en_l2"], "serif", 50, cw - 80)
-        draw_centered_text(d3, cx, pad + 114, item["example_en_l1"], f_e1, (*ink, 255))
-        draw_centered_text(d3, cx, pad + 178, item["example_en_l2"], f_e2, (*terra, 255))
-    d3.line([(pad + 170, pad + 266), (pad + cw - 170, pad + 266)], fill=(*ink, 28), width=2)
-    f_tr = fit_font(d3, item["example_tr"], "ui", 31, cw - 80)
-    draw_centered_text(d3, cx, pad + 292, item["example_tr"], f_tr, (*muted, 255))
+    draw_centered_text(d3, cx, pad + 28, "GÜNLÜK KONUŞMA ÖRNEĞİ", font("mono", 20), (*muted, 255))
+    en_full = f'"{item["example_en_full"]}"'
+    f_en = fit_font(d3, en_full, "serif", 42, cw - 64)
+    draw_centered_text(d3, cx, pad + 88, en_full, f_en, (*terra, 255))
+    d3.line([(pad + 140, pad + 174), (pad + cw - 140, pad + 174)], fill=(*ink, 30), width=2)
+    f_tr = fit_font(d3, item["example_tr"], "ui_semi", 30, cw - 64)
+    draw_centered_text(d3, cx, pad + 202, item["example_tr"], f_tr, (*ink, 225))
 
-    return {"l1": l1, "l2": l2, "l3": l3}
+    return {"l1": l1, "lq": lq, "l2": l2, "l3": l3}
 
 
 def build_card_layers_cinema(item: dict) -> Dict[str, Image.Image]:
-    """Builds Theme D (Cinema Minimal) 3 ultra-clean frameless typography layers."""
+    """Builds Theme D (Cinema Minimal) Universal Safe-Zone layers (y=260..1224, zero empty void!)."""
     gold = (255, 202, 88)
     cream = (248, 245, 238)
-    muted = (150, 154, 168)
+    muted = (165, 172, 188)
     coral = (255, 108, 122)
+    cw = 860
+    cx = cw // 2
 
-    # Layer 1: Hero Serif Idiom + Phonetic (y=410..700)
-    l1 = Image.new("RGBA", (W, 330), (0, 0, 0, 0))
+    # Layer 1: Hero Serif Idiom + Phonetic (y=262..562)
+    l1 = Image.new("RGBA", (cw, 300), (0, 0, 0, 0))
     d1 = ImageDraw.Draw(l1)
-    phr_txt = item["phrase"] + "."
-    f_phr = fit_font(d1, phr_txt, "serif", 108, W - 140)
-    draw_centered_text(d1, W // 2, 36, phr_txt, f_phr, (*cream, 255))
-    draw_centered_text(d1, W // 2, 186, item["phonetic"], font("mono", 30), (*muted, 235))
+    d1.rounded_rectangle([2, 2, cw - 3, 297], radius=26, fill=(18, 24, 42, 225), outline=(*gold, 130), width=2)
+    draw_centered_text(d1, cx, 24, f"EN  •  {item.get('badge', 'GÜNÜN DEYİMİ')}", font("mono", 20), (*gold, 230))
+    phr_txt = item["phrase"]
+    f_phr = fit_font(d1, phr_txt, "serif", 82, cw - 60)
+    draw_centered_text(d1, cx, 74, phr_txt, f_phr, (*cream, 255))
+    draw_centered_text(d1, cx, 186, item["phonetic"], font("mono", 25), (*muted, 245))
 
-    # Layer 2: Gold Rule + Trap + Giant Gold Meaning (y=775..1140)
-    l2 = Image.new("RGBA", (W, 380), (0, 0, 0, 0))
+    # Layer 1b: Interactive Blank-Letter Quiz Hint Card (shown before reveal!)
+    lq = Image.new("RGBA", (cw, 300), (0, 0, 0, 0))
+    dq = ImageDraw.Draw(lq)
+    dq.rounded_rectangle([2, 2, cw - 3, 297], radius=26, fill=(24, 28, 48, 225), outline=(*coral, 160), width=2)
+    draw_centered_text(dq, cx, 36, "SENCE NE ANLAMA GELİYOR?", font("ui_bold", 26), (*coral, 245))
+    hint_txt = _make_blank_hint(item["meaning"])
+    f_hint = fit_font(dq, hint_txt, "mono", 44, cw - 60)
+    draw_centered_text(dq, cx, 114, hint_txt, f_hint, (*gold, 255))
+    draw_centered_text(dq, cx, 212, "3 SANİYEDE TAHMİN ET!", font("mono", 21), (*muted, 235))
+
+    # Layer 2: Gold Reveal Card (y=588..888)
+    l2 = Image.new("RGBA", (cw, 300), (0, 0, 0, 0))
     d2 = ImageDraw.Draw(l2)
-    d2.line([(200, 20), (W - 200, 20)], fill=(255, 255, 255, 36), width=2)
-    d2.line([(450, 20), (W - 450, 20)], fill=(*gold, 225), width=4)
-    draw_centered_text(d2, W // 2, 92, item["trap"].rstrip("!"), font("mono", 24), (*coral, 235))
-    m_raw = item["meaning"]
-    m_txt = m_raw if m_raw.endswith(("!", ".", "?")) else m_raw + "."
-    f_m = fit_font(d2, m_txt, "display", 80, W - 140)
-    draw_centered_text(d2, W // 2, 160, m_txt, f_m, (*gold, 255))
-    s_raw = item["sub"]
-    s_txt = s_raw if s_raw.endswith(("!", ".", "?")) else s_raw + "."
-    f_s = fit_font(d2, s_txt, "ui", 33, W - 160)
-    draw_centered_text(d2, W // 2, 276, s_txt, f_s, (*cream, 215))
+    d2.rounded_rectangle([2, 2, cw - 3, 297], radius=26, fill=(14, 38, 36, 232), outline=(80, 235, 165, 200), width=2)
+    draw_centered_text(d2, cx, 32, f"X  {item['trap'].rstrip('!')}", font("mono", 22), (*coral, 245))
+    m_txt = item["meaning"]
+    f_m = fit_font(d2, m_txt, "display", 62, cw - 60)
+    draw_centered_text(d2, cx, 94, m_txt, f_m, (*gold, 255))
+    f_s = fit_font(d2, item["sub"], "ui_semi", 29, cw - 70)
+    draw_centered_text(d2, cx, 198, item["sub"], f_s, (*cream, 228))
 
-    # Layer 3: Subtle Cinematic Subtitle Block (y=1240..1520)
-    l3 = Image.new("RGBA", (W, 290), (0, 0, 0, 0))
+    # Layer 3: Bilingual Example Bubble (y=912..1212, 100% inside Safe Zone!)
+    l3 = Image.new("RGBA", (cw, 300), (0, 0, 0, 0))
     d3 = ImageDraw.Draw(l3)
-    d3.line([(360, 14), (W - 360, 14)], fill=(255, 255, 255, 32), width=2)
+    d3.rounded_rectangle([2, 2, cw - 3, 297], radius=26, fill=(18, 24, 42, 225), outline=(255, 255, 255, 65), width=2)
+    draw_centered_text(d3, cx, 28, "GÜNLÜK KONUŞMA ÖRNEĞİ", font("mono", 20), (*gold, 215))
     en_q = f'"{item["example_en_full"]}"'
-    f_en = fit_font(d3, en_q, "ui_semi", 36, W - 140)
-    draw_centered_text(d3, W // 2, 76, en_q, f_en, (*cream, 248))
-    f_tr = fit_font(d3, item["example_tr"], "ui", 32, W - 160)
-    draw_centered_text(d3, W // 2, 152, item["example_tr"], f_tr, (*muted, 238))
+    f_en = fit_font(d3, en_q, "ui_bold", 36, cw - 64)
+    draw_centered_text(d3, cx, 86, en_q, f_en, (*cream, 255))
+    d3.line([(140, 172), (cw - 140, 172)], fill=(255, 255, 255, 45), width=2)
+    f_tr = fit_font(d3, item["example_tr"], "ui_semi", 30, cw - 64)
+    draw_centered_text(d3, cx, 198, item["example_tr"], f_tr, (*muted, 245))
 
-    return {"l1": l1, "l2": l2, "l3": l3}
+    return {"l1": l1, "lq": lq, "l2": l2, "l3": l3}
 
 
 def select_episode_items(ep_num: int, category: str = "auto", count: int = 3) -> Tuple[str, List[dict]]:
@@ -415,19 +441,14 @@ def main():
         d_tr = len(a_tr) / SR
         d_ex = len(a_ex) / SR
 
-        # Card internal timeline:
-        # 0.25s: English phrase spoken + waveform alive
-        # +1.05s: 3 crisp countdown ticks ("guess it!")
-        # reveal_t: Chime + Turkish reveal card slides in + TR voice speaks
-        # ex_t: Example sentence slides in + EN voice speaks
-        # +0.70s breathing hold before next card
-        t_phr_start = 0.25
-        t_tick0 = t_phr_start + d_phr + 0.18
-        t_reveal = t_tick0 + 1.05
-        t_tr_start = t_reveal + 0.12
-        t_ex_card = t_tr_start + d_tr + 0.30
-        t_ex_start = t_ex_card + 0.15
-        card_dur = t_ex_start + d_ex + 0.72
+        # Tight viral card timeline (~7-8s per card -> ~22-24s total Shorts sweet spot!)
+        t_phr_start = 0.14
+        t_tick0 = t_phr_start + d_phr + 0.12
+        t_reveal = t_tick0 + 0.90
+        t_tr_start = t_reveal + 0.08
+        t_ex_card = t_tr_start + d_tr + 0.16
+        t_ex_start = t_ex_card + 0.10
+        card_dur = t_ex_start + d_ex + 0.48
 
         layers = build_card_layers_magazine(entry["item"]) if theme == "magazine" else build_card_layers_cinema(entry["item"])
         card_data.append({
@@ -488,7 +509,9 @@ def main():
             rms = float(np.sqrt(np.mean(voice_bus[s0:s1] ** 2)))
             env_per_frame[fi] = min(1.0, rms * 5.2)
 
-    # Base backdrop (Theme B warm paper or Theme D obsidian-gold cinema)
+    # Base backdrop — 100% Universal Safe Zone (y=138..1342, x=64..924 clear of Shorts/Reels UI!)
+    card_x = 64
+    card_cx = card_x + 430  # 494 (centered cleanly inside Safe Zone left of right icon stack!)
     if theme == "magazine":
         bg_pil = make_paper_canvas((248, 245, 238), grain=1.9, seed=seed)
         ink = (28, 25, 23)
@@ -496,17 +519,19 @@ def main():
         terra = (196, 82, 54)
         ov_bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dbg = ImageDraw.Draw(ov_bg)
-        dbg.text((76, 98), cat_meta["header_tag"], font=font("mono", 24), fill=(*terra, 255))
-        dbg.line([(76, 144), (W - 76, 144)], fill=(*ink, 35), width=2)
-        draw_centered_text(dbg, W // 2, 1690, cat_meta["cta"].upper(), font("mono", 23), (*ink, 210))
+        dbg.text((card_x, 174), f"30 SANİYE İNGİLİZCE  •  {cat_meta['header_tag']}", font=font("mono", 21), fill=(*terra, 255))
+        dbg.line([(card_x, 212), (card_x + 860, 212)], fill=(*ink, 35), width=2)
+        dbg.rounded_rectangle([card_x, 1262, card_x + 860, 1336], radius=37, fill=(*terra, 242))
+        draw_centered_text(dbg, card_cx, 1284, cat_meta["cta"].upper(), font("ui_bold", 24), (255, 255, 255, 255))
         bg_pil.alpha_composite(ov_bg)
     else:
         bg_pil = make_studio_canvas(W, H, orb1_rgb=(255, 185, 72), orb2_rgb=(60, 75, 120), dot_grid=False, seed=seed)
         gold = (255, 202, 88)
         ov_bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dbg = ImageDraw.Draw(ov_bg)
-        dbg.line([(460, 224), (W - 460, 224)], fill=(*gold, 130), width=2)
-        draw_centered_text(dbg, W // 2, 1720, cat_meta["cta"].upper(), font("mono", 22), (*gold, 215))
+        dbg.line([(card_x, 214), (card_x + 860, 214)], fill=(*gold, 130), width=2)
+        dbg.rounded_rectangle([card_x, 1262, card_x + 860, 1336], radius=37, fill=(24, 32, 54, 238), outline=(*gold, 235), width=2)
+        draw_centered_text(dbg, card_cx, 1284, cat_meta["cta"].upper(), font("ui_bold", 24), (*gold, 255))
         bg_pil.alpha_composite(ov_bg)
 
     from vps_codec import get_vcodec_args
@@ -555,86 +580,108 @@ def main():
                 terra = (196, 82, 54)
                 muted = (120, 113, 106)
 
-                # Top progress counter + slim segmented hairline bar
+                # Top Safe-Zone progress counter + slim segmented hairline bar (y=144..198)
                 c_txt = f"0{idx + 1} / 03"
                 cbb = d.textbbox((0, 0), c_txt, font=f_hdr_mono)
-                d.text((W - 76 - (cbb[2] - cbb[0]), 98), c_txt, font=f_hdr_mono, fill=(*muted, 255))
+                d.text((card_x + 860 - (cbb[2] - cbb[0]), 172), c_txt, font=f_hdr_mono, fill=(*muted, 255))
 
-                seg_w = (W - 152 - 20) / 3.0
+                seg_w = (860 - 20) / 3.0
                 for si in range(3):
-                    sx1 = int(76 + si * (seg_w + 10))
+                    sx1 = int(card_x + si * (seg_w + 10))
                     sx2 = int(sx1 + seg_w)
-                    d.rounded_rectangle([sx1, 66, sx2, 72], radius=3, fill=(28, 25, 23, 28))
+                    d.rounded_rectangle([sx1, 146, sx2, 154], radius=4, fill=(28, 25, 23, 30))
                     if si < idx:
-                        d.rounded_rectangle([sx1, 66, sx2, 72], radius=3, fill=(*terra, 240))
+                        d.rounded_rectangle([sx1, 146, sx2, 154], radius=4, fill=(*terra, 240))
                     elif si == idx:
                         frac_s = max(0.03, min(1.0, lt / cd["dur"]))
-                        d.rounded_rectangle([sx1, 66, int(sx1 + seg_w * frac_s), 72], radius=3, fill=(*terra, 240))
+                        d.rounded_rectangle([sx1, 146, int(sx1 + seg_w * frac_s), 154], radius=4, fill=(*terra, 240))
 
                 canvas.alpha_composite(ov)
 
-                # Composite 3 editorial cards with gentle upward settle
+                # Composite 3 Safe-Zone editorial cards (y=248..1224) + interactive Quiz Hint before reveal!
                 pad = 36
-                y1_off = int((1.0 - p1) * 28)
-                blend_layer_alpha(canvas, cd["layers"]["l1"], (72 - pad, 210 - pad + y1_off), p1)
+                y1_off = int((1.0 - p1) * 24)
+                blend_layer_alpha(canvas, cd["layers"]["l1"], (card_x - pad, 248 - pad + y1_off), p1)
 
                 # Live animated waveform inside Card 1
                 if p1 > 0.25:
                     ov_w = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                     dw = ImageDraw.Draw(ov_w)
-                    sx_w = (W - (24 * 8 + 23 * 10)) // 2
-                    wy = 632 + y1_off
-                    for bi in range(24):
-                        cd_b = abs(bi - 11.5) / 12.0
-                        wave_v = 0.22 + 0.78 * abs(math.sin(t_sec * 11.5 + bi * 0.55)) * (0.28 + 0.85 * amp_env)
-                        amp = (1.0 - 0.52 * cd_b) * wave_v
-                        bh = int(8 + amp * 52)
+                    sx_w = card_cx - (22 * 8 + 21 * 8) // 2
+                    wy = 516 + y1_off
+                    for bi in range(22):
+                        cd_b = abs(bi - 10.5) / 11.0
+                        wave_v = 0.22 + 0.78 * abs(math.sin(t_sec * 12.0 + bi * 0.55)) * (0.28 + 0.85 * amp_env)
+                        amp = (1.0 - 0.50 * cd_b) * wave_v
+                        bh = int(6 + amp * 36)
                         dw.rounded_rectangle(
-                            [sx_w + bi * 18, wy - bh // 2, sx_w + bi * 18 + 8, wy + bh // 2],
-                            radius=4,
-                            fill=(*terra, int((105 + 145 * amp) * p1)),
+                            [sx_w + bi * 16, wy - bh // 2, sx_w + bi * 16 + 7, wy + bh // 2],
+                            radius=3,
+                            fill=(*terra, int((110 + 140 * amp) * p1)),
                         )
                     canvas.alpha_composite(ov_w)
 
+                # Before reveal -> show Interactive Blank-Letter Quiz Card + live countdown bar (ZERO empty space!)
+                if p2 < 0.85:
+                    q_alpha = p1 * max(0.0, 1.0 - p2 * 1.4)
+                    blend_layer_alpha(canvas, cd["layers"]["lq"], (card_x - pad, 588 - pad + y1_off), q_alpha)
+                    if q_alpha > 0.2:
+                        ov_q = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                        dq2 = ImageDraw.Draw(ov_q)
+                        rem = max(0.0, min(1.0, (cd["t_reveal"] - lt) / max(0.1, cd["t_reveal"])))
+                        bx1, bx2 = card_x + 90, card_x + 770
+                        dq2.rounded_rectangle([bx1, 846, bx2, 862], radius=8, fill=(28, 25, 23, 30))
+                        dq2.rounded_rectangle([bx1, 846, int(bx1 + (bx2 - bx1) * rem), 862], radius=8, fill=(*terra, int(240 * q_alpha)))
+                        canvas.alpha_composite(ov_q)
+
                 if p2 > 0.01:
-                    y2_off = int((1.0 - p2) * 32)
-                    blend_layer_alpha(canvas, cd["layers"]["l2"], (72 - pad, 765 - pad + y2_off), p2)
+                    y2_off = int((1.0 - p2) * 28)
+                    blend_layer_alpha(canvas, cd["layers"]["l2"], (card_x - pad, 588 - pad + y2_off), p2)
                 if p3 > 0.01:
-                    y3_off = int((1.0 - p3) * 32)
-                    blend_layer_alpha(canvas, cd["layers"]["l3"], (72 - pad, 1200 - pad + y3_off), p3)
+                    y3_off = int((1.0 - p3) * 28)
+                    blend_layer_alpha(canvas, cd["layers"]["l3"], (card_x - pad, 916 - pad + y3_off), p3)
 
             else:
                 gold = (255, 202, 88)
-                draw_centered_text(d, W // 2, 170, f"0{idx + 1}  /  {cat_meta['header_tag']}", f_hdr_mono, (*gold, 225))
-                # Minimal hairline progress indicator at top edge
+                draw_centered_text(d, card_cx, 174, f"0{idx + 1} / 03   •   {cat_meta['header_tag']}", f_hdr_mono, (*gold, 235))
                 prog = min(1.0, t_sec / max(0.1, total_dur))
-                d.line([(200, 118), (W - 200, 118)], fill=(255, 255, 255, 24), width=3)
-                d.line([(200, 118), (int(200 + (W - 400) * prog), 118)], fill=(*gold, 225), width=3)
+                d.rounded_rectangle([card_x, 146, card_x + 860, 154], radius=4, fill=(255, 255, 255, 28))
+                d.rounded_rectangle([card_x, 146, int(card_x + 860 * prog), 154], radius=4, fill=(*gold, 235))
 
-                # Subtle live voice pulse dots under phonetic
                 if p1 > 0.25:
-                    sx_w = (W - (20 * 6 + 19 * 12)) // 2
-                    wy = 716 + int((1.0 - p1) * 24)
+                    sx_w = card_cx - (20 * 6 + 19 * 10) // 2
+                    wy = 508 + int((1.0 - p1) * 20)
                     for bi in range(20):
                         cd_b = abs(bi - 9.5) / 10.0
-                        wave_v = 0.18 + 0.82 * abs(math.sin(t_sec * 11.0 + bi * 0.6)) * (0.25 + 0.85 * amp_env)
-                        amp = (1.0 - 0.55 * cd_b) * wave_v
-                        bh = int(6 + amp * 34)
+                        wave_v = 0.18 + 0.82 * abs(math.sin(t_sec * 11.5 + bi * 0.6)) * (0.25 + 0.85 * amp_env)
+                        amp = (1.0 - 0.52 * cd_b) * wave_v
+                        bh = int(6 + amp * 30)
                         d.rounded_rectangle(
-                            [sx_w + bi * 18, wy - bh // 2, sx_w + bi * 18 + 6, wy + bh // 2],
+                            [sx_w + bi * 16, wy - bh // 2, sx_w + bi * 16 + 6, wy + bh // 2],
                             radius=3,
-                            fill=(*gold, int((75 + 165 * amp) * p1)),
+                            fill=(*gold, int((85 + 165 * amp) * p1)),
                         )
                 canvas.alpha_composite(ov)
 
-                y1_off = int((1.0 - p1) * 24)
-                blend_layer_alpha(canvas, cd["layers"]["l1"], (0, 434 + y1_off), p1)
+                y1_off = int((1.0 - p1) * 22)
+                blend_layer_alpha(canvas, cd["layers"]["l1"], (card_x, 248 + y1_off), p1)
+                if p2 < 0.85:
+                    q_alpha = p1 * max(0.0, 1.0 - p2 * 1.4)
+                    blend_layer_alpha(canvas, cd["layers"]["lq"], (card_x, 578 + y1_off), q_alpha)
+                    if q_alpha > 0.2:
+                        ov_q = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                        dq2 = ImageDraw.Draw(ov_q)
+                        rem = max(0.0, min(1.0, (cd["t_reveal"] - lt) / max(0.1, cd["t_reveal"])))
+                        bx1, bx2 = card_x + 90, card_x + 770
+                        dq2.rounded_rectangle([bx1, 836, bx2, 852], radius=8, fill=(255, 255, 255, 36))
+                        dq2.rounded_rectangle([bx1, 836, int(bx1 + (bx2 - bx1) * rem), 852], radius=8, fill=(*gold, int(245 * q_alpha)))
+                        canvas.alpha_composite(ov_q)
                 if p2 > 0.01:
-                    y2_off = int((1.0 - p2) * 26)
-                    blend_layer_alpha(canvas, cd["layers"]["l2"], (0, 770 + y2_off), p2)
+                    y2_off = int((1.0 - p2) * 24)
+                    blend_layer_alpha(canvas, cd["layers"]["l2"], (card_x, 578 + y2_off), p2)
                 if p3 > 0.01:
-                    y3_off = int((1.0 - p3) * 26)
-                    blend_layer_alpha(canvas, cd["layers"]["l3"], (0, 1236 + y3_off), p3)
+                    y3_off = int((1.0 - p3) * 24)
+                    blend_layer_alpha(canvas, cd["layers"]["l3"], (card_x, 906 + y3_off), p3)
 
             bgr = np.asarray(canvas.convert("RGB"), dtype=np.uint8)[:, :, ::-1]
             proc.stdin.write(bgr.tobytes())
@@ -665,7 +712,19 @@ def main():
         ],
         check=True,
     )
-    print(f"[Daily English PRO | {theme.upper()}] DONE ({total_dur:.1f}s) -> {out_mp4}")
+    first_phr = items[0]["phrase"]
+    phr_list = " · ".join(x["phrase"] for x in items)
+    dyn_title = f"İngilizce'de '{first_phr}' Ne Demek? (3/3 Test) #shorts"[:96]
+    dyn_caption = (
+        f"Bugünün 3 kalıbı: {phr_list}\n"
+        f"Kaç tanesini bildin? Lazım olur diye kaydetmeyi unutma!\n\n"
+        f"#shorts #ingilizce #ingilizceöğreniyorum #ingilizcekelimeler #ingilizcedersi"
+    )
+    out_mp4.with_suffix(".meta.json").write_text(
+        json.dumps({"title": dyn_title, "caption": dyn_caption, "category": cat_key, "theme": theme}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(f"[Daily English PRO v2 | {theme.upper()}] DONE ({total_dur:.1f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":

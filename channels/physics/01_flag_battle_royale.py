@@ -42,6 +42,8 @@ from physics_core import (
     synth_explosion_chord,
     synth_pop_click,
     synth_victory_fanfare,
+    VictoryCelebration,
+    write_video_meta,
     write_wav_and_mux,
 )
 
@@ -185,7 +187,7 @@ def main():
     n_frames = int(duration * FPS)
     has_legend = True
     is_16_grid = len(pack["fighters"]) > 12
-    cx, cy = W // 2, (795 if is_16_grid else 845)
+    cx, cy = W // 2, (675 if is_16_grid else 715)
 
     bg_base = build_theme_backdrop(theme, seed=seed)
     hud_bgr, hud_a = build_theme_hud_overlay(
@@ -216,7 +218,7 @@ def main():
     canonical_order = list(pack["fighters"])
     rng.shuffle(fighters_spec)
     ball_r = 43 if not is_16_grid else 38
-    arena_r = 415.0 if is_16_grid else 425.0
+    arena_r = 350.0 if is_16_grid else 365.0
     mini_icons = {f[0]: make_mini_icon_pil(pack_key, f, size=30 if is_16_grid else 28) for f in canonical_order}
     sq_half = 415.0
     saw_r = 76.0
@@ -265,11 +267,12 @@ def main():
     winner = None
     winner_time = None
     win_sprite = None
+    celebration = None
     melody = MELODIES[ep % len(MELODIES)]
     legend_cache = None
     legend_alive_key = None
     leg_x1 = (W - 936) // 2
-    leg_y1 = 1296 if is_16_grid else 1348
+    leg_y1 = 1074 if is_16_grid else 1130
 
     raw_mp4 = WORK_DIR / f"br_{pack_key}_{arena_mode}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
@@ -538,11 +541,13 @@ def main():
                     winner = alive_list[0]
                     winner_time = t_sec
                     win_sprite = make_fighter_sprite(pack_key, winner["spec"], 124)
+                    wy_spot = 640 if is_16_grid else 680
+                    celebration = VictoryCelebration(cx, wy_spot, seed=ep * 997 + 13)
                     sound_events.append((t_sec, "win", 523.25))
-                    shake = 22.0
-                    for _s in range(95):
+                    shake = 26.0
+                    for _s in range(110):
                         sa = rng.uniform(0, 2 * math.pi)
-                        sp = rng.uniform(180, 920)
+                        sp = rng.uniform(180, 960)
                         sparks.append([winner["x"], winner["y"], math.cos(sa) * sp, math.sin(sa) * sp, 1.4, 1.4, ring_bgr])
 
             # ------------------------------------------------------------------
@@ -662,19 +667,21 @@ def main():
                     roi.astype(np.float32) * legend_cache[1] + legend_cache[0]
                 ).astype(np.uint8)
 
-            # Winner spotlight & banner
-            if winner is not None and win_sprite is not None:
-                w_sp, w_m = win_sprite
-                wy_spot = 735 if is_16_grid else 785
-                cv2.circle(comp, (cx, wy_spot), 134, ring_bgr, 8, cv2.LINE_AA)
-                blit_sprite(comp, w_sp, w_m, cx, wy_spot)
-                stamp_center_banner(
-                    comp,
-                    theme,
+            # Epic winner spotlight, fireworks, confetti, golden crown & banner!
+            if winner is not None and win_sprite is not None and celebration is not None:
+                wy_spot = 640 if is_16_grid else 680
+                celebration.update_and_draw(
+                    comp=comp,
+                    wt=max(0.0, t_sec - (winner_time or t_sec)),
+                    dt=dt,
+                    theme=theme,
+                    win_sprite=win_sprite,
                     eyebrow=win_eb,
-                    big_text=f"{winner['name']} WINS!",
+                    winner_name=winner["name"],
                     accent_rgb=accent_rgb,
-                    cy=1000 if is_16_grid else 1050,
+                    ring_bgr=ring_bgr,
+                    spot_y=wy_spot,
+                    banner_y=915 if is_16_grid else 955,
                 )
 
             proc.stdin.write(comp.tobytes())
@@ -692,7 +699,7 @@ def main():
             gain = 0.72
         elif kind == "win":
             clip = synth_victory_fanfare()
-            gain = 0.95
+            gain = 1.45
         else:
             clip = synth_pop_click(freq)
             gain = 0.26
@@ -703,6 +710,14 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"01_br_{pack_key}_{arena_mode}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
+    sample_names = [w["name"] for w in warriors[:2]]
+    vs_str = f"{sample_names[0]} vs {sample_names[1]}" if len(sample_names) >= 2 else pack_key.replace("_", " ").title()
+    dyn_title = f"{t1}: {vs_str} — Only 1 Survives! #shorts"[:96]
+    dyn_caption = (
+        f"Where did YOUR pick go out? Comment your favorite before the final spin!\n\n"
+        f"#shorts #physics #battleroyale #simulation #satisfying"
+    )
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"pack": pack_key, "arena": arena_mode, "theme": theme})
     wt_str = f"{winner_time:.1f}s ({winner['name']})" if winner else "TIME UP"
     print(f"[Battle Royale PRO | {pack_key} | {arena_mode} | {theme.upper()}] DONE -> {out_mp4} | Finish: {wt_str}")
 

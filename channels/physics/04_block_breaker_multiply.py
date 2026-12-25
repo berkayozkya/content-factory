@@ -45,22 +45,23 @@ from physics_core import (
     synth_marimba_note,
     synth_pop_click,
     synth_victory_fanfare,
+    write_video_meta,
     write_wav_and_mux,
 )
 
-# Full-width vertical playfield (edge-to-edge crisp pixel mosaic, zero text clutter!)
-TILE = 22
-GRID_COLS = 48                    # 48 * 22 = 1056px wide (12px clean margin each side)
-GRID_ROWS = 54                    # 54 * 22 = 1188px tall mosaic
-GRID_X0 = (W - GRID_COLS * TILE) // 2   # 12
-GRID_Y0 = 136                           # clean top breathing room
+# Universal Safe-Zone vertical playfield (100% clear of Shorts/Reels/TikTok top, bottom & right UI!)
+TILE = 17
+GRID_COLS = 48                    # 48 * 17 = 816px wide (x=104..920 -> clear of right Like/Comment stack!)
+GRID_ROWS = 54                    # 54 * 17 = 918px tall mosaic (y=266..1184)
+GRID_X0 = 104
+GRID_Y0 = 266
 
 AX1 = float(GRID_X0)
 AY1 = float(GRID_Y0)
 AX2 = float(GRID_X0 + GRID_COLS * TILE)
-AY2 = 1765.0
-PADDLE_Y = 1712.0
-BALL_R = 6.5
+AY2 = 1338.0
+PADDLE_Y = 1288.0
+BALL_R = 5.5
 
 # Tile types in grid[r][c]:
 #   0 = empty black tunnel / corridor
@@ -948,9 +949,9 @@ def simulate_step(
 
 
 def make_init_paddle(start_x: float) -> dict:
-    sx = max(AX1 + 126.0, min(AX2 - 126.0, start_x))
+    sx = max(AX1 + 98.0, min(AX2 - 98.0, start_x))
     return {
-        "x": sx, "vx": 0.0, "w": 235.0, "wide_t": 0.0,
+        "x": sx, "vx": 0.0, "w": 190.0, "wide_t": 0.0,
         "aim_off": 0.0, "target_x": sx, "smooth_tx": sx,
         "react_t": 0.0, "flash": 0.0,
     }
@@ -958,13 +959,39 @@ def make_init_paddle(start_x: float) -> dict:
 
 def make_init_ball(funnel_x: float, rng: random.Random) -> dict:
     """Launches cleanly straight up into the narrow funnel throat!"""
-    sx = max(AX1 + 126.0, min(AX2 - 126.0, funnel_x))
+    sx = max(AX1 + 98.0, min(AX2 - 98.0, funnel_x))
     ang = math.radians(-90.0 + rng.uniform(-1.8, 1.8))
-    spd = 1160.0
-    return {"x": sx, "y": PADDLE_Y - 20.0, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd}
+    spd = 1320.0
+    return {"x": sx, "y": PADDLE_Y - 18.0, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd}
 
 
-def dry_run_clear_time(seed: int, layout: str, palette: str, max_sec: float = 105.0) -> Tuple[Optional[float], int, int, int]:
+def _sim_substeps_for_frame(n_balls: int, t_sec: float) -> int:
+    """Smooth viral pacing acceleration once balls swarm so total runtime stays crisp (35-48s)!"""
+    if t_sec > 26.0 or n_balls >= 28:
+        return 5
+    if t_sec > 12.0 or n_balls >= 8:
+        return 4
+    return 3
+
+
+def build_breaker_hud(total_b: int, n_balls: int, broken: int, accent_rgb: Tuple[int, int, int]) -> Tuple[np.ndarray, np.ndarray]:
+    """Crisp top Safe-Zone hook & live BALLS / CLEARED % strip (y=130..255)."""
+    im = Image.new("RGBA", (W, 130), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    pct = min(100, int(round(100.0 * broken / max(1, total_b))))
+    draw_centered_text(d, W // 2, 8, f"1 BALL VS {total_b:,} BRICKS", font("display", 46), (255, 255, 255, 255))
+    pill_txt = f"BALLS: {n_balls}   •   CLEARED: {pct}%"
+    f_p = font("mono", 24)
+    bb = d.textbbox((0, 0), pill_txt, font=f_p)
+    pw = (bb[2] - bb[0]) + 56
+    px1, px2 = (W - pw) // 2, (W + pw) // 2
+    d.rounded_rectangle([px1, 68, px2, 114], radius=23, fill=(14, 22, 38, 228), outline=(*accent_rgb, 235), width=2)
+    draw_centered_text(d, W // 2, 78, pill_txt, f_p, (*accent_rgb, 255))
+    arr = np.asarray(im, dtype=np.float32)
+    return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
+
+
+def dry_run_clear_time(seed: int, layout: str, palette: str, max_sec: float = 55.0) -> Tuple[Optional[float], int, int, int]:
     """Returns (clear_time_or_None, drops, broken, total_breakable)."""
     rng = random.Random(seed)
     grid, color_grid, drop_grid, total_b, funnel_x = build_labyrinth(layout, palette, rng, seed)
@@ -976,7 +1003,7 @@ def dry_run_clear_time(seed: int, layout: str, palette: str, max_sec: float = 10
     sub_dt = dt / 3.0
     for f_i in range(int(max_sec * FPS)):
         t_sec = f_i * dt
-        for _ in range(3):
+        for _ in range(_sim_substeps_for_frame(len(balls), t_sec)):
             simulate_step(balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt, rng, funnel_x, stats=stats)
         if stats["broken"] >= total_b:
             return t_sec, stats["drops"], stats["broken"], total_b
@@ -995,23 +1022,23 @@ def main():
     ep, base_seed, ts, theme = next_episode(f"breaker_{layout}", args.theme)
     palette = args.palette if args.palette in PALETTES else PALETTES[ep % len(PALETTES)]
 
-    # Pre-select organic seed clearing 100% cleanly within 40..95s with ZERO last-ball drops!
+    # Pre-select organic seed clearing 100% cleanly within viral 28..45s sweet spot (ZERO last-ball drops)!
     sim_seed, pred_fin = base_seed, None
     for off in range(60):
-        tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=96.0)
-        if tf is not None and drops == 0 and 40.0 <= tf <= 94.0:
+        tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=48.0)
+        if tf is not None and drops == 0 and 26.0 <= tf <= 44.0:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
         for off in range(60):
-            tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=116.0)
-            if tf is not None and drops == 0 and 38.0 <= tf <= 114.0:
+            tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=68.0)
+            if tf is not None and drops == 0 and 18.0 <= tf <= 64.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, f"No zero-drop organic clear seed found for layout={layout}"
 
     launch_hold = 0.55   # brief crisp dotted aim line right up into the tunnel before firing!
-    hold_end = 4.0
+    hold_end = 3.2
     duration = round(launch_hold + pred_fin + hold_end, 2)
     n_frames = int(math.ceil(duration * FPS))
 
@@ -1035,6 +1062,8 @@ def main():
     stats = {"broken": 0, "shake": 0.0, "drops": 0}
     cleared = False
     clear_time = None
+    hud_cache = None
+    hud_key = None
 
     raw_mp4 = WORK_DIR / f"f04_v5_{layout}_{palette}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
@@ -1042,13 +1071,13 @@ def main():
     sub_dt = dt / 3.0
     launch_frames = int(launch_hold * FPS)
 
-    print(f"[04 Pixel Labyrinth PRO v5 | {layout} | {palette} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, {total_b} bricks, clear at ~{pred_fin:.1f}s, 0 drops)...")
+    print(f"[04 Pixel Labyrinth PRO v6 | {layout} | {palette} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, {total_b} bricks, clear at ~{pred_fin:.1f}s, 0 drops)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
             if f_i >= launch_frames:
-                for _ in range(3):
+                for _ in range(_sim_substeps_for_frame(len(balls), t_sec - launch_hold)):
                     simulate_step(
                         balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt,
                         rng, funnel_x, grid_canvas, sound_events, melody, sparks, vfx_rng, stats,
@@ -1069,9 +1098,9 @@ def main():
             # Brief crisp dotted aim line right into the funnel before launch!
             if f_i < launch_frames:
                 b0 = balls[0]
-                for dot_i in range(1, 16):
-                    dx_p = int(b0["x"] + (b0["vx"] / 1140.0) * dot_i * 34.0)
-                    dy_p = int(b0["y"] + (b0["vy"] / 1140.0) * dot_i * 34.0)
+                for dot_i in range(1, 14):
+                    dx_p = int(b0["x"] + (b0["vx"] / 1320.0) * dot_i * 28.0)
+                    dy_p = int(b0["y"] + (b0["vy"] / 1320.0) * dot_i * 28.0)
                     if dy_p > GRID_Y0 + 20:
                         cv2.circle(frame, (dx_p, dy_p), 4, (240, 244, 255), -1, cv2.LINE_AA)
 
@@ -1080,10 +1109,10 @@ def main():
                 sp_b, sp_m = cap_sprites[cap["kind"]]
                 blit_sprite(frame, sp_b, sp_m, int(cap["x"]) + sx, int(cap["y"]) + sy)
 
-            # Sleek Arcade Paddle at bottom
+            # Sleek Arcade Paddle at bottom (safely inside Universal Safe Zone!)
             px1 = int(paddle["x"] - paddle["w"] * 0.5) + sx
             px2 = int(paddle["x"] + paddle["w"] * 0.5) + sx
-            py1, py2 = int(PADDLE_Y - 10) + sy, int(PADDLE_Y + 10) + sy
+            py1, py2 = int(PADDLE_Y - 9) + sy, int(PADDLE_Y + 9) + sy
             base_pc = (255, 130, 190) if paddle["wide_t"] > 0 else paddle_bgr
             fl = paddle["flash"]
             p_col = tuple(min(255, int(c + (255 - c) * fl * 0.6)) for c in base_pc)
@@ -1108,8 +1137,19 @@ def main():
 
             frame = apply_fast_bloom(frame, strength=0.30)
 
+            # Crisp Safe-Zone Top Hook & Live Counter Strip (rebuilt only when count/pct changes!)
+            pct_now = min(100, int(round(100.0 * stats["broken"] / max(1, total_b))))
+            k_now = (len(balls), pct_now)
+            if k_now != hud_key:
+                hud_key = k_now
+                hb, ha = build_breaker_hud(total_b, len(balls), stats["broken"], accent_rgb)
+                hud_cache = (hb * ha, 1.0 - ha)
+            hy0 = 132
+            roi_h = frame[hy0 : hy0 + 130]
+            frame[hy0 : hy0 + 130] = (roi_h.astype(np.float32) * hud_cache[1] + hud_cache[0]).astype(np.uint8)
+
             if cleared:
-                stamp_center_banner(frame, theme, lcfg["win_eyebrow"], "100% CLEARED!", accent_rgb, cy=920)
+                stamp_center_banner(frame, theme, lcfg["win_eyebrow"], "100% CLEARED!", accent_rgb, cy=780)
 
             proc.stdin.write(frame.tobytes())
     finally:
@@ -1123,7 +1163,7 @@ def main():
     last_t = -1.0
     for ev_t, kind, freq in sound_events:
         if kind == "win":
-            clip, gain = synth_victory_fanfare(), 0.95
+            clip, gain = synth_victory_fanfare(), 1.25
         elif kind == "power":
             clip, gain = synth_explosion_chord(freq, 0.30), 0.55
         elif kind == "paddle":
@@ -1143,7 +1183,14 @@ def main():
 
     out_mp4 = OUTPUT_DIR / f"04_labyrinth_{layout}_{palette}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
-    print(f"[04 Pixel Labyrinth PRO v5 | {layout} | {palette}] DONE ({duration:.1f}s, clear={clear_time:.1f}s, {total_b} bricks, drops={stats['drops']}) -> {out_mp4}")
+    map_label = layout.replace("_", " ").title()
+    dyn_title = f"1 Ball vs {total_b:,} Micro-Bricks ({map_label})! #shorts"[:96]
+    dyn_caption = (
+        f"Wait until the balls breach the {map_label} tunnel and shatter all {total_b:,} bricks!\n\n"
+        f"#shorts #satisfying #brickbreaker #asmr #oddlysatisfying"
+    )
+    write_video_meta(out_mp4, dyn_title, dyn_caption, {"layout": layout, "palette": palette, "bricks": total_b})
+    print(f"[04 Pixel Labyrinth PRO v6 | {layout} | {palette}] DONE ({duration:.1f}s, clear={clear_time:.1f}s, {total_b} bricks, drops={stats['drops']}) -> {out_mp4}")
 
 
 if __name__ == "__main__":

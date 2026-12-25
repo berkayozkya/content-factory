@@ -760,6 +760,17 @@ def main():
     if auto_advance:
         advance_state(s_idx)
 
+    s_title = (story.get("title") or story.get("hook_headline") or story["id"]).strip()
+    dyn_title = f"{s_title} — Doğru Bilebilecek Misin? #shorts"[:96]
+    dyn_caption = (
+        f"{s_title}! Cevap gelmeden doğru tahmin edebildin mi? Dürüstçe yoruma yaz!\n\n"
+        f"#shorts #ilginçbilgiler #bilim #tarih #genelkültür"
+    )
+    out_mp4.with_suffix(".meta.json").write_text(
+        json.dumps({"title": dyn_title, "caption": dyn_caption, "story_id": story["id"], "theme": theme}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
     print(f"[Mystery Quiz PRO v3] DONE ({total_dur:.1f}s) -> {out_mp4}")
 
 

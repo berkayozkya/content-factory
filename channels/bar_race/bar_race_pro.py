@@ -39,6 +39,80 @@ for _d in (OUTPUT_DIR, WORK_DIR):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
+# 100% Turkish Localization for All 46 World Bank Datasets & Country Names (Günlük Bilgi Arenası — TR!)
+DATASET_TR: Dict[str, Tuple[str, str]] = {
+    "aging_nations": ("En Hızlı Yaşlanan Ülkeler", "65+ Yaş Nüfus Oranı (%)"),
+    "agriculture_output": ("Tarım Devleri", "Tarımsal Üretim Değeri (Milyar $)"),
+    "air_freight": ("En Büyük Hava Kargo Ülkeleri", "Hava Yük Taşımacılığı"),
+    "air_passengers": ("Dünyanın En Yoğun Gökyüzü", "Yıllık Hava Yolcusu (Milyon)"),
+    "arable_land": ("En Geniş Tarım Arazileri", "Ekilebilir Arazi Alanı"),
+    "armed_forces": ("En Büyük Ordular", "Aktif Askeri Personel"),
+    "birth_rates": ("En Yüksek Doğum Oranları", "1.000 Kişide Doğum Sayısı"),
+    "broadband_subs": ("Sabit İnternet Devleri", "Genişbant Abone Sayısı (Milyon)"),
+    "capital_invest": ("En Çok Yatırım Yapan Ülkeler", "Sermaye Yatırımı (Milyar $)"),
+    "cereal_production": ("Tahıl Süper Güçleri", "Yıllık Tahıl Üretimi (Milyon Ton)"),
+    "co2_emissions": ("En Çok Karbon Salan Ülkeler", "Yıllık CO2 Emisyonu"),
+    "consumer_markets": ("En Büyük Tüketim Pazarları", "Hanehalkı Harcaması (Milyar $)"),
+    "container_ports": ("En Yoğun Liman Ülkeleri", "Konteyner Liman Trafiği"),
+    "electricity_pc": ("Kişi Başı Elektrik Tüketimi", "Yıllık Kişi Başı kWh"),
+    "exports": ("İhracat Devleri", "Yıllık Mal ve Hizmet İhracatı (Milyar $)"),
+    "fdi_inflows": ("En Çok Yabancı Yatırım Çekenler", "Doğrudan Yabancı Yatırım (Milyar $)"),
+    "forest_area": ("En Büyük Orman Ülkeleri", "Toplam Orman Alanı"),
+    "gdp_nominal": ("Dünyanın En Büyük Ekonomileri", "Nominal GSYH (Trilyon $)"),
+    "gdp_per_capita": ("Kişi Başı En Zengin Ülkeler", "Kişi Başı GSYH ($)"),
+    "gdp_ppp": ("Alım Gücüne Göre Ekonomiler", "GSYH — Satın Alma Gücü"),
+    "gdp_ppp_pc": ("Alım Gücünde En Zenginler", "Kişi Başı Satın Alma Gücü ($)"),
+    "gov_spending": ("En Büyük Devlet Bütçeleri", "Kamu Harcamaları (Milyar $)"),
+    "health_spending": ("Kişi Başı Sağlık Harcaması", "Yıllık Sağlık Harcaması ($)"),
+    "high_tech_exports": ("Yüksek Teknoloji İhracatı", "Teknoloji İhracatı (Milyar $)"),
+    "imports": ("Dünyanın En Büyük İthalatçıları", "Yıllık İthalat (Milyar $)"),
+    "industry_power": ("Sanayi Süper Güçleri", "Sanayi Katma Değeri (Milyar $)"),
+    "internet_pct": ("İnternet Kullanım Yarışı", "İnternet Erişim Oranı (%)"),
+    "life_expectancy": ("En Uzun Yaşayan Ülkeler", "Ortalama Yaşam Süresi (Yıl)"),
+    "manufacturing": ("Dünyanın En Büyük Fabrikaları", "İmalat Sanayi Üretimi (Milyar $)"),
+    "methane_emissions": ("En Yüksek Metan Salımı", "Yıllık Metan Emisyonu"),
+    "military_pct_gdp": ("Savunmaya En Çok Pay Ayıranlar", "Askeri Harcama / GSYH (%)"),
+    "military_spend": ("En Büyük Askeri Bütçeler", "Savunma Harcamaları (Milyar $)"),
+    "mobile_subs": ("Mobil Hat Patlaması", "Cep Telefonu Abonesi (Milyon)"),
+    "patent_apps": ("İnovasyon Süper Güçleri", "Yıllık Patent Başvurusu"),
+    "population": ("En Kalabalık Ülkeler", "Toplam Nüfus (Milyon)"),
+    "rd_spending": ("Ar-Ge Yatırım Liderleri", "Ar-Ge Harcaması / GSYH (%)"),
+    "remittances": ("En Çok Döviz Gönderilen Ülkeler", "Göçmen Döviz Girişi (Milyar $)"),
+    "renewable_pct": ("En Yeşil Enerji Liderleri", "Yenilenebilir Enerji Payı (%)"),
+    "reserves_gold": ("Altın ve Döviz Rezervleri", "Toplam Rezervler (Milyar $)"),
+    "science_papers": ("Bilimsel Yayın Liderleri", "Yıllık Bilimsel Makale"),
+    "services_economy": ("En Büyük Hizmet Ekonomileri", "Hizmet Sektörü (Milyar $)"),
+    "stock_market": ("Dünyanın En Büyük Borsaları", "Borsa Piyasa Değeri (Trilyon $)"),
+    "tourism_arrivals": ("En Çok Turist Çeken Ülkeler", "Yıllık Turist Sayısı (Milyon)"),
+    "tourism_receipts": ("Turizmden En Çok Kazananlar", "Yıllık Turizm Geliri (Milyar $)"),
+    "trade_openness": ("Dış Ticarette En Açık Ülkeler", "Ticaret / GSYH Oranı (%)"),
+    "urban_population": ("En Büyük Şehir Nüfusları", "Kentsel Nüfus (Milyon)"),
+}
+
+COUNTRY_TR: Dict[str, Tuple[str, str]] = {
+    "USA": ("ABD", "ABD"), "CHN": ("ÇİN", "Çin"), "JPN": ("JAPONYA", "Japonya"),
+    "DEU": ("ALMANYA", "Almanya"), "GBR": ("İNGİLTERE", "İngiltere"), "FRA": ("FRANSA", "Fransa"),
+    "ITA": ("İTALYA", "İtalya"), "IND": ("HİNDİSTAN", "Hindistan"), "BRA": ("BREZİLYA", "Brezilya"),
+    "RUS": ("RUSYA", "Rusya"), "CAN": ("KANADA", "Kanada"), "KOR": ("G. KORE", "Güney Kore"),
+    "ESP": ("İSPANYA", "İspanya"), "AUS": ("AVUSTRALYA", "Avustralya"), "MEX": ("MEKSİKA", "Meksika"),
+    "IDN": ("ENDONEZYA", "Endonezya"), "NLD": ("HOLLANDA", "Hollanda"), "SAU": ("S. ARABİSTAN", "Suudi Arabistan"),
+    "TUR": ("TÜRKİYE", "Türkiye"), "CHE": ("İSVİÇRE", "İsviçre"), "POL": ("POLONYA", "Polonya"),
+    "SWE": ("İSVEÇ", "İsveç"), "BEL": ("BELÇİKA", "Belçika"), "THA": ("TAYLAND", "Tayland"),
+    "AUT": ("AVUSTURYA", "Avusturya"), "NOR": ("NORVEÇ", "Norveç"), "ARE": ("BAE", "BAE"),
+    "SGP": ("SİNGAPUR", "Singapur"), "IRL": ("İRLANDA", "İrlanda"), "DNK": ("DANİMARKA", "Danimarka"),
+    "FIN": ("FİNLANDİYA", "Finlandiya"), "GRC": ("YUNANİSTAN", "Yunanistan"), "PRT": ("PORTEKİZ", "Portekiz"),
+    "LUX": ("LÜKSEMBURG", "Lüksemburg"), "ISR": ("İSRAİL", "İsrail"), "HKG": ("HONG KONG", "Hong Kong"),
+    "QAT": ("KATAR", "Katar"), "MYS": ("MALEZYA", "Malezya"), "VNM": ("VİETNAM", "Vietnam"),
+    "PHL": ("FİLİPİNLER", "Filipinler"), "PAK": ("PAKİSTAN", "Pakistan"), "BGD": ("BANGLADEŞ", "Bangladeş"),
+    "EGY": ("MISIR", "Mısır"), "IRN": ("İRAN", "İran"), "ZAF": ("G. AFRİKA", "Güney Afrika"),
+    "ARG": ("ARJANTİN", "Arjantin"), "COL": ("KOLOMBİYA", "Kolombiya"), "CHL": ("ŞİLİ", "Şili"),
+    "NGA": ("NİJERYA", "Nijerya"), "UKR": ("UKRAYNA", "Ukrayna"), "KAZ": ("KAZAKİSTAN", "Kazakistan"),
+    "AZE": ("AZERBAYCAN", "Azerbaycan"), "CZE": ("ÇEKYA", "Çekya"), "ROU": ("ROMANYA", "Romanya"),
+    "HUN": ("MACARİSTAN", "Macaristan"), "NZL": ("Y. ZELANDA", "Yeni Zelanda"), "PER": ("PERU", "Peru"),
+    "MAR": ("FAS", "Fas"), "DZA": ("CEZAYİR", "Cezayir"), "IRQ": ("IRAK", "Irak"),
+    "KWT": ("KUVEYT", "Kuveyt"), "OMN": ("UMMAN", "Umman"), "ETH": ("ETİYOPYA", "Etiyopya"),
+}
+
 # Curated high-contrast country colors (distinct per nation, matched to Vox Light & Terminal Blueprint)
 VOX_PALETTE = [
     (28, 86, 178),   # Cobalt
@@ -146,7 +220,7 @@ def fit_font(role: str, start_size: int, text: str, max_w: int, min_size: int = 
 
 
 def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed: int) -> Image.Image:
-    """Pre-renders the immutable studio background, masthead, and footer container once."""
+    """Pre-renders Universal Safe-Zone Turkish studio background (y=135..1355, clear of Shorts/Reels UI!)."""
     if theme == "vox":
         c = make_paper_canvas((247, 243, 235), grain=1.8, seed=seed)
         ink = (20, 22, 28)
@@ -155,23 +229,23 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
 
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        d.rectangle([64, 96, 146, 114], fill=(*crimson, 255))
-        d.line([(64, 128), (W - 64, 128)], fill=(*ink, 235), width=4)
-        d.text((64, 142), "DATA JOURNAL  //  WORLD BANK ARCHIVE", font=font("mono", 22), fill=(*crimson, 255))
-        f_title = fit_font("serif", 74, meta["title"], W - 128, min_size=44)
-        d.text((64, 186), meta["title"], font=f_title, fill=(*ink, 255))
-        sub_txt = f"{meta['subtitle']}, {y_start}–{y_end}"
-        f_sub = fit_font("ui_semi", 28, sub_txt, W - 128, min_size=20)
-        d.text((64, 278), sub_txt, font=f_sub, fill=(*muted, 255))
-        d.line([(64, 338), (W - 64, 338)], fill=(*ink, 45), width=2)
+        d.rectangle([64, 134, 146, 148], fill=(*crimson, 255))
+        d.line([(64, 158), (W - 64, 158)], fill=(*ink, 235), width=3)
+        d.text((64, 168), "VERİ ARENASI  //  DÜNYA BANKASI CANLI", font=font("mono", 20), fill=(*crimson, 255))
+        f_title = fit_font("serif", 64, meta["title"], W - 128, min_size=38)
+        d.text((64, 200), meta["title"], font=f_title, fill=(*ink, 255))
+        sub_txt = f"{meta['subtitle']}  •  {y_start}–{y_end}"
+        f_sub = fit_font("ui_semi", 25, sub_txt, W - 128, min_size=18)
+        d.text((64, 276), sub_txt, font=f_sub, fill=(*muted, 255))
+        d.line([(64, 314), (W - 64, 314)], fill=(*ink, 45), width=2)
         c.alpha_composite(ov)
 
-        draw_soft_card_light(c, (64, 1485, W - 64, 1690), radius=18, fill=(255, 255, 255), border=(210, 204, 194))
+        # Safe-Zone Leader Card (y=1122..1246, cleanly above Shorts/Reels UI!)
+        draw_soft_card_light(c, (64, 1122, W - 140, 1246), radius=18, fill=(255, 255, 255), border=(210, 204, 194))
         ov2 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d2 = ImageDraw.Draw(ov2)
-        d2.rectangle([64, 1485, 80, 1690], fill=(*crimson, 255))
-        d2.text((112, 1516), meta["leader_label"], font=font("mono", 22), fill=(*crimson, 255))
-        draw_centered_text(d2, W // 2, 1752, "Source: World Bank Open Data  •  Follow for daily charts", font("ui_semi", 25), (*muted, 255))
+        d2.rectangle([64, 1122, 78, 1246], fill=(*crimson, 255))
+        d2.text((100, 1138), "ZİRVE LİDERİ", font=font("mono", 20), fill=(*crimson, 255))
         c.alpha_composite(ov2)
         return c
     else:
@@ -185,22 +259,22 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
         for gy in range(0, H, 60):
             d.line([(0, gy), (W, gy)], fill=(56, 217, 255, 14), width=1)
 
-        d.rectangle([54, 92, W - 54, 154], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
-        d.text((80, 108), "TERMINAL // WORLD BANK LIVE", font=font("mono", 23), fill=(*cyan, 255))
+        d.rectangle([54, 132, W - 140, 182], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
+        d.text((76, 144), "VERİ TERMİNALİ // DÜNYA BANKASI", font=font("mono", 19), fill=(*cyan, 255))
 
-        f_tt = fit_font("condensed", 110, meta["terminal_title"], W - 108, min_size=64)
-        d.text((54, 192), meta["terminal_title"], font=f_tt, fill=(255, 255, 255, 255))
-        f_ts = fit_font("mono", 22, meta["terminal_sub"], W - 108, min_size=16)
-        d.text((54, 312), meta["terminal_sub"], font=f_ts, fill=(*amber, 235))
+        f_tt = fit_font("display", 56, meta["title"].upper(), W - 196, min_size=34)
+        d.text((54, 196), meta["title"].upper(), font=f_tt, fill=(255, 255, 255, 255))
+        sub_txt = f"{meta['subtitle'].upper()}  |  {y_start}–{y_end}"
+        f_ts = fit_font("mono", 19, sub_txt, W - 196, min_size=14)
+        d.text((54, 272), sub_txt, font=f_ts, fill=(*amber, 235))
 
-        # Pre-draw the 8 clean static terminal track lanes so moving bars NEVER cover each other during overtakes!
+        # 8 Safe-Zone track lanes (y=328..1080 -> 100% clear of top, bottom & right UI!)
         for slot_i in range(8):
-            sy1 = 415 + slot_i * 124
-            d.rectangle([54, sy1, W - 54, sy1 + 98], fill=(9, 22, 42, 184), outline=(56, 217, 255, 56), width=1)
+            sy1 = 328 + slot_i * 94
+            d.rectangle([54, sy1, W - 140, sy1 + 80], fill=(9, 22, 42, 184), outline=(56, 217, 255, 56), width=1)
 
-        # Footer leader shell
-        d.rectangle([54, 1460, W - 54, 1685], fill=(8, 24, 46, 225), outline=(*amber, 190), width=2)
-        draw_centered_text(d, W // 2, 1748, f"SOURCE: WORLD BANK API  •  {meta['cta'].upper()[:38]}", font("mono", 21), (*cyan, 215))
+        # Safe-Zone Leader Card (y=1118..1244)
+        d.rectangle([54, 1118, W - 140, 1244], fill=(8, 24, 46, 225), outline=(*amber, 190), width=2)
         c.alpha_composite(ov)
         return c
 
@@ -284,16 +358,16 @@ def next_episode(dataset_key: str, theme_arg: str) -> Tuple[int, int, str, str]:
 REGION_FILTERS = {
     "global": {"label": "", "codes": None},
     "europe": {
-        "label": "Europe: ",
-        "term_prefix": "EUROPE // ",
+        "label": "Avrupa: ",
+        "term_prefix": "AVRUPA // ",
         "codes": {
             "DEU", "GBR", "FRA", "ITA", "ESP", "NLD", "TUR", "CHE", "SWE", "POL",
             "BEL", "AUT", "NOR", "IRL", "DNK", "GRC", "PRT", "FIN", "LUX", "RUS",
         },
     },
     "asia": {
-        "label": "Asia: ",
-        "term_prefix": "ASIA // ",
+        "label": "Asya: ",
+        "term_prefix": "ASYA // ",
         "codes": {
             "CHN", "JPN", "IND", "KOR", "IDN", "SAU", "TUR", "ARE", "SGP", "THA",
             "VNM", "MYS", "PHL", "PAK", "BGD", "HKG", "QAT", "ISR", "RUS",
@@ -345,30 +419,37 @@ def main():
     all_countries: dict = doc["countries"]
     data: dict = doc["data"]
 
+    # Localize dataset titles & country names into crisp natural Turkish!
+    if ds_key in DATASET_TR:
+        meta["title"], meta["subtitle"] = DATASET_TR[ds_key]
+    for iso3, cinfo in all_countries.items():
+        if iso3 in COUNTRY_TR:
+            cinfo["short"], cinfo["full"] = COUNTRY_TR[iso3]
+
     # Apply regional edition filter cleanly!
     rcfg = REGION_FILTERS[region_key]
     if rcfg["codes"] is not None:
         countries = {k: v for k, v in all_countries.items() if k in rcfg["codes"]}
         meta["title"] = f"{rcfg['label']}{meta['title']}"
-        meta["terminal_title"] = f"{rcfg['term_prefix']}{meta['terminal_title']}"
     else:
         countries = all_countries
 
     ep, seed, ts, theme = next_episode(f"{ds_key}_{region_key}", args.theme)
-    # Adaptive 45-51s pacing (within user's 44-52s target!) so every year & rank overtake is crystal-clear!
+    # Crisp viral pacing: 35-42s total so completion rate & rewatch stay high!
     n_yrs = len(years)
-    duration = round(max(45.0, min(51.0, 42.0 + n_yrs * 0.16)), 1)
-    hold_end = 3.5  # Hold final standings clearly for 3.5s
+    duration = round(max(35.0, min(42.0, 32.0 + n_yrs * 0.14)), 1)
+    hold_end = 3.2
     race_dur = duration - hold_end
     n_frames = int(duration * FPS)
     top_k = 8
 
-    # Assign deterministic high-contrast color per country
+    # Assign deterministic high-contrast color per country (Turkey gets iconic crimson!)
     pal = VOX_PALETTE if theme == "vox" else TERM_PALETTE
     iso3_list = sorted(countries.keys())
-    col_map = {iso3: pal[i % len(pal)] for i, iso3 in enumerate(iso3_list)}
+    col_map = {iso3: ((226, 36, 46) if iso3 == "TUR" else pal[i % len(pal)]) for i, iso3 in enumerate(iso3_list)}
+    tur_ci = iso3_list.index("TUR") if "TUR" in iso3_list else -1
 
-    badge_diam = 58 if theme == "vox" else 48
+    badge_diam = 46 if theme == "vox" else 42
     badges = preload_flag_badges([info["iso2"] for info in countries.values()], diameter=badge_diam)
     bg_pil = build_static_backdrop(theme, meta, years[0], years[-1], seed=seed)
 
@@ -381,7 +462,6 @@ def main():
 
     # Smooth row slot tracking (float index 0..top_k) for buttery-smooth rank overtakes!
     row_pos = {ci: float(top_k + 1) for ci in range(len(iso3_list))}
-    # Initialize from year 0
     order0 = np.argsort(-mat[0])
     for rk, ci in enumerate(order0):
         row_pos[int(ci)] = float(rk if rk < top_k else top_k + 1)
@@ -405,26 +485,26 @@ def main():
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     # Preload fonts
-    f_lbl_vox = font("ui_bold", 28)
-    f_val_vox = font("mono", 30)
-    f_tick = font("mono", 22)
-    f_wm_vox = font("serif", 184)
-    f_ldr_vox = font("serif", 56)
-    f_ldr_val = font("mono", 68)
+    f_lbl_vox = font("ui_bold", 24)
+    f_val_vox = font("mono", 25)
+    f_tick = font("mono", 19)
+    f_wm_big = font("condensed", 156)
+    f_ldr_vox = font("serif", 46)
+    f_ldr_val = font("mono", 52)
+    f_tr_pill = font("ui_bold", 26)
 
-    f_lbl_term = font("mono", 22)
-    f_val_term = font("mono", 27)
-    f_dlt_term = font("mono", 20)
-    f_yr_term = font("mono", 24)
-    f_ldr_term_sub = font("mono", 22)
-    f_ldr_term_name = font("condensed", 92)
-    f_ldr_term_val = font("mono", 68)
+    f_lbl_term = font("mono", 21)
+    f_val_term = font("mono", 24)
+    f_dlt_term = font("mono", 18)
+    f_yr_term = font("mono", 22)
+    f_ldr_term_sub = font("mono", 19)
+    f_ldr_term_name = font("display", 46)
+    f_ldr_term_val = font("mono", 52)
 
-    print(f"[Bar Race PRO | {ds_key} | {theme.upper()}] Rendering 60 FPS Episode #{ep} ({years[0]}-{years[-1]}, {duration:.1f}s)...")
+    print(f"[Bar Race PRO TR | {ds_key} | {theme.upper()}] Rendering 60 FPS Episode #{ep} ({years[0]}-{years[-1]}, {duration:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i / float(FPS)
-            # Smooth slight ease-in-out progression across years, holding cleanly at final year
             u = min(1.0, t_sec / race_dur)
             u_eased = u if u >= 1.0 else (0.15 * u + 0.85 * (u * u * (3.0 - 2.0 * u)))
             yf = u_eased * (n_yrs - 1)
@@ -432,13 +512,11 @@ def main():
             frac = yf - yi0
             vals = mat[yi0] * (1.0 - frac) + mat[yi0 + 1] * frac
 
-            # YoY delta vs previous year
             prev_vals = mat[max(0, yi0 - 1)] * (1.0 - frac) + mat[yi0] * frac
             cur_yr = int(round(years[0] + u_eased * (years[-1] - years[0])))
 
             if cur_yr != prev_yr_int:
                 prev_yr_int = cur_yr
-                # Subtle ascending pitch tick as years advance
                 pitch = 380.0 + 260.0 * u_eased
                 sound_events.append((t_sec, "tick", pitch))
 
@@ -448,62 +526,85 @@ def main():
                 prev_leader = leader_ci
                 sound_events.append((t_sec, "overtake", 659.25))
 
-            # Smooth vertical rank interpolation (critically damped exponential)
+            # Smooth vertical rank interpolation + strict anti-overlap separation!
             for rk, ci in enumerate(order):
-                target_r = float(rk) if rk < top_k else float(top_k + 0.8)
-                row_pos[int(ci)] += (target_r - row_pos[int(ci)]) * 0.16
+                target_r = float(rk) if rk < top_k else float(top_k + 0.9)
+                row_pos[int(ci)] += (target_r - row_pos[int(ci)]) * 0.22
 
-            # Smooth dynamic x-axis max scale
-            target_scale = max(1e-6, float(vals[leader_ci]) * 1.04)
+            # Enforce minimum vertical slot separation (zero overlapping text during rank swaps!)
+            vis_order = [int(ci) for ci in order[:top_k]]
+            disp_slot: Dict[int, float] = {}
+            prev_s = -1.0
+            for ci in vis_order:
+                s = max(0.0, row_pos[ci])
+                if prev_s >= 0.0 and s < prev_s + 0.86:
+                    s = prev_s + 0.86
+                disp_slot[ci] = min(float(top_k - 1) + 0.12, s)
+                prev_s = disp_slot[ci]
+
+            target_scale = max(1e-6, float(vals[leader_ci]) * 1.05)
             smooth_scale += (target_scale - smooth_scale) * 0.12
 
             canvas = bg_pil.copy()
             ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             d = ImageDraw.Draw(ov)
 
-            top_visible = [int(ci) for ci in order[: top_k + 2] if row_pos[int(ci)] < top_k - 0.05]
-            top_visible.sort(key=lambda ci: -row_pos[ci])  # draw bottom first so overtaking bars pass cleanly on top!
+            # Turkey live rank lookup
+            tur_rank = (int(np.where(order == tur_ci)[0][0]) + 1) if tur_ci >= 0 else 0
+            tur_val = float(vals[tur_ci]) if tur_ci >= 0 else 0.0
 
             if theme == "vox":
                 ink = (20, 22, 28)
                 muted = (108, 104, 98)
-                left_x, max_w = 248, 595
+                left_x, max_w = 228, 495  # Bar ends <=723, value text <=885 (clear of right Shorts/Reels UI!)
 
                 # Dynamic gridlines & top ticks
-                for frac_g in (0.0, 0.33, 0.66, 1.0):
+                for frac_g in (0.0, 0.5, 1.0):
                     gx = int(left_x + max_w * frac_g)
-                    d.line([(gx, 415), (gx, 1405)], fill=(*ink, 26), width=2)
-                    draw_centered_text(d, gx, 372, fmt_tick(smooth_scale * frac_g, meta), f_tick, (*muted, 255))
+                    d.line([(gx, 360), (gx, 1090)], fill=(*ink, 24), width=2)
+                    draw_centered_text(d, gx, 326, fmt_tick(smooth_scale * frac_g, meta), f_tick, (*muted, 255))
 
-                # Giant warm-ink serif watermark year
-                d.text((575, 1185), str(cur_yr), font=f_wm_vox, fill=(*ink, 34))
+                # Giant bold year watermark cleanly inside Safe Zone!
+                d.text((668, 935), str(cur_yr), font=f_wm_big, fill=(*ink, 46))
 
-                # Bars
                 flag_blits = []
-                for ci in top_visible:
-                    slot = row_pos[ci]
-                    y1 = int(445 + slot * 118)
+                for ci in reversed(vis_order):
+                    slot = disp_slot[ci]
+                    y1 = int(366 + slot * 91)
                     val = float(vals[ci])
-                    bw = max(84, int(max_w * min(1.0, val / smooth_scale)))
+                    bw = max(68, int(max_w * min(1.0, val / smooth_scale)))
                     iso3 = iso3_list[ci]
                     cinfo = countries[iso3]
                     col = col_map[iso3]
-                    alpha_row = int(255 * max(0.0, min(1.0, (top_k - 0.1 - slot) * 2.0)))
-                    if alpha_row < 15:
-                        continue
+                    is_tr = (iso3 == "TUR")
 
-                    bb = d.textbbox((0, 0), cinfo["short"], font=f_lbl_vox)
-                    d.text((left_x - 24 - (bb[2] - bb[0]), y1 + 26), cinfo["short"], font=f_lbl_vox, fill=(*ink, alpha_row))
-                    d.rounded_rectangle([left_x, y1, left_x + bw, y1 + 86], radius=12, fill=(*col, alpha_row))
-                    d.text((left_x + bw + 18, y1 + 25), fmt_val(val, meta), font=f_val_vox, fill=(*ink, alpha_row))
-                    flag_blits.append((cinfo["iso2"], left_x + bw - 38, y1 + 43))
+                    # Solid cream row wipe prevents ANY background bleed!
+                    d.rectangle([52, y1 - 4, W - 130, y1 + 78], fill=(247, 243, 235, 220))
+                    lbl = cinfo["short"][:11]
+                    bb = d.textbbox((0, 0), lbl, font=f_lbl_vox)
+                    lbl_col = (212, 34, 44, 255) if is_tr else (*ink, 255)
+                    d.text((left_x - 18 - (bb[2] - bb[0]), y1 + 21), lbl, font=f_lbl_vox, fill=lbl_col)
+                    d.rounded_rectangle(
+                        [left_x, y1, left_x + bw, y1 + 70], radius=10,
+                        fill=(*col, 255), outline=((255, 215, 70, 255) if is_tr else None), width=3 if is_tr else 0,
+                    )
+                    d.text((left_x + bw + 14, y1 + 20), fmt_val(val, meta), font=f_val_vox, fill=lbl_col)
+                    flag_blits.append((cinfo["iso2"], left_x + bw - 30, y1 + 35))
 
-                # Leader card live text
+                # Leader card inside Safe Zone (y=1122..1246)
                 l_info = countries[iso3_list[leader_ci]]
                 l_val_s = fmt_val(float(vals[leader_ci]), meta)
-                d.text((112, 1560), l_info["full"][:18], font=f_ldr_vox, fill=(*ink, 255))
+                d.text((100, 1172), l_info["full"][:16], font=f_ldr_vox, fill=(*ink, 255))
                 vbb = d.textbbox((0, 0), l_val_s, font=f_ldr_val)
-                d.text((W - 102 - (vbb[2] - vbb[0]), 1554), l_val_s, font=f_ldr_val, fill=(*ink, 255))
+                d.text((W - 164 - (vbb[2] - vbb[0]), 1168), l_val_s, font=f_ldr_val, fill=(*ink, 255))
+
+                # Live Turkey Rank Badge / CTA Pill (y=1264..1342, 100% inside Safe Zone!)
+                d.rounded_rectangle([64, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 245))
+                if tur_ci >= 0 and tur_val > 0:
+                    tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
+                else:
+                    tr_txt = "EN ÇOK HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
+                draw_centered_text(d, (64 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
 
                 canvas.alpha_composite(ov)
                 for code2, fcx, fcy in flag_blits:
@@ -515,17 +616,17 @@ def main():
                 amber = (255, 196, 54)
                 green = (46, 229, 157)
                 coral = (255, 92, 118)
-                left_x, max_w = 246, 535
+                left_x, max_w = 224, 470  # Ends <=694, value <=875 (100% clear of right UI!)
 
-                # Live year in top terminal bar
-                yr_txt = f"YR: {cur_yr}"
+                # Top terminal year badge cleanly aligned inside Safe Zone (x <= W-140)
+                yr_txt = f"YIL: {cur_yr}"
                 ybb = d.textbbox((0, 0), yr_txt, font=f_yr_term)
-                d.text((W - 80 - (ybb[2] - ybb[0]), 108), yr_txt, font=f_yr_term, fill=(*amber, 255))
+                d.text((W - 158 - (ybb[2] - ybb[0]), 144), yr_txt, font=f_yr_term, fill=(*amber, 255))
 
                 flag_blits = []
-                for ci in top_visible:
-                    slot = row_pos[ci]
-                    y1 = int(415 + slot * 124)
+                for ci in reversed(vis_order):
+                    slot = disp_slot[ci]
+                    y1 = int(328 + slot * 94)
                     val = float(vals[ci])
                     pval = float(prev_vals[ci])
                     pct_yoy = ((val - pval) / max(1e-6, pval)) * 100.0 if pval > 1e-6 else 0.0
@@ -533,30 +634,41 @@ def main():
                     dlt_s = f"{pct_yoy:+.1f}%"
                     dlt_c = green if pct_yoy >= 0 else coral
 
-                    bw = max(84, int(max_w * min(1.0, val / smooth_scale)))
+                    bw = max(68, int(max_w * min(1.0, val / smooth_scale)))
                     iso3 = iso3_list[ci]
                     cinfo = countries[iso3]
                     col = col_map[iso3]
-                    alpha_row = int(255 * max(0.0, min(1.0, (top_k - 0.1 - slot) * 2.0)))
-                    if alpha_row < 15:
-                        continue
+                    is_tr = (iso3 == "TUR")
 
-                    d.text((70, y1 + 35), cinfo["short"][:11], font=f_lbl_term, fill=(240, 248, 255, alpha_row))
-                    d.rectangle([left_x, y1 + 18, left_x + bw, y1 + 80], fill=(*col, int(alpha_row * 0.92)), outline=(255, 255, 255, int(alpha_row * 0.45)), width=2)
-                    d.text((left_x + bw + 16, y1 + 20), fmt_val(val, meta), font=f_val_term, fill=(255, 255, 255, alpha_row))
-                    d.text((left_x + bw + 16, y1 + 54), dlt_s, font=f_dlt_term, fill=(*dlt_c, alpha_row))
-                    flag_blits.append((cinfo["iso2"], left_x + bw - 32, y1 + 49))
+                    # Opaque dark lane card prevents ANY text collision during rank swaps!
+                    lane_outline = (255, 92, 118, 220) if is_tr else (56, 217, 255, 72)
+                    d.rectangle([54, y1, W - 140, y1 + 80], fill=(9, 22, 42, 240), outline=lane_outline, width=2 if is_tr else 1)
+                    d.text((68, y1 + 27), cinfo["short"][:12], font=f_lbl_term, fill=((255, 215, 70, 255) if is_tr else (240, 248, 255, 255)))
+                    d.rectangle(
+                        [left_x, y1 + 14, left_x + bw, y1 + 66],
+                        fill=(*col, 242), outline=((255, 255, 255, 230) if is_tr else (255, 255, 255, 110)), width=2,
+                    )
+                    d.text((left_x + bw + 14, y1 + 13), fmt_val(val, meta), font=f_val_term, fill=(255, 255, 255, 255))
+                    d.text((left_x + bw + 14, y1 + 45), dlt_s, font=f_dlt_term, fill=(*dlt_c, 255))
+                    flag_blits.append((cinfo["iso2"], left_x + bw - 26, y1 + 40))
 
-                # Footer dominance & leader
                 tot_top8 = float(np.sum(vals[order[:top_k]])) + 1e-6
                 dom_pct = 100.0 * float(vals[leader_ci]) / tot_top8
                 l_info = countries[iso3_list[leader_ci]]
                 l_val_s = fmt_val(float(vals[leader_ci]), meta)
 
-                d.text((88, 1490), f"INDEX LEADER  //  TOP-8 SHARE {dom_pct:.1f}%", font=f_ldr_term_sub, fill=(*amber, 245))
-                d.text((88, 1536), l_info["full"].upper()[:16], font=f_ldr_term_name, fill=(255, 255, 255, 255))
+                d.text((78, 1132), f"ZİRVE LİDERİ  //  İLK-8 PAYI %{dom_pct:.1f}", font=f_ldr_term_sub, fill=(*amber, 245))
+                d.text((78, 1168), l_info["full"].upper()[:15], font=f_ldr_term_name, fill=(255, 255, 255, 255))
                 vbb = d.textbbox((0, 0), l_val_s, font=f_ldr_term_val)
-                d.text((W - 88 - (vbb[2] - vbb[0]), 1546), l_val_s, font=f_ldr_term_val, fill=(*cyan, 255))
+                d.text((W - 164 - (vbb[2] - vbb[0]), 1168), l_val_s, font=f_ldr_term_val, fill=(*cyan, 255))
+
+                # Live Turkey Rank Badge / CTA Pill (y=1264..1342, 100% inside Safe Zone!)
+                d.rounded_rectangle([54, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 238), outline=(255, 215, 70, 220), width=2)
+                if tur_ci >= 0 and tur_val > 0:
+                    tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
+                else:
+                    tr_txt = "HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
+                draw_centered_text(d, (54 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
 
                 canvas.alpha_composite(ov)
                 for code2, fcx, fcy in flag_blits:
@@ -604,7 +716,17 @@ def main():
         ],
         check=True,
     )
-    print(f"[Bar Race PRO | {ds_key} | {theme.upper()}] DONE ({duration:.1f}s) -> {out_mp4}")
+    dyn_title = f"{meta['title']} ({years[0]}–{years[-1]}) — Türkiye Kaçıncı Sırada? #shorts"[:96]
+    dyn_caption = (
+        f"Resmi Dünya Bankası verileriyle {meta['title']} ({years[0]}–{years[-1]})! "
+        f"Türkiye'nin sırası seni şaşırttı mı? Arkadaşına gönder ve yoruma yaz!\n\n"
+        f"#shorts #veriyarışı #istatistik #türkiye #ekonomi"
+    )
+    out_mp4.with_suffix(".meta.json").write_text(
+        json.dumps({"title": dyn_title, "caption": dyn_caption, "dataset": ds_key, "region": region_key, "theme": theme}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(f"[Bar Race PRO TR | {ds_key} | {theme.upper()}] DONE ({duration:.1f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":
