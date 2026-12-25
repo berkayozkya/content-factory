@@ -65,6 +65,8 @@ DUEL_PACKS = {
             ["gal", "fen", "rma", "bar"],
             ["mci", "liv", "bay", "psg"],
             ["ars", "bvb", "int", "juv"],
+            ["che", "mun", "atm", "acm"],
+            ["gal", "bay", "mci", "rma"],
         ],
     },
     "countries": {
@@ -77,6 +79,8 @@ DUEL_PACKS = {
             ["tr", "br", "us", "de"],
             ["fr", "es", "it", "gb"],
             ["ar", "pt", "jp", "nl"],
+            ["tr", "es", "fr", "jp"],
+            ["br", "ar", "de", "it"],
         ],
     },
     "nba": {
@@ -88,6 +92,8 @@ DUEL_PACKS = {
         "matchups": [
             ["lal", "bos", "gsw", "chi"],
             ["mia", "den", "mil", "dal"],
+            ["nyk", "phi", "okc", "sas"],
+            ["lal", "gsw", "den", "mil"],
         ],
     },
     "cars": {
@@ -99,6 +105,9 @@ DUEL_PACKS = {
         "matchups": [
             ["ferrari", "lambo", "porsche", "bmw"],
             ["merc", "audi", "tesla", "bugatti"],
+            ["bmw", "merc", "ferrari", "lambo"],
+            ["porsche", "mclaren", "bugatti", "tesla"],
+            ["toyota", "honda", "nissan", "ford"],
         ],
     },
     "tech": {
@@ -110,6 +119,22 @@ DUEL_PACKS = {
         "matchups": [
             ["apple", "google", "nvidia", "ps"],
             ["xbox", "nintend", "steam", "youtube"],
+            ["apple", "samsung", "nvidia", "amd"],
+            ["openai", "google", "amazon", "apple"],
+            ["ps", "xbox", "nintend", "steam"],
+        ],
+    },
+    "foods": {
+        "source_pack": "world_food",
+        "title_l1": "WORLD FOOD DUEL",
+        "title_l2": "4 ICONIC DISHES  •  ONLY 1 SURVIVES!",
+        "cta": "PIZZA, KEBAB, BURGER OR BAKLAVA? COMMENT!",
+        "win_eyebrow": "FOOD DUEL CHAMPION",
+        "matchups": [
+            ["pizza", "kebab", "burger", "baklav"],
+            ["sushi", "taco", "ramen", "steak"],
+            ["pasta", "shaw", "curry", "crois"],
+            ["kebab", "pizza", "sushi", "ramen"],
         ],
     },
 }
@@ -219,9 +244,28 @@ def build_earclacks_stat_bar(fighters: List[dict], is_cream: bool) -> Tuple[np.n
     return arr[:, :, [2, 1, 0]] * a, 1.0 - a
 
 
-def draw_weapon(frame: np.ndarray, f: dict, sx: int, sy: int) -> None:
+def draw_weapon(frame: np.ndarray, f: dict, sx: int, sy: int, is_cream: bool = False, show_slash: bool = True) -> None:
     ang = math.radians(f["w_ang"])
     col = f["bgr"]
+    fx_c, fy_c = int(f["x"]) + sx, int(f["y"]) + sy
+
+    # Glowing rotational slash arc trail behind spinning blade!
+    if show_slash:
+        sweep_deg = min(58.0, 26.0 + (f["spin"] - 220.0) * 0.10)
+        r_tip = int(f["r"] + f["reach"] - 4)
+        for k in range(3, 0, -1):
+            frac = k / 3.0
+            a_start = f["w_ang"] - f["w_dir"] * sweep_deg * frac
+            a_end = f["w_ang"] - f["w_dir"] * sweep_deg * ((k - 1) / 3.0)
+            a0, a1 = (min(a_start, a_end), max(a_start, a_end))
+            al = (1.0 - frac * 0.65)
+            if is_cream:
+                # Blend softly toward white arena so slash arc looks crisp on light background!
+                tr_col = tuple(int(255 * (1.0 - al * 0.42) + c * (al * 0.42)) for c in col)
+            else:
+                tr_col = tuple(int(c * al * 0.55) for c in col)
+            cv2.ellipse(frame, (fx_c, fy_c), (r_tip, r_tip), 0, a0, a1, tr_col, max(4, int(13 * al)), cv2.LINE_AA)
+
     segs = weapon_segments(f)
     for (x1, y1), (x2, y2) in segs:
         p1, p2 = (int(x1) + sx, int(y1) + sy), (int(x2) + sx, int(y2) + sy)
@@ -377,8 +421,10 @@ def main():
                 break
     assert pred_fin is not None, "Could not find duel seed"
 
+    hook_sec = 1.5
+    hook_frames = int(round(hook_sec * FPS))
     hold_end = 4.0
-    duration = round(pred_fin + hold_end, 2)
+    duration = round(pred_fin + hold_end + hook_sec, 2)
     n_frames = int(math.ceil(duration * FPS))
 
     if is_cream:
@@ -437,7 +483,14 @@ def main():
         })
 
     sparks = []
+    popups = []      # [x, y, vy, text, ttl, max_ttl, bgr, scale]
+    shockwaves = []  # [x, y, r, max_r, ttl, max_ttl, bgr]
     sound_events = []
+    # Pre-schedule 3 crisp countdown ticks + battle horn for 1.5s pre-fight hook!
+    for k_t, gt in enumerate((0.15, 0.65, 1.15)):
+        sound_events.append((gt, "tick", 620.0 + k_t * 140.0))
+    sound_events.append((hook_sec, "go", 880.0))
+
     shake = 0.0
     winner = None
     winner_time = None
@@ -445,6 +498,7 @@ def main():
     celebration = None
     stat_cache = None
     stat_key = None
+    hook_cache = {}
     frame_col = (28, 30, 38) if is_cream else ((142, 255, 74) if theme == "cyber" else (255, 217, 56))
     accent_rgb = (212, 52, 48) if is_cream else ((74, 255, 142) if theme == "cyber" else (56, 217, 255))
 
@@ -452,12 +506,12 @@ def main():
     proc = open_nvenc_pipe(raw_mp4)
     dt = 1.0 / FPS
 
-    print(f"[02c Earclacks Weapon Duel | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, KO at ~{pred_fin:.1f}s)...")
+    print(f"[02c Earclacks Weapon Duel | {pack_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, 1.5s hook + KO at ~{pred_fin + hook_sec:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
-            if winner is None:
+            if winner is None and f_i >= hook_frames:
                 for _ in range(3):
                     sdt = dt / 3.0
                     for f in fighters:
@@ -509,6 +563,8 @@ def main():
                                     a["parry_cd"] = 0.20; b["parry_cd"] = 0.20
                                     sound_events.append((t_sec, "clang", vfx_rng.uniform(1050, 1450)))
                                     mx, my = (a["x"] + b["x"]) * 0.5, (a["y"] + b["y"]) * 0.5
+                                    popups.append([mx, my - 12.0, -95.0, "PARRY!", 0.48, 0.48, (22, 142, 245) if is_cream else (90, 235, 255), 0.72])
+                                    shockwaves.append([mx, my, 12.0, 72.0, 0.25, 0.25, (22, 142, 245) if is_cream else (90, 235, 255)])
                                     for _s in range(14):
                                         sa_r = vfx_rng.uniform(0, 6.28)
                                         sp_v = vfx_rng.uniform(180, 620)
@@ -519,7 +575,8 @@ def main():
                                     for (x1, y1), (x2, y2) in segs:
                                         dist_s, hx, hy = point_seg_dist(dfn["x"], dfn["y"], x1, y1, x2, y2)
                                         if dist_s < dfn["r"] + 6.0:
-                                            dfn["hp"] = max(0, dfn["hp"] - atk["dmg"])
+                                            dmg_dealt = atk["dmg"]
+                                            dfn["hp"] = max(0, dfn["hp"] - dmg_dealt)
                                             _apply_weapon_scaling(atk)
                                             dfn["hit_cd"] = 0.30
                                             dfn["flash"] = 1.0
@@ -529,12 +586,16 @@ def main():
                                             shake = max(shake, 11.0 if dfn["hp"] > 0 else 24.0)
                                             if dfn["hp"] <= 0:
                                                 sound_events.append((t_sec, "ko", 293.66))
+                                                popups.append([dfn["x"], dfn["y"] - 28.0, -75.0, "KO!", 0.95, 0.95, (42, 42, 235), 1.35])
+                                                shockwaves.append([dfn["x"], dfn["y"], 24.0, 210.0, 0.45, 0.45, (42, 42, 235)])
                                                 for _s in range(65):
                                                     sa_r = vfx_rng.uniform(0, 6.28)
                                                     sp_v = vfx_rng.uniform(180, 860)
                                                     sparks.append([dfn["x"], dfn["y"], math.cos(sa_r) * sp_v, math.sin(sa_r) * sp_v, 0.95, 0.95, dfn["bgr"]])
                                             else:
                                                 sound_events.append((t_sec, "hit", 340.0 + dfn["hp"] * 2.5))
+                                                popups.append([dfn["x"] + 18.0, dfn["y"] - dfn["r"] - 46.0, -115.0, f"-{dmg_dealt}", 0.58, 0.58, (36, 36, 228), 0.92])
+                                                shockwaves.append([hx, hy, 10.0, 66.0, 0.22, 0.22, atk["bgr"]])
                                                 for _s in range(18):
                                                     sa_r = vfx_rng.uniform(0, 6.28)
                                                     sp_v = vfx_rng.uniform(150, 560)
@@ -555,12 +616,20 @@ def main():
             sy = int(vfx_rng.uniform(-shake, shake)) if shake > 0.5 else 0
             shake = max(0.0, shake - 55.0 * dt)
 
+            # Render arena combat (weapons, slash arcs, sparks, shockwaves) clipped STRICTLY inside arena box!
+            arena_layer = bg_base.copy()
+            for f in fighters:
+                if f["hp"] <= 0:
+                    continue
+                draw_weapon(arena_layer, f, sx, sy, is_cream=is_cream, show_slash=(f_i >= hook_frames))
+
+            ax1_i, ay1_i, ax2_i, ay2_i = max(0, int(AX1) + sx), max(0, int(AY1) + sy), min(W, int(AX2) + sx), min(H, int(AY2) + sy)
+            frame[ay1_i:ay2_i, ax1_i:ax2_i] = arena_layer[ay1_i:ay2_i, ax1_i:ax2_i]
             cv2.rectangle(frame, (int(AX1) + sx, int(AY1) + sy), (int(AX2) + sx, int(AY2) + sy), frame_col, 6)
 
             for f in fighters:
                 if f["hp"] <= 0:
                     continue
-                draw_weapon(frame, f, sx, sy)
                 fx, fy = int(f["x"]) + sx, int(f["y"]) + sy
                 blit_sprite(frame, f["sprite"], f["mask"], fx, fy)
                 if f["flash"] > 0.1:
@@ -594,10 +663,56 @@ def main():
                     alive_sp.append(sp)
             sparks = alive_sp
 
+            # Expanding Hit / Parry / KO Shockwave Rings!
+            alive_sw = []
+            for sw in shockwaves:
+                sw[4] -= dt
+                if sw[4] > 0:
+                    prog = 1.0 - (sw[4] / sw[5])
+                    cur_r = int(sw[2] + (sw[3] - sw[2]) * (1.0 - (1.0 - prog) ** 2))
+                    al = sw[4] / sw[5]
+                    col_sw = tuple(int(255 * (1.0 - al) + c * al) for c in sw[6]) if is_cream else tuple(int(c * al) for c in sw[6])
+                    cv2.circle(frame, (int(sw[0]) + sx, int(sw[1]) + sy), max(4, cur_r), col_sw, max(2, int(6 * al)), cv2.LINE_AA)
+                    alive_sw.append(sw)
+            shockwaves = alive_sw
+
+            # Rising Floating Damage (-14), PARRY! & KO! Popups!
+            alive_pop = []
+            for pp in popups:
+                pp[1] += pp[2] * dt
+                pp[4] -= dt
+                if pp[4] > 0:
+                    px, py = int(pp[0]) + sx, int(pp[1]) + sy
+                    txt, bgr_p, sc_p = pp[3], pp[6], pp[7]
+                    tsz, _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_DUPLEX, sc_p, 3)
+                    tx_p = max(int(AX1) + 12, min(int(AX2) - tsz[0] - 12, px - tsz[0] // 2))
+                    ty_p = max(int(AY1) + tsz[1] + 12, min(int(AY2) - 12, py))
+                    outline_c = (255, 255, 255) if is_cream else (12, 14, 22)
+                    cv2.putText(frame, txt, (tx_p, ty_p), cv2.FONT_HERSHEY_DUPLEX, sc_p, outline_c, 6, cv2.LINE_AA)
+                    cv2.putText(frame, txt, (tx_p, ty_p), cv2.FONT_HERSHEY_DUPLEX, sc_p, bgr_p, 2, cv2.LINE_AA)
+                    alive_pop.append(pp)
+            popups = alive_pop
+
             if not is_cream:
                 frame = apply_fast_bloom(frame, strength=0.35)
             frame[hud_rows] = (frame[hud_rows].astype(np.float32) * inv_hud_rows + hud_premult).astype(np.uint8)
             comp = frame
+
+            # First 1.5s Locked Pre-Fight Hook ("PICK YOUR FIGHTER! / FIGHT IN 3..2..1")
+            if f_i < hook_frames:
+                cd_num = max(1, min(3, int(math.ceil((hook_sec - t_sec) / 0.5))))
+                if cd_num not in hook_cache:
+                    him = Image.new("RGBA", (620, 142), (0, 0, 0, 0))
+                    hd2 = ImageDraw.Draw(him)
+                    hd2.rounded_rectangle([4, 4, 616, 138], radius=28, fill=(16, 20, 30, 238), outline=(*accent_rgb, 255), width=4)
+                    draw_centered_text(hd2, 310, 20, "PICK YOUR FIGHTER!", font("ui_bold", 26), (255, 218, 72, 255))
+                    draw_centered_text(hd2, 310, 62, f"FIGHT IN {cd_num}", font("display", 52), (255, 255, 255, 255))
+                    ha = np.asarray(him, dtype=np.float32)
+                    h_al = ha[:, :, 3:4] / 255.0
+                    hook_cache[cd_num] = (ha[:, :, [2, 1, 0]] * h_al, 1.0 - h_al)
+                hx0, hy0 = int((AX1 + AX2) // 2) - 310, int((AY1 + AY2) // 2) - 71
+                roi_hk = comp[hy0 : hy0 + 142, hx0 : hx0 + 620]
+                comp[hy0 : hy0 + 142, hx0 : hx0 + 620] = (roi_hk.astype(np.float32) * hook_cache[cd_num][1] + hook_cache[cd_num][0]).astype(np.uint8)
 
             # Live Earclacks Scaling Stat Bar right below arena (y=1192..1268, inside Safe Zone!)
             sk_now = tuple((f["hp"], f["dmg"], int(f["spin"]), int(f["reach"])) for f in fighters)
@@ -638,6 +753,10 @@ def main():
             clip, gain = synth_victory_fanfare(), 0.95
         elif kind == "ko":
             clip, gain = synth_explosion_chord(freq, 0.78), 0.88
+        elif kind == "tick":
+            clip, gain = synth_pop_click(freq), 0.65
+        elif kind == "go":
+            clip, gain = synth_explosion_chord(freq, 0.35), 0.72
         elif kind == "clang":
             if ev_t - last_h < 0.05:
                 continue
