@@ -378,7 +378,7 @@ def make_fighter_sprite(pack_key: str, fighter: tuple, radius: int) -> Tuple[np.
             s = min(sw, sh)
             im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2)).resize((radius * 2, radius * 2), Image.Resampling.LANCZOS).convert("RGBA")
         else:
-            im = Image.new("RGBA", (radius * 2, radius * 2), (*c1, 255))
+            raise FileNotFoundError(f"STRICT ASSET ERROR: Missing flag PNG '{p}' for '{name}' ({fid}) — silent blank fallback disabled!")
         mask = Image.new("L", (radius * 2, radius * 2), 0)
         ImageDraw.Draw(mask).ellipse([0, 0, radius * 2 - 1, radius * 2 - 1], fill=255)
         im.putalpha(mask)

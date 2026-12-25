@@ -175,7 +175,22 @@ CLUB_BADGE_SPECS = {
 
 
 def _make_club_crest_badge(code: str, diameter: int) -> Image.Image:
-    """Renders a razor-sharp 4x supersampled circular Turkish club crest with authentic kit colors & monogram."""
+    """Renders a razor-sharp circular Turkish club crest (uses real bundled 500px official PNG crest when available!)."""
+    crest_png = FACTORY_DIR / "assets" / "packs" / "super_lig" / f"{code}.png"
+    if crest_png.exists():
+        im = Image.new("RGBA", (diameter, diameter), (248, 250, 254, 255))
+        logo = Image.open(crest_png).convert("RGBA")
+        bbox = logo.getbbox()
+        if bbox:
+            logo = logo.crop(bbox)
+        max_d = int(diameter * 0.78)
+        lw, lh = logo.size
+        sc = min(max_d / max(1, lw), max_d / max(1, lh))
+        nw, nh = max(8, int(lw * sc)), max(8, int(lh * sc))
+        logo = logo.resize((nw, nh), Image.Resampling.LANCZOS)
+        im.alpha_composite(logo, dest=((diameter - nw) // 2, (diameter - nh) // 2))
+        return im
+
     abbr, c1, c2, pat, txt_c = CLUB_BADGE_SPECS[code]
     ss = 4
     s = diameter * ss
@@ -188,7 +203,6 @@ def _make_club_crest_badge(code: str, diameter: int) -> Image.Image:
         sw_st = s / float(n_st)
         for k in range(n_st):
             d.rectangle([int(k * sw_st), 0, int((k + 1) * sw_st) + 1, s], fill=(*(c1 if k % 2 == 0 else c2), 255))
-    # Subtle dark center pill behind monogram so 2-3 letters pop crisply over stripes!
     pad_y = int(s * 0.28)
     d.rounded_rectangle([int(s * 0.10), pad_y, int(s * 0.90), s - pad_y], radius=int(s * 0.16), fill=(12, 16, 24, 208))
     f_sz = int(s * (0.34 if len(abbr) <= 2 else 0.27))
@@ -215,7 +229,7 @@ def preload_flag_badges(iso2_codes: List[str], diameter: int) -> Dict[str, Image
                 im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2))
                 im = im.resize((diameter, diameter), Image.Resampling.LANCZOS).convert("RGBA")
             else:
-                im = Image.new("RGBA", (diameter, diameter), (70, 130, 220, 255))
+                raise FileNotFoundError(f"STRICT ASSET ERROR: Missing flag/crest PNG for '{code}' ({p}) — silent blue-circle fallback disabled!")
         mask = Image.new("L", (diameter, diameter), 0)
         ImageDraw.Draw(mask).ellipse([0, 0, diameter - 1, diameter - 1], fill=255)
         im.putalpha(mask)
@@ -270,7 +284,8 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
         d = ImageDraw.Draw(ov)
         d.rectangle([64, 134, 146, 148], fill=(*crimson, 255))
         d.line([(64, 158), (W - 64, 158)], fill=(*ink, 235), width=3)
-        d.text((64, 168), "VERİ ARENASI  //  DÜNYA BANKASI CANLI", font=font("mono", 20), fill=(*crimson, 255))
+        vox_hdr = "VERİ ARENASI  //  TFF RESMİ ARŞİV" if "SÜPER" in meta["title"].upper() else "VERİ ARENASI  //  DÜNYA BANKASI CANLI"
+        d.text((64, 168), vox_hdr, font=font("mono", 20), fill=(*crimson, 255))
         f_title = fit_font("serif", 64, meta["title"], W - 128, min_size=38)
         d.text((64, 200), meta["title"], font=f_title, fill=(*ink, 255))
         sub_txt = f"{meta['subtitle']}  •  {y_start}–{y_end}"

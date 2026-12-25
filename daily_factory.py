@@ -51,6 +51,7 @@ if str(DESIGN_DIR) not in sys.path:
     sys.path.insert(0, str(DESIGN_DIR))
 
 from vps_codec import encoder_label, has_nvenc
+import qa_check
 
 # Channel 1 locked formats (6 viral physics formats incl. 7s Perfect Loop ASMR!)
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
@@ -174,6 +175,11 @@ def _stage_daily_pack(
     meta: dict,
     move_instead_of_copy: bool = False,
 ) -> dict:
+    # Mandatory Automated Post-Render Video QA Gate (stream + audio + 6-frame visual + metadata!)
+    qa_ok, qa_issues, qa_stats = qa_check.inspect_video(src_mp4, generator=generator, check_meta=True)
+    if not qa_ok:
+        raise RuntimeError(f"QA_GATE_FAILED for {src_mp4.name}: {'; '.join(qa_issues)}")
+
     # Prefer dynamic topic-specific title/caption/hashtags sidecar emitted by each generator!
     sidecar_p = src_mp4.with_suffix(".meta.json")
     if sidecar_p.exists():
@@ -188,6 +194,7 @@ def _stage_daily_pack(
                 sidecar_p.unlink(missing_ok=True)
         except Exception:
             pass
+    meta["qa_stats"] = qa_stats
 
     dest_dir = day_dir / brand_channel
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -416,22 +423,31 @@ def main() -> None:
 
     for brand_ch, gen in plan:
         ch_t0 = time.time()
-        try:
-            res = run_generator(brand_ch, gen, day_dir, env, log_file, args.move)
-            res["render_sec"] = round(time.time() - ch_t0, 1)
-            results.append(res)
-            _log(
-                f"OK [{brand_ch} / {gen}] -> {res['file_name']} ({res['duration_sec']}s, {res['size_mb']} MB) in {res['render_sec']}s",
-                log_file,
-            )
-        except Exception as ex:
-            err_rec = {"brand_channel": brand_ch, "generator": gen, "error": str(ex), "time": datetime.datetime.now().isoformat()}
+        last_ex = None
+        for qa_attempt in range(2):
+            try:
+                res = run_generator(brand_ch, gen, day_dir, env, log_file, args.move)
+                res["render_sec"] = round(time.time() - ch_t0, 1)
+                results.append(res)
+                _log(
+                    f"OK+QA_PASS [{brand_ch} / {gen}] -> {res['file_name']} ({res['duration_sec']}s, {res['size_mb']} MB) in {res['render_sec']}s",
+                    log_file,
+                )
+                last_ex = None
+                break
+            except Exception as ex:
+                last_ex = ex
+                if "QA_GATE_FAILED" in str(ex) and qa_attempt == 0:
+                    _log(f"QA GATE REJECTED [{brand_ch} / {gen}]: {ex} — regenerating once automatically...", log_file)
+                    continue
+                break
+        if last_ex is not None:
+            err_rec = {"brand_channel": brand_ch, "generator": gen, "error": str(last_ex), "time": datetime.datetime.now().isoformat()}
             errors.append(err_rec)
-            _log(f"ERROR [{brand_ch} / {gen}]: {ex}", log_file)
-        finally:
-            cleaned = _cleanup_raw_scratch()
-            if cleaned:
-                _log(f"Cleaned {cleaned} temporary scratch file(s).", log_file)
+            _log(f"ERROR [{brand_ch} / {gen}]: {last_ex}", log_file)
+        cleaned = _cleanup_raw_scratch()
+        if cleaned:
+            _log(f"Cleaned {cleaned} temporary scratch file(s).", log_file)
 
     _prune_old_daily_packs(args.keep_days, log_file)
 

@@ -77,8 +77,10 @@ jobs:
           if [ -n "$GOOGLE_CLIENT_SECRET" ]; then printf '%s' "$GOOGLE_CLIENT_SECRET" > secrets/google_client_secret.json; fi
           echo "Token hydration check complete."
 
-      - name: Verify Cloud Environment (--dry-run)
-        run: python daily_factory.py --cpu --dry-run
+      - name: Verify Cloud Environment (--dry-run) & 100% Asset/Data Integrity
+        run: |
+          python daily_factory.py --cpu --dry-run
+          python tests/verify_factory.py
 
       - name: Produce Daily 60 FPS Videos
         env:

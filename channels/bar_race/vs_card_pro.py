@@ -61,8 +61,8 @@ VS_MATCHUPS = [
         "id": "gs_vs_fb",
         "title": "GALATASARAY vs FENERBAHÇE",
         "sub": "TÜM ZAMANLAR REKABET TABLOSU",
-        "left": ("GALATASARAY", None, (206, 32, 46)),
-        "right": ("FENERBAHÇE", None, (22, 62, 162)),
+        "left": ("GALATASARAY", "club_gs", (206, 32, 46)),
+        "right": ("FENERBAHÇE", "club_fb", (22, 62, 162)),
         "rows": [
             ("SÜPER LİG (1959+)", "25 KUPA", "19 KUPA", 0),
             ("TÜRKİYE KUPASI", "18 KUPA", "7 KUPA", 0),
@@ -205,15 +205,26 @@ VS_MATCHUPS = [
 
 
 def _make_badge(label: str, iso2: str, rgb: Tuple[int, int, int], diam: int = 124) -> Image.Image:
-    if iso2 and (FLAGS_DIR / f"{iso2}.png").exists():
+    club_p = FACTORY_DIR / "assets" / "packs" / "super_lig" / f"{iso2}.png" if iso2 else None
+    if club_p and club_p.exists():
+        im = Image.new("RGBA", (diam, diam), (250, 251, 254, 255))
+        logo = Image.open(club_p).convert("RGBA")
+        bbox = logo.getbbox()
+        if bbox:
+            logo = logo.crop(bbox)
+        max_d = int(diam * 0.78)
+        lw, lh = logo.size
+        sc = min(max_d / max(1, lw), max_d / max(1, lh))
+        nw, nh = max(8, int(lw * sc)), max(8, int(lh * sc))
+        logo = logo.resize((nw, nh), Image.Resampling.LANCZOS)
+        im.alpha_composite(logo, dest=((diam - nw) // 2, (diam - nh) // 2))
+    elif iso2 and (FLAGS_DIR / f"{iso2}.png").exists():
         im = Image.open(FLAGS_DIR / f"{iso2}.png").convert("RGB")
         sw, sh = im.size
         s = min(sw, sh)
         im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2)).resize((diam, diam), Image.Resampling.LANCZOS).convert("RGBA")
     else:
-        im = Image.new("RGBA", (diam, diam), (*rgb, 255))
-        d = ImageDraw.Draw(im)
-        draw_centered_text(d, diam // 2, diam // 2 - 22, label[:2].upper(), font("display", 46), (255, 255, 255, 255))
+        raise FileNotFoundError(f"STRICT ASSET ERROR: Missing VS badge PNG for '{label}' (iso2={iso2}) — silent fallback disabled!")
     mask = Image.new("L", (diam, diam), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, diam - 1, diam - 1], fill=255)
     im.putalpha(mask)
