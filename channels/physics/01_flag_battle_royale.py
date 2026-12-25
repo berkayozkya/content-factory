@@ -47,7 +47,7 @@ from physics_core import (
     write_wav_and_mux,
 )
 
-ALL_PACKS = ["countries_eu", "world_50", "football_ucl", "car_brands", "tech_gaming", "nba_teams", "zodiac_signs"]
+ALL_PACKS = ["countries_eu", "world_50", "football_ucl", "car_brands", "tech_gaming", "nba_teams", "zodiac_signs", "world_food"]
 ALL_ARENAS = ["escape_gap"]
 
 ARENA_SUBTITLES = {

@@ -260,7 +260,7 @@ PACKS: Dict[str, dict] = {
         "title_l2": "ONLY ONE DISH WINS!",
         "cta": "PIZZA, KEBAB OR SUSHI? COMMENT!",
         "win_eyebrow": "WORLD FOOD CHAMPION",
-        "kind": "emblem",
+        "kind": "logo_white_bg",
         "fighters": [
             ("pizza",  "PIZZA",   "PIZ", (245, 82, 52),   (255, 205, 62),  None),
             ("kebab",  "KEBAB",   "KEB", (225, 58, 42),   (255, 162, 48),  None),
