@@ -50,19 +50,19 @@ from physics_core import (
     write_wav_and_mux,
 )
 
-# Universal Safe-Zone vertical playfield (100% clear of Shorts/Reels/TikTok top, bottom & right UI!)
-TILE = 16
-GRID_COLS = 48                    # 48 * 16 = 768px wide (x=136..904 -> centered & clear of right UI stack!)
-GRID_ROWS = 54                    # 54 * 16 = 864px tall mosaic (y=260..1124 -> generous 176px paddle runway!)
-GRID_X0 = 136
-GRID_Y0 = 260
+# Balanced Vertical Arcade Safe-Zone (x=108..924, y=140..1492 -> fills 75% of screen, clear of Shorts/Reels/TikTok UI!)
+TILE = 17
+GRID_COLS = 48                    # 48 * 17 = 816px wide (x=108..924 -> clear of right Like/Comment stack!)
+GRID_ROWS = 54                    # 54 * 17 = 918px tall mosaic (y=280..1198 -> generous 242px paddle runway!)
+GRID_X0 = 108
+GRID_Y0 = 280
 
 AX1 = float(GRID_X0)
 AY1 = float(GRID_Y0)
 AX2 = float(GRID_X0 + GRID_COLS * TILE)
-AY2 = 1346.0
-PADDLE_Y = 1300.0
-BALL_R = 5.2
+AY2 = 1492.0
+PADDLE_Y = 1440.0
+BALL_R = 5.5
 
 # Tile types in grid[r][c]:
 #   0 = empty black tunnel / corridor
@@ -871,9 +871,9 @@ def simulate_step(
             if abs(bx - paddle["x"]) <= half_pw + BALL_R:
                 by = PADDLE_Y - 12.0 - BALL_R
                 rel = max(-1.0, min(1.0, (bx - paddle["x"]) / max(1.0, half_pw)))
-                if len(balls) <= 2 and rng.random() < 0.55:
+                if len(balls) <= 4 and rng.random() < 0.70:
                     # Smart human aim toward the narrow funnel throat!
-                    aim_ang = math.atan2((mosaic_bottom - 20.0) - by, (funnel_x + rng.uniform(-55, 55)) - bx)
+                    aim_ang = math.atan2((mosaic_bottom - 20.0) - by, (funnel_x + rng.uniform(-28, 28)) - bx)
                     aim_ang = max(math.radians(-145.0), min(math.radians(-35.0), aim_ang))
                 else:
                     english = max(-9.0, min(9.0, paddle["vx"] * 0.012))
@@ -1315,7 +1315,7 @@ def main():
                 hud_key = k_now
                 hb, ha = build_breaker_hud(total_b, len(balls), stats["broken"], accent_rgb)
                 hud_cache = (hb * ha, 1.0 - ha)
-            hy0 = 132
+            hy0 = 140
             roi_h = frame[hy0 : hy0 + 130]
             frame[hy0 : hy0 + 130] = (roi_h.astype(np.float32) * hud_cache[1] + hud_cache[0]).astype(np.uint8)
 
@@ -1330,8 +1330,8 @@ def main():
                     winner_name="100% CLEARED!",
                     accent_rgb=accent_rgb,
                     ring_bgr=ring_bgr,
-                    spot_y=660,
-                    banner_y=940,
+                    spot_y=700,
+                    banner_y=980,
                     eyebrow_prefix="",
                     headline_override="100% CLEARED!",
                 )

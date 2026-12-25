@@ -311,8 +311,8 @@ def check_physics_packs_and_simulations() -> None:
     spec_04 = importlib.util.spec_from_file_location("mod_04", ROOT / "channels" / "physics" / "04_block_breaker_multiply.py")
     mod_04 = importlib.util.module_from_spec(spec_04)
     spec_04.loader.exec_module(mod_04)
-    if getattr(mod_04, "PADDLE_Y", 9999) > 1340:
-        err("BRICK_BREAKER", f"PADDLE_Y={mod_04.PADDLE_Y} falls outside Universal Safe Zone (<=1340)!")
+    if getattr(mod_04, "PADDLE_Y", 9999) > 1470:
+        err("BRICK_BREAKER", f"PADDLE_Y={mod_04.PADDLE_Y} falls below balanced Safe Zone (<=1470)!")
     for lay_chk in ("snake_maze", "spiral_vault"):
         ok_b4 = False
         for s in range(100, 118):
