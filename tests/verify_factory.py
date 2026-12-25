@@ -307,12 +307,21 @@ def check_physics_packs_and_simulations() -> None:
     if ok_marbles < 5:
         err("MARBLE_RACE", f"Too few seeds finished marble gauntlet ({ok_marbles}/8)")
 
-    # Validate 04_block_breaker Safe-Zone paddle
+    # Validate 04_block_breaker Safe-Zone paddle & zero-drop clearability on snake_maze + spiral_vault
     spec_04 = importlib.util.spec_from_file_location("mod_04", ROOT / "channels" / "physics" / "04_block_breaker_multiply.py")
     mod_04 = importlib.util.module_from_spec(spec_04)
     spec_04.loader.exec_module(mod_04)
     if getattr(mod_04, "PADDLE_Y", 9999) > 1340:
         err("BRICK_BREAKER", f"PADDLE_Y={mod_04.PADDLE_Y} falls outside Universal Safe Zone (<=1340)!")
+    for lay_chk in ("snake_maze", "spiral_vault"):
+        ok_b4 = False
+        for s in range(100, 118):
+            tf, drp, _, _, _, _ = mod_04.dry_run_clear_time(s, lay_chk, "pixel_heart", max_sec=62.0)
+            if tf is not None and drp == 0:
+                ok_b4 = True
+                break
+        if not ok_b4:
+            err("BRICK_BREAKER", f"Layout '{lay_chk}' failed to find a zero-drop organic clear seed in 18 seeds!")
 
     print(f"  [4/6] Physics Packs & Sim Stress: {len(bp.PACKS)} packs ({total_fighters} fighters) + Duel ({ok_duels}/20) + Marble ({ok_marbles}/8) OK")
 

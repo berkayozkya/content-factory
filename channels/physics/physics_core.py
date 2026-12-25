@@ -496,6 +496,8 @@ class VictoryCelebration:
         ring_bgr: Tuple[int, int, int],
         spot_y: int,
         banner_y: int,
+        eyebrow_prefix: str = "CHAMPION  •  ",
+        headline_override: str = "",
     ) -> None:
         # 1) Subtle stadium spotlight dim so celebration pops!
         dim = min(0.46, wt * 2.2)
@@ -630,8 +632,8 @@ class VictoryCelebration:
         stamp_center_banner(
             comp,
             theme,
-            eyebrow=f"CHAMPION  •  {eyebrow}",
-            big_text=f"{winner_name} WINS!",
+            eyebrow=f"{eyebrow_prefix}{eyebrow}" if eyebrow_prefix else eyebrow,
+            big_text=headline_override if headline_override else f"{winner_name} WINS!",
             accent_rgb=gold_rgb,
             cy=banner_y,
         )

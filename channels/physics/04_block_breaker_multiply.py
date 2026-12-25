@@ -33,6 +33,7 @@ from physics_core import (
     SR,
     W,
     WORK_DIR,
+    VictoryCelebration,
     apply_fast_bloom,
     blit_sprite,
     build_theme_backdrop,
@@ -50,18 +51,18 @@ from physics_core import (
 )
 
 # Universal Safe-Zone vertical playfield (100% clear of Shorts/Reels/TikTok top, bottom & right UI!)
-TILE = 17
-GRID_COLS = 48                    # 48 * 17 = 816px wide (x=104..920 -> clear of right Like/Comment stack!)
-GRID_ROWS = 54                    # 54 * 17 = 918px tall mosaic (y=266..1184)
-GRID_X0 = 104
-GRID_Y0 = 266
+TILE = 16
+GRID_COLS = 48                    # 48 * 16 = 768px wide (x=136..904 -> centered & clear of right UI stack!)
+GRID_ROWS = 54                    # 54 * 16 = 864px tall mosaic (y=260..1124 -> generous 176px paddle runway!)
+GRID_X0 = 136
+GRID_Y0 = 260
 
 AX1 = float(GRID_X0)
 AY1 = float(GRID_Y0)
 AX2 = float(GRID_X0 + GRID_COLS * TILE)
-AY2 = 1338.0
-PADDLE_Y = 1288.0
-BALL_R = 5.5
+AY2 = 1346.0
+PADDLE_Y = 1300.0
+BALL_R = 5.2
 
 # Tile types in grid[r][c]:
 #   0 = empty black tunnel / corridor
@@ -88,7 +89,30 @@ LAYOUTS = {
     "double_lock": {"win_eyebrow": "LOCK BROKEN"},
 }
 
-PALETTES = ["sky_clouds", "cyber_aurora", "synth_sunset", "obsidian_nebula", "magma_forge", "prism_wave"]
+PALETTES = [
+    "sky_clouds", "cyber_aurora", "synth_sunset", "obsidian_nebula", "magma_forge", "prism_wave",
+    "pixel_heart", "pixel_star", "pixel_bolt", "pixel_rainbow",
+]
+
+ASMR_SCALE = [
+    261.63, 293.66, 329.63, 392.00, 440.00,
+    523.25, 587.33, 659.25, 783.99, 880.00,
+    1046.50, 1174.66, 1318.51, 1567.98,
+]
+
+
+def make_clear_trophy_sprite(accent_rgb: Tuple[int, int, int], radius: int = 114) -> Tuple[np.ndarray, np.ndarray]:
+    """Renders a crisp golden '100%' victory medallion for Brick Breaker's stadium celebration."""
+    sz = radius * 2 + 8
+    im = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = sz // 2
+    d.ellipse([4, 4, sz - 5, sz - 5], fill=(24, 30, 48, 255), outline=(255, 212, 64, 255), width=8)
+    d.ellipse([16, 16, sz - 17, sz - 17], fill=(*accent_rgb, 48), outline=(255, 236, 140, 220), width=3)
+    draw_centered_text(d, c, c - 42, "100%", font("display", 58), (255, 230, 96, 255))
+    draw_centered_text(d, c, c + 24, "CLEARED", font("mono", 22), (245, 248, 255, 245))
+    arr = np.asarray(im, dtype=np.float32)
+    return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
 
 
 def make_capsule_sprite(kind: str) -> Tuple[np.ndarray, np.ndarray]:
@@ -153,6 +177,46 @@ def pixel_art_color(r: int, c: int, palette: str, seed: int) -> Tuple[int, int, 
             return (95, 228, 255)   # bright molten gold vein
         hue = (0.0 + ny * 0.11 + max(0.0, vein) * 0.04) % 1.0
         rf, gf, bf = colorsys.hsv_to_rgb(hue, 0.90, 0.95)
+        return (int(bf * 255), int(gf * 255), int(rf * 255))
+    elif palette == "pixel_heart":
+        # Unmistakable crisp 8-bit glowing ruby HEART centered in deep midnight navy!
+        hx = (nx - 0.50) * 3.20
+        hy = -(ny - 0.49) * 3.20
+        val = (hx * hx + hy * hy - 1.0) ** 3 - hx * hx * (hy ** 3)
+        if val <= 0.0:
+            glow = max(0.0, min(1.0, 1.0 - math.hypot(hx + 0.30, hy - 0.30) * 0.55))
+            return (int(78 + 75 * glow), int(38 + 70 * glow), int(235 + 20 * glow))  # vivid ruby-pink BGR
+        if val <= 0.12:
+            return (175, 130, 255)  # crisp 1-tile rose pixel outline
+        return (102 + int(34 * (1.0 - ny)), 42 + int(20 * ny), 24 + int(16 * nx))
+    elif palette == "pixel_star":
+        # Radiant golden 5-point pixel-art STAR on twilight indigo!
+        dx, dy = (nx - 0.50) * 2.50, (ny - 0.48) * 2.50
+        rad = math.hypot(dx, dy)
+        ang = math.atan2(dy, dx) + math.pi * 0.5
+        star_r = 0.50 + 0.30 * math.cos(5.0 * ang)
+        if rad <= star_r:
+            hi = max(0.0, 1.0 - rad / max(0.1, star_r))
+            return (int(48 + 110 * hi), int(204 + 48 * hi), 255)  # golden yellow BGR
+        if rad <= star_r + 0.07:
+            return (135, 196, 255)
+        return (126 + int(40 * (1.0 - ny)), 52 + int(20 * nx), 34 + int(30 * ny))
+    elif palette == "pixel_bolt":
+        # Sharp electric yellow-gold LIGHTNING BOLT slicing across deep cyber slate!
+        bx, by = nx - 0.50, ny - 0.48
+        in_top = (-0.34 <= by <= 0.03) and (abs(bx - (-0.07 - by * 0.45)) < 0.088)
+        in_bot = (-0.03 <= by <= 0.34) and (abs(bx - (0.07 - by * 0.45)) < 0.088)
+        if in_top or in_bot:
+            return (48, 232, 255)  # electric gold-yellow bolt BGR
+        out_top = (-0.37 <= by <= 0.06) and (abs(bx - (-0.07 - by * 0.45)) < 0.135)
+        out_bot = (-0.06 <= by <= 0.37) and (abs(bx - (0.07 - by * 0.45)) < 0.135)
+        if out_top or out_bot:
+            return (220, 170, 48)  # crisp electric cyan aura
+        return (76 + int(28 * (1.0 - ny)), 44 + int(18 * ny), 28)
+    elif palette == "pixel_rainbow":
+        # Vibrant diagonal rainbow pixel bands!
+        hue = ((nx * 0.72 + ny * 0.58) * 1.35 + seed * 0.07) % 1.0
+        rf, gf, bf = colorsys.hsv_to_rgb(hue, 0.88, 0.96)
         return (int(bf * 255), int(gf * 255), int(rf * 255))
     else:  # prism_wave
         hue = (nx * 0.55 + ny * 0.45 + seed * 0.13) % 1.0
@@ -499,7 +563,7 @@ def build_labyrinth(layout: str, palette: str, rng: random.Random, seed: int):
         add_bottom_funnel(grid, entry_col=6, entry_half_w=2, funnel_top_r=47)
         place_diamonds(grid, [(41, 6), (34, 24), (30, 40), (14, 38), (10, 12)])
 
-    # Assign pixel-art colors & falling capsule drops (~7% of breakable bricks drop +3/x2/WIDE!)
+    # Assign pixel-art colors & capsule drops (~6.5%, strictly gated by sim_t >= 8.5s for true Struggle -> Exponential!)
     color_grid = [[(0, 0, 0)] * C for _ in range(R)]
     drop_grid: List[List[Optional[str]]] = [[None] * C for _ in range(R)]
     total_breakable = 0
@@ -515,7 +579,7 @@ def build_labyrinth(layout: str, palette: str, rng: random.Random, seed: int):
                     drop_grid[r][c] = "+3"
                 elif rv < 0.056:
                     drop_grid[r][c] = "x2"
-                elif rv < 0.068:
+                elif rv < 0.065:
                     drop_grid[r][c] = "wide"
             elif t == 3:
                 total_breakable += 1
@@ -621,32 +685,33 @@ def update_human_paddle(paddle: dict, balls: list, capsules: list, sub_dt: float
     n_balls = len(balls)
     lone_urgent_t = 99.0
 
-    if n_balls <= 2:
-        # Protect soonest-arriving ball with 100% guaranteed smooth brisk save (prevents simultaneous 2-ball drops!)
+    if n_balls <= 3:
+        # Protect soonest-arriving ball with 100% guaranteed smooth human shadow-tracking & save!
         desc = [(predict_landing_x(b), b) for b in balls if b["vy"] > 20.0]
         if desc:
             desc.sort(key=lambda item: item[0][0])
             (th, px), b0 = desc[0]
             lone_urgent_t = th
-            safe_off = max(-half_pw * 0.30, min(half_pw * 0.30, paddle["aim_off"]))
+            safe_off = max(-half_pw * 0.18, min(half_pw * 0.18, paddle["aim_off"]))
             raw_t = max(min_x, min(max_x, px + safe_off))
-            if abs(raw_t - paddle["target_x"]) > 8.0 or th < 0.45:
+            if abs(raw_t - paddle["target_x"]) > 4.0 or th < 0.65:
                 paddle["target_x"] = raw_t
         else:
             b0 = balls[0]
             paddle["react_t"] -= sub_dt
             if paddle["react_t"] <= 0.0:
-                paddle["react_t"] = 0.08
+                paddle["react_t"] = 0.05
                 best_cap_t, best_cap_x = 99.0, None
                 for cap in capsules:
                     tc = (PADDLE_Y - cap["y"]) / 260.0
-                    if 0.0 <= tc < 1.35 and abs(cap["x"] - paddle["x"]) <= tc * 760.0 + half_pw:
+                    if 0.0 <= tc < 1.25 and abs(cap["x"] - paddle["x"]) <= tc * 760.0 + half_pw:
                         if tc < best_cap_t:
                             best_cap_t, best_cap_x = tc, cap["x"]
-                if best_cap_x is not None:
+                if best_cap_x is not None and abs(best_cap_x - b0["x"]) < 240.0:
                     paddle["target_x"] = max(min_x, min(max_x, best_cap_x))
-                elif abs(paddle["x"] - b0["x"]) > 240.0:
-                    paddle["target_x"] = max(min_x, min(max_x, paddle["x"] * 0.4 + b0["x"] * 0.6))
+                elif abs(paddle["x"] - b0["x"]) > 36.0:
+                    # Shadow the lone ball horizontally just like a real arcade pro!
+                    paddle["target_x"] = max(min_x, min(max_x, b0["x"]))
     else:
         paddle["react_t"] -= sub_dt
         if paddle["react_t"] <= 0.0:
@@ -695,22 +760,25 @@ def update_human_paddle(paddle: dict, balls: list, capsules: list, sub_dt: float
             if abs(raw_target - paddle["target_x"]) > 18.0:
                 paddle["target_x"] = raw_target
 
-    smooth_k = 14.0 if (n_balls <= 2 and lone_urgent_t < 0.75) else 9.5
+    smooth_k = 30.0 if (n_balls <= 3 and lone_urgent_t < 0.90) else 10.5
     paddle["smooth_tx"] += (paddle["target_x"] - paddle["smooth_tx"]) * min(1.0, smooth_k * sub_dt)
     err = paddle["smooth_tx"] - paddle["x"]
 
-    if abs(err) < 5.0 and abs(paddle["vx"]) < 30.0:
+    if abs(err) < 4.0 and abs(paddle["vx"]) < 30.0:
         paddle["vx"] *= max(0.0, 1.0 - 16.0 * sub_dt)
     else:
-        max_spd = 900.0
-        accel = 4200.0
-        if n_balls <= 2 and lone_urgent_t < 1.2:
-            needed_spd = abs(paddle["target_x"] - paddle["x"]) / max(0.06, lone_urgent_t - 0.04)
+        max_spd = 960.0
+        accel = 4800.0
+        gain_k = 7.2
+        if n_balls <= 3 and lone_urgent_t < 1.25:
+            needed_spd = abs(paddle["target_x"] - paddle["x"]) / max(0.04, lone_urgent_t - 0.025)
             if needed_spd > max_spd:
-                max_spd = min(1950.0, needed_spd * 1.15)
-                accel = max(accel, max_spd * 7.5)
-            err = (paddle["target_x"] - paddle["x"]) if lone_urgent_t < 0.35 else err
-        desired_vx = max(-max_spd, min(max_spd, err * 6.4))
+                max_spd = min(3800.0, needed_spd * 1.35)
+                accel = max(accel, max_spd * 18.0)
+            if lone_urgent_t < 0.50:
+                err = paddle["target_x"] - paddle["x"]
+                gain_k = 18.0
+        desired_vx = max(-max_spd, min(max_spd, err * gain_k))
         dv = desired_vx - paddle["vx"]
         max_dv = accel * sub_dt
         paddle["vx"] += max(-max_dv, min(max_dv, dv))
@@ -723,9 +791,11 @@ def update_human_paddle(paddle: dict, balls: list, capsules: list, sub_dt: float
 
 
 def simulate_step(
-    balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt, rng,
+    balls, grid, color_grid, drop_grid, capsules, paddle, sim_t, sub_dt, rng,
     funnel_x, grid_canvas=None, sound_events=None, melody=None, sparks=None, vfx_rng=None, stats=None,
+    popups=None, shockwaves=None, audio_t: Optional[float] = None, total_b: int = 1200,
 ):
+    ev_t = sim_t if audio_t is None else audio_t
     update_human_paddle(paddle, balls, capsules, sub_dt)
     half_pw = paddle["w"] * 0.5
     paddle["flash"] = max(0.0, paddle["flash"] - 4.5 * sub_dt)
@@ -734,12 +804,13 @@ def simulate_step(
     # 1) Falling Power-Up Capsules!
     alive_caps = []
     for cap in capsules:
-        cap["y"] += 260.0 * sub_dt
+        cap["y"] += 250.0 * sub_dt
         if abs(cap["y"] - PADDLE_Y) < 24.0 and abs(cap["x"] - paddle["x"]) <= half_pw + 26.0:
             kind = cap["kind"]
             paddle["flash"] = 1.0
             if kind == "wide":
                 paddle["wide_t"] = 7.0
+                pop_txt, pop_col = "WIDE!", (255, 130, 210)
             elif kind == "+3":
                 for k in range(3):
                     if len(balls) < max_balls:
@@ -749,7 +820,8 @@ def simulate_step(
                             "x": paddle["x"] + rng.uniform(-20, 20), "y": PADDLE_Y - 20.0,
                             "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd,
                         })
-            elif kind == "x2":
+                pop_txt, pop_col = "+3 BALLS!", (120, 255, 165)
+            else:  # "x2"
                 new_b = []
                 for b in balls:
                     if len(balls) + len(new_b) >= max_balls:
@@ -761,12 +833,17 @@ def simulate_step(
                         "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd,
                     })
                 balls.extend(new_b)
+                pop_txt, pop_col = "x2 SWARM!", (60, 220, 255)
             if sound_events is not None:
-                sound_events.append((t_sec, "power", 659.25))
+                sound_events.append((ev_t, "power", 659.25))
+            if popups is not None:
+                popups.append([cap["x"], PADDLE_Y - 34.0, -95.0, pop_txt, 0.78, 0.78, pop_col])
+            if shockwaves is not None:
+                shockwaves.append([cap["x"], PADDLE_Y, 14.0, 96.0, 0.34, 0.34, pop_col])
             if sparks is not None and vfx_rng is not None:
-                for _s in range(16):
+                for _s in range(18):
                     sa = vfx_rng.uniform(0, 6.28); sp = vfx_rng.uniform(140, 500)
-                    sparks.append([cap["x"], PADDLE_Y, math.cos(sa) * sp, math.sin(sa) * sp, 0.42, 0.42, (74, 255, 190)])
+                    sparks.append([cap["x"], PADDLE_Y, math.cos(sa) * sp, math.sin(sa) * sp, 0.42, 0.42, pop_col])
             continue
         if cap["y"] < AY2 + 30.0:
             alive_caps.append(cap)
@@ -807,7 +884,7 @@ def simulate_step(
                 paddle["aim_off"] = rng.uniform(-paddle["w"] * 0.22, paddle["w"] * 0.22)
                 paddle["flash"] = max(paddle["flash"], 0.65)
                 if sound_events is not None:
-                    sound_events.append((t_sec, "paddle", 310.0))
+                    sound_events.append((ev_t, "paddle", 310.0))
 
         # Missed paddle (only possible during multiball!)
         if by > AY2 + 24.0:
@@ -883,43 +960,84 @@ def simulate_step(
                                 b["vy"] = 180.0 if b["vy"] >= 0 else -180.0
                         else:
                             # Breakable Pixel Brick (1) or Golden Diamond Jewel (3)!
-                            row_g[c] = 0
-                            if grid_canvas is not None:
-                                erase_tile_on_canvas(grid_canvas, r, c)
-                            # Prevent dead-vertical ping-pong down a straight pipe after breaking a brick!
-                            if abs(b["vx"]) < 110.0:
-                                b["vx"] += rng.choice([-1.0, 1.0]) * rng.uniform(220.0, 360.0)
-                                sp_n = max(1120.0, math.hypot(b["vx"], b["vy"]))
-                                cur_n = max(1.0, math.hypot(b["vx"], b["vy"]))
-                                b["vx"] = b["vx"] / cur_n * sp_n
-                                b["vy"] = b["vy"] / cur_n * sp_n
-                            if stats is not None:
-                                stats["broken"] += 1
-                                stats["shake"] = min(11.0, stats["shake"] + (3.2 if tv == 3 else 0.9))
-
-                            tcx, tcy = tx1 + TILE * 0.5, ty1 + TILE * 0.5
                             if tv == 3:
-                                # GOLDEN DIAMOND SHATTER -> Instant +6 ball burst RIGHT INSIDE THE CHAMBER!!
-                                for k in range(6):
+                                # Unified 2x2 Diamond Jewel Cluster Pop: clears entire 2x2 jewel ONCE ->
+                                # zero overlapping popups + crisp Struggle -> Exponential ball scaling!
+                                cl_cells = []
+                                for dr in (-1, 0, 1):
+                                    for dc in (-1, 0, 1):
+                                        rr, cc = r + dr, c + dc
+                                        if 0 <= rr < GRID_ROWS and 0 <= cc < GRID_COLS and grid[rr][cc] == 3:
+                                            grid[rr][cc] = 0
+                                            if grid_canvas is not None:
+                                                erase_tile_on_canvas(grid_canvas, rr, cc)
+                                            cl_cells.append((rr, cc))
+                                if not cl_cells:
+                                    row_g[c] = 0
+                                    if grid_canvas is not None:
+                                        erase_tile_on_canvas(grid_canvas, r, c)
+                                    cl_cells.append((r, c))
+                                tcx = GRID_X0 + (sum(cc for _, cc in cl_cells) / len(cl_cells) + 0.5) * TILE
+                                tcy = GRID_Y0 + (sum(rr for rr, _ in cl_cells) / len(cl_cells) + 0.5) * TILE
+                                if stats is not None:
+                                    stats["broken"] += len(cl_cells)
+                                    stats["shake"] = min(12.0, stats["shake"] + 4.2)
+                                # Prevent dead-vertical ping-pong down a straight pipe
+                                if abs(b["vx"]) < 110.0:
+                                    b["vx"] += rng.choice([-1.0, 1.0]) * rng.uniform(220.0, 360.0)
+                                    sp_n = max(1120.0, math.hypot(b["vx"], b["vy"]))
+                                    cur_n = max(1.0, math.hypot(b["vx"], b["vy"]))
+                                    b["vx"] = b["vx"] / cur_n * sp_n
+                                    b["vy"] = b["vy"] / cur_n * sp_n
+                                # Struggle -> Exponential progression: +2 early (<8.5s), +6 mid (8.5..15s), +14 late (>=15s)!
+                                burst_n = 2 if sim_t < 8.5 else (6 if sim_t < 15.0 else 14)
+                                for k in range(burst_n):
                                     if len(balls) + len(new_diamond_balls) < max_balls:
-                                        da = math.radians(k * 60.0 + rng.uniform(-22, 22))
+                                        da = math.radians(k * (360.0 / max(1, burst_n)) + rng.uniform(-20, 20))
                                         spd = 1140.0
                                         new_diamond_balls.append({
                                             "x": tcx, "y": tcy,
                                             "vx": math.cos(da) * spd, "vy": math.sin(da) * spd,
                                         })
                                 if sound_events is not None:
-                                    sound_events.append((t_sec, "power", 783.99))
+                                    sound_events.append((ev_t, "power", 783.99))
+                                if popups is not None:
+                                    popups.append([tcx, tcy - 18.0, -88.0, f"+{burst_n} BALLS!", 0.78, 0.78, (62, 224, 255)])
+                                if shockwaves is not None:
+                                    shockwaves.append([tcx, tcy, 16.0, 108.0, 0.38, 0.38, (62, 224, 255)])
                                 if sparks is not None and vfx_rng is not None:
-                                    for _s in range(18):
-                                        sa = vfx_rng.uniform(0, 6.28); sp = vfx_rng.uniform(160, 560)
-                                        sparks.append([tcx, tcy, math.cos(sa) * sp, math.sin(sa) * sp, 0.48, 0.48, (60, 225, 255)])
+                                    for _s in range(26):
+                                        sa = vfx_rng.uniform(0, 6.28); sp = vfx_rng.uniform(160, 580)
+                                        sparks.append([tcx, tcy, math.cos(sa) * sp, math.sin(sa) * sp, 0.54, 0.54, (60, 225, 255)])
                             else:
+                                row_g[c] = 0
+                                if grid_canvas is not None:
+                                    erase_tile_on_canvas(grid_canvas, r, c)
+                                if abs(b["vx"]) < 110.0:
+                                    b["vx"] += rng.choice([-1.0, 1.0]) * rng.uniform(220.0, 360.0)
+                                    sp_n = max(1120.0, math.hypot(b["vx"], b["vy"]))
+                                    cur_n = max(1.0, math.hypot(b["vx"], b["vy"]))
+                                    b["vx"] = b["vx"] / cur_n * sp_n
+                                    b["vy"] = b["vy"] / cur_n * sp_n
+                                if stats is not None:
+                                    stats["broken"] += 1
+                                    stats["shake"] = min(11.0, stats["shake"] + 0.9)
+                                tcx, tcy = tx1 + TILE * 0.5, ty1 + TILE * 0.5
+                                # Hold falling reward capsules back during first 8.5s struggle -> then exponential avalanche!
                                 dk = drop_grid[r][c]
-                                if dk is not None and len(capsules) < 8:
+                                last_cap_t = stats.get("last_cap_t", -9.0) if stats is not None else -9.0
+                                cap_cd = 1.05 if sim_t < 15.5 else 0.45
+                                max_caps = 4 if sim_t < 15.5 else 8
+                                if dk is not None and sim_t >= 8.5 and (sim_t - last_cap_t) >= cap_cd and len(capsules) < max_caps:
+                                    if stats is not None:
+                                        stats["last_cap_t"] = sim_t
                                     capsules.append({"kind": dk, "x": tcx, "y": tcy})
-                                if sound_events is not None and melody is not None and stats is not None:
-                                    sound_events.append((t_sec, "brick", melody[stats["broken"] % len(melody)]))
+                                if sound_events is not None and stats is not None:
+                                    # Clean ascending pentatonic ASMR scale rising smoothly from 0% -> 100%!
+                                    prog_f = min(1.0, stats["broken"] / float(max(1, total_b)))
+                                    base_idx = int(prog_f * (len(ASMR_SCALE) - 4))
+                                    note_idx = min(len(ASMR_SCALE) - 1, base_idx + (stats["broken"] % 4))
+                                    sound_events.append((ev_t, "brick", ASMR_SCALE[note_idx]))
                                 if sparks is not None and vfx_rng is not None and (stats is None or stats["broken"] % 2 == 0):
                                     col_s = color_grid[r][c]
                                     for _s in range(3):
@@ -966,48 +1084,57 @@ def make_init_ball(funnel_x: float, rng: random.Random) -> dict:
 
 
 def _sim_substeps_for_frame(n_balls: int, t_sec: float) -> int:
-    """Smooth viral pacing acceleration once balls swarm so total runtime stays crisp (35-48s)!"""
-    if t_sec > 26.0 or n_balls >= 28:
-        return 5
-    if t_sec > 12.0 or n_balls >= 8:
+    """Struggle -> Exponential pace curve: crisp 1x pace during early struggle, then explosive speed-up late!"""
+    if t_sec < 10.0 and n_balls < 12:
+        return 3
+    if t_sec > 24.0 or n_balls >= 34:
+        return 6
+    if t_sec > 15.0 or n_balls >= 12:
         return 4
     return 3
 
 
 def build_breaker_hud(total_b: int, n_balls: int, broken: int, accent_rgb: Tuple[int, int, int]) -> Tuple[np.ndarray, np.ndarray]:
-    """Crisp top Safe-Zone hook & live BALLS / CLEARED % strip (y=130..255)."""
+    """Crisp top Safe-Zone hook & live BALLS / CLEARED % strip centered dead-over the mosaic!"""
     im = Image.new("RGBA", (W, 130), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    cx = GRID_X0 + (GRID_COLS * TILE) // 2
     pct = min(100, int(round(100.0 * broken / max(1, total_b))))
-    draw_centered_text(d, W // 2, 8, f"1 BALL VS {total_b:,} BRICKS", font("display", 46), (255, 255, 255, 255))
+    draw_centered_text(d, cx, 8, f"1 BALL VS {total_b:,} BRICKS", font("display", 46), (255, 255, 255, 255))
     pill_txt = f"BALLS: {n_balls}   •   CLEARED: {pct}%"
     f_p = font("mono", 24)
     bb = d.textbbox((0, 0), pill_txt, font=f_p)
     pw = (bb[2] - bb[0]) + 56
-    px1, px2 = (W - pw) // 2, (W + pw) // 2
+    px1, px2 = cx - pw // 2, cx + pw // 2
     d.rounded_rectangle([px1, 68, px2, 114], radius=23, fill=(14, 22, 38, 228), outline=(*accent_rgb, 235), width=2)
-    draw_centered_text(d, W // 2, 78, pill_txt, f_p, (*accent_rgb, 255))
+    draw_centered_text(d, cx, 78, pill_txt, f_p, (*accent_rgb, 255))
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
 
 
-def dry_run_clear_time(seed: int, layout: str, palette: str, max_sec: float = 55.0) -> Tuple[Optional[float], int, int, int]:
-    """Returns (clear_time_or_None, drops, broken, total_breakable)."""
+def dry_run_clear_time(seed: int, layout: str, palette: str, max_sec: float = 55.0) -> Tuple[Optional[float], int, int, int, float, int]:
+    """Returns (clear_time_or_None, drops, broken, total_breakable, first_break_t, balls_at_5s)."""
     rng = random.Random(seed)
     grid, color_grid, drop_grid, total_b, funnel_x = build_labyrinth(layout, palette, rng, seed)
     paddle = make_init_paddle(funnel_x)
     balls = [make_init_ball(funnel_x, rng)]
     capsules = []
-    stats = {"broken": 0, "shake": 0.0, "drops": 0}
+    stats = {"broken": 0, "shake": 0.0, "drops": 0, "last_cap_t": -9.0}
     dt = 1.0 / FPS
     sub_dt = dt / 3.0
+    first_break_t = 99.0
+    balls_at_5s = 1
     for f_i in range(int(max_sec * FPS)):
         t_sec = f_i * dt
         for _ in range(_sim_substeps_for_frame(len(balls), t_sec)):
-            simulate_step(balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt, rng, funnel_x, stats=stats)
+            simulate_step(balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt, rng, funnel_x, stats=stats, total_b=total_b)
+        if first_break_t > 90.0 and stats["broken"] >= 10:
+            first_break_t = t_sec
+        if f_i == int(5.0 * FPS):
+            balls_at_5s = len(balls)
         if stats["broken"] >= total_b:
-            return t_sec, stats["drops"], stats["broken"], total_b
-    return None, stats["drops"], stats["broken"], total_b
+            return t_sec, stats["drops"], stats["broken"], total_b, first_break_t, balls_at_5s
+    return None, stats["drops"], stats["broken"], total_b, first_break_t, balls_at_5s
 
 
 def main():
@@ -1022,23 +1149,29 @@ def main():
     ep, base_seed, ts, theme = next_episode(f"breaker_{layout}", args.theme)
     palette = args.palette if args.palette in PALETTES else PALETTES[ep % len(PALETTES)]
 
-    # Pre-select organic seed clearing 100% cleanly within viral 28..45s sweet spot (ZERO last-ball drops)!
+    # Pre-select organic seed with TRUE Struggle -> Exponential pacing (fast maze entry, <=6 balls at 5s, 0 drops, 26..44s clear)!
     sim_seed, pred_fin = base_seed, None
     for off in range(60):
-        tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=48.0)
-        if tf is not None and drops == 0 and 26.0 <= tf <= 44.0:
+        tf, drops, _, _, fbt, b5 = dry_run_clear_time(base_seed + off, layout, palette, max_sec=48.0)
+        if tf is not None and drops == 0 and 26.0 <= tf <= 44.0 and fbt <= 10.0 and b5 <= 6:
             sim_seed, pred_fin = base_seed + off, tf
             break
     if pred_fin is None:
         for off in range(60):
-            tf, drops, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=68.0)
+            tf, drops, _, _, fbt, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=68.0)
+            if tf is not None and drops == 0 and 18.0 <= tf <= 64.0 and fbt <= 18.0:
+                sim_seed, pred_fin = base_seed + off, tf
+                break
+    if pred_fin is None:
+        for off in range(60):
+            tf, drops, _, _, _, _ = dry_run_clear_time(base_seed + off, layout, palette, max_sec=68.0)
             if tf is not None and drops == 0 and 18.0 <= tf <= 64.0:
                 sim_seed, pred_fin = base_seed + off, tf
                 break
     assert pred_fin is not None, f"No zero-drop organic clear seed found for layout={layout}"
 
     launch_hold = 0.55   # brief crisp dotted aim line right up into the tunnel before firing!
-    hold_end = 3.2
+    hold_end = 3.6
     duration = round(launch_hold + pred_fin + hold_end, 2)
     n_frames = int(math.ceil(duration * FPS))
 
@@ -1051,17 +1184,23 @@ def main():
     grid_canvas = render_initial_grid_canvas(bg_base, grid, color_grid)
 
     accent_rgb = (74, 255, 142) if theme == "cyber" else (56, 217, 255)
+    ring_bgr = (accent_rgb[2], accent_rgb[1], accent_rgb[0])
     paddle_bgr = (76, 108, 255) if palette == "sky_clouds" else ((142, 255, 74) if theme == "cyber" else (255, 217, 56))
     paddle = make_init_paddle(funnel_x)
     balls = [make_init_ball(funnel_x, rng)]
     capsules = []
     cap_sprites = {k: make_capsule_sprite(k) for k in ("+3", "x2", "wide")}
     sparks = []
+    popups = []      # [x, y, vy, text, ttl, max_ttl, bgr]
+    shockwaves = []  # [x, y, r, max_r, ttl, max_ttl, bgr]
     sound_events = []
     melody = MELODIES[ep % len(MELODIES)]
-    stats = {"broken": 0, "shake": 0.0, "drops": 0}
+    stats = {"broken": 0, "shake": 0.0, "drops": 0, "last_cap_t": -9.0}
     cleared = False
     clear_time = None
+    clear_wall_t = None
+    win_sprite = make_clear_trophy_sprite(accent_rgb, radius=114)
+    celebration = None
     hud_cache = None
     hud_key = None
 
@@ -1069,24 +1208,28 @@ def main():
     proc = open_nvenc_pipe(raw_mp4)
     dt = 1.0 / FPS
     sub_dt = dt / 3.0
-    launch_frames = int(launch_hold * FPS)
+    launch_frames = int(round(launch_hold * FPS))
 
-    print(f"[04 Pixel Labyrinth PRO v6 | {layout} | {palette} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, {total_b} bricks, clear at ~{pred_fin:.1f}s, 0 drops)...")
+    print(f"[04 Pixel Labyrinth PRO v7 | {layout} | {palette} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, {total_b} bricks, clear at ~{pred_fin:.1f}s, 0 drops)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
             if f_i >= launch_frames:
-                for _ in range(_sim_substeps_for_frame(len(balls), t_sec - launch_hold)):
+                sim_t = (f_i - launch_frames) * dt
+                for _ in range(_sim_substeps_for_frame(len(balls), sim_t)):
                     simulate_step(
-                        balls, grid, color_grid, drop_grid, capsules, paddle, t_sec, sub_dt,
+                        balls, grid, color_grid, drop_grid, capsules, paddle, sim_t, sub_dt,
                         rng, funnel_x, grid_canvas, sound_events, melody, sparks, vfx_rng, stats,
+                        popups=popups, shockwaves=shockwaves, audio_t=t_sec, total_b=total_b,
                     )
                     if not cleared and stats["broken"] >= total_b:
                         cleared = True
-                        clear_time = t_sec - launch_hold
+                        clear_time = sim_t
+                        clear_wall_t = t_sec
+                        celebration = VictoryCelebration(W // 2, 680, seed=ep * 521 + 9)
                         sound_events.append((t_sec, "win", 523.25))
-                        stats["shake"] = 16.0
+                        stats["shake"] = 18.0
 
             # O(1) instant copy of cached 1,500-brick pixel mosaic!
             frame = grid_canvas.copy()
@@ -1135,6 +1278,34 @@ def main():
                     alive_sp.append(sp)
             sparks = alive_sp
 
+            # Expanding Golden Diamond / Capsule Shockwave Rings!
+            alive_sw = []
+            for sw in shockwaves:
+                sw[4] -= dt
+                if sw[4] > 0:
+                    prog = 1.0 - (sw[4] / sw[5])
+                    cur_r = int(sw[2] + (sw[3] - sw[2]) * (1.0 - (1.0 - prog) ** 2))
+                    al = sw[4] / sw[5]
+                    cv2.circle(frame, (int(sw[0]) + sx, int(sw[1]) + sy), max(4, cur_r), tuple(int(c * al) for c in sw[6]), max(2, int(5 * al)), cv2.LINE_AA)
+                    alive_sw.append(sw)
+            shockwaves = alive_sw
+
+            # Rising Floating +4! / +8! / x2! / WIDE! Popups!
+            alive_pop = []
+            for pp in popups:
+                pp[1] += pp[2] * dt
+                pp[4] -= dt
+                if pp[4] > 0:
+                    px, py = int(pp[0]) + sx, int(pp[1]) + sy
+                    txt, bgr_p = pp[3], pp[6]
+                    tsz, _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_DUPLEX, 0.78, 2)
+                    tx_p = max(int(AX1) + 10, min(int(AX2) - tsz[0] - 10, px - tsz[0] // 2))
+                    ty_p = max(int(AY1) + 36, min(int(AY2) - 14, py))
+                    cv2.putText(frame, txt, (tx_p, ty_p), cv2.FONT_HERSHEY_DUPLEX, 0.78, (12, 14, 22), 5, cv2.LINE_AA)
+                    cv2.putText(frame, txt, (tx_p, ty_p), cv2.FONT_HERSHEY_DUPLEX, 0.78, bgr_p, 2, cv2.LINE_AA)
+                    alive_pop.append(pp)
+            popups = alive_pop
+
             frame = apply_fast_bloom(frame, strength=0.30)
 
             # Crisp Safe-Zone Top Hook & Live Counter Strip (rebuilt only when count/pct changes!)
@@ -1148,8 +1319,22 @@ def main():
             roi_h = frame[hy0 : hy0 + 130]
             frame[hy0 : hy0 + 130] = (roi_h.astype(np.float32) * hud_cache[1] + hud_cache[0]).astype(np.uint8)
 
-            if cleared:
-                stamp_center_banner(frame, theme, lcfg["win_eyebrow"], "100% CLEARED!", accent_rgb, cy=780)
+            if cleared and celebration is not None:
+                celebration.update_and_draw(
+                    comp=frame,
+                    wt=max(0.0, t_sec - (clear_wall_t or t_sec)),
+                    dt=dt,
+                    theme=theme,
+                    win_sprite=win_sprite,
+                    eyebrow=lcfg["win_eyebrow"],
+                    winner_name="100% CLEARED!",
+                    accent_rgb=accent_rgb,
+                    ring_bgr=ring_bgr,
+                    spot_y=660,
+                    banner_y=940,
+                    eyebrow_prefix="",
+                    headline_override="100% CLEARED!",
+                )
 
             proc.stdin.write(frame.tobytes())
     finally:
@@ -1158,24 +1343,28 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    # Musical audio mix
+    # Clean Ascending ASMR Musical Audio Mix (zero mechanical swarm buzzing!)
     audio = np.zeros(int((duration + 0.5) * SR), dtype=np.float64)
     last_t = -1.0
+    last_pwr_t = -1.0
     for ev_t, kind, freq in sound_events:
         if kind == "win":
-            clip, gain = synth_victory_fanfare(), 1.25
+            clip, gain = synth_victory_fanfare(), 1.35
         elif kind == "power":
-            clip, gain = synth_explosion_chord(freq, 0.30), 0.55
+            if ev_t - last_pwr_t < 0.14:
+                continue
+            last_pwr_t = ev_t
+            clip, gain = synth_explosion_chord(freq, 0.32), 0.55
         elif kind == "paddle":
-            if ev_t - last_t < 0.05:
+            if ev_t - last_t < 0.07:
                 continue
             last_t = ev_t
-            clip, gain = synth_pop_click(freq), 0.30
+            clip, gain = synth_pop_click(freq), 0.28
         else:
-            if ev_t - last_t < 0.034:
+            if ev_t - last_t < 0.058:
                 continue
             last_t = ev_t
-            clip, gain = synth_marimba_note(freq, 0.25), 0.38
+            clip, gain = synth_marimba_note(freq, 0.26), 0.36
         s0 = int(ev_t * SR)
         s1 = min(len(audio), s0 + len(clip))
         if s0 < len(audio):
@@ -1190,7 +1379,7 @@ def main():
         f"#shorts #satisfying #brickbreaker #asmr #oddlysatisfying"
     )
     write_video_meta(out_mp4, dyn_title, dyn_caption, {"layout": layout, "palette": palette, "bricks": total_b})
-    print(f"[04 Pixel Labyrinth PRO v6 | {layout} | {palette}] DONE ({duration:.1f}s, clear={clear_time:.1f}s, {total_b} bricks, drops={stats['drops']}) -> {out_mp4}")
+    print(f"[04 Pixel Labyrinth PRO v7 | {layout} | {palette}] DONE ({duration:.1f}s, clear={clear_time:.1f}s, {total_b} bricks, drops={stats['drops']}) -> {out_mp4}")
 
 
 if __name__ == "__main__":
