@@ -61,11 +61,12 @@ CTA_LIST = [
     "WATCH UNTIL THE LAST RING — PURE SATISFACTION!",
 ]
 
-# Lush 3-octave ascending pentatonic harp/marimba scale (C3 -> C6)
+# Lush 3.5-octave ascending crystalline pentatonic scale (C4 -> G7) for hypnotic ring-pass streaks!
 ASCENDING_HARP = [
-    196.00, 220.00, 261.63, 293.66, 329.63,
-    392.00, 440.00, 523.25, 587.33, 659.25,
-    783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98,
+    261.63, 293.66, 329.63, 392.00, 440.00,
+    523.25, 587.33, 659.25, 783.99, 880.00,
+    1046.50, 1174.66, 1318.51, 1567.98, 1760.00,
+    2093.00, 2349.32, 2637.02, 3135.96,
 ]
 
 
@@ -74,18 +75,27 @@ def angle_in_gap(angle_deg: float, gap_center_deg: float, gap_half_deg: float) -
     return abs(diff) <= gap_half_deg
 
 
-def synth_shatter_thump(freq: float) -> np.ndarray:
-    """Crisp crystalline shatter + soft warm sub-bass punch."""
-    dur = 0.28
+def synth_ring_pass_chime(freq: float, streak: int = 1) -> np.ndarray:
+    """
+    Ultra-satisfying crystalline glass-kalimba POP-CHIME for passing through each ring!
+    Short crisp transient snap + bright harmonic bell shimmer that sparkles cleanly even at 35+ rings/sec!
+    """
+    dur = 0.17 if streak >= 4 else 0.24
     n = int(dur * SR)
     t = np.linspace(0, dur, n, endpoint=False)
-    sub = np.sin(2 * np.pi * (92.0 * np.exp(-t * 9.0) + 46.0) * t) * np.exp(-t * 16.0)
-    bell = (
-        0.55 * np.sin(2 * np.pi * freq * t)
-        + 0.30 * np.sin(2 * np.pi * freq * 1.5 * t)
-        + 0.15 * np.sin(2 * np.pi * freq * 2.0 * t)
-    ) * (1.0 - np.exp(-t * 320.0)) * np.exp(-t * 11.0)
-    return 0.45 * sub + 0.72 * bell
+    # 1.5ms crisp glossy pop transient (tactile bead-click!)
+    pop = np.sin(2 * np.pi * min(4200.0, freq * 2.4) * t) * np.exp(-t * 280.0) * 0.42
+    # Pure crystalline bell / kalimba tone with lush shimmer
+    atk = 1.0 - np.exp(-t * 520.0)
+    dec = np.exp(-t * (19.0 if streak >= 4 else 13.0))
+    tone = (
+        0.64 * np.sin(2 * np.pi * freq * t)
+        + 0.24 * np.sin(2 * np.pi * min(9000.0, freq * 2.0) * t)
+        + 0.12 * np.sin(2 * np.pi * min(11000.0, freq * 3.0) * t)
+    ) * atk * dec
+    # Gentle warm punch only on the first ring of a burst so rapid streaks never turn muddy!
+    sub = (np.sin(2 * np.pi * (110.0 * np.exp(-t * 14.0) + 52.0) * t) * np.exp(-t * 26.0) * 0.34) if streak <= 2 else 0.0
+    return pop + tone * 0.88 + sub
 
 
 def make_escape_trophy_sprite(n_rings: int, escape_sec: float, accent_rgb: Tuple[int, int, int], radius: int = 114) -> Tuple[np.ndarray, np.ndarray]:
@@ -127,18 +137,20 @@ def make_vortex_spec(n_rings: int, pattern: str, theme: str, rng: random.Random)
     ring_gap = 4.4 if n_rings <= 1100 else (3.4 if n_rings <= 1650 else 2.8)
     scale_f = 1000.0 / float(max(500, n_rings))
 
+    # Graceful sweeping spiral corridors tuned so the ball periodically locks cleanly onto the
+    # open highway and slices through 60-250+ consecutive rings in one breathtaking hyperspace rush!
     if pattern == "spiral_tight":
-        step_deg = 2.05 * scale_f
-        speed = 66.0 * spin_dir
-        gap_half = 33.5
+        step_deg = 0.92 * scale_f
+        speed = 54.0 * spin_dir
+        gap_half = 31.0
     elif pattern == "spiral_wide":
-        step_deg = 1.35 * scale_f
-        speed = 56.0 * spin_dir
-        gap_half = 32.5
+        step_deg = 0.56 * scale_f
+        speed = 46.0 * spin_dir
+        gap_half = 30.0
     else:  # spiral_lock
-        step_deg = 1.70 * scale_f
-        speed = 62.0 * spin_dir
-        gap_half = 33.5
+        step_deg = 0.72 * scale_f
+        speed = 50.0 * spin_dir
+        gap_half = 31.0
 
     # Precompute vivid rainbow BGR palette for all N rings (smooth multi-cycle neon gradient!)
     colors: List[Tuple[int, int, int]] = []
@@ -178,12 +190,15 @@ def simulate_step(
     n_rings = vortex["n_rings"]
     vortex["rot_deg"] = (vortex["rot_deg"] + vortex["speed"] * sub_dt) % 360.0
 
-    # Smooth conveyor pull: whenever rings shatter and expand the inner chamber, the remaining
-    # stack glides gracefully back inward toward R_INNER so outer rings stream in seamlessly!
+    # Smooth conveyor pull: during a blistering open-corridor mega-streak, pull smoothly faster
+    # so the ball surfs right down the spinning hyperspace highway without ever leaving the arena!
     if vortex["first_alive"] < n_rings and vortex["r_front"] > R_INNER:
         excess = vortex["r_front"] - R_INNER
-        # Slightly stronger pull if a massive chain pushes past 260px so active ring stays centered!
-        pull_v = min(680.0, excess * (4.6 if vortex["r_front"] > 260.0 else 2.8))
+        in_streak = (stats is not None) and ((t_sec - stats.get("last_break_t", -9.0)) < 0.14)
+        if in_streak:
+            pull_v = min(1450.0, excess * 7.2)
+        else:
+            pull_v = min(720.0, excess * (4.6 if vortex["r_front"] > 250.0 else 3.0))
         vortex["r_front"] = max(R_INNER, vortex["r_front"] - pull_v * sub_dt)
 
     ball["vy"] += GRAVITY * sub_dt
@@ -206,27 +221,46 @@ def simulate_step(
                 if dist >= active_r - BALL_R * 0.45:
                     col_b = vortex["colors"][fi]
                     vortex["first_alive"] = fi + 1
-                    vortex["r_front"] = active_r + vortex["ring_gap"]
+                    # Keep mega-streaks comfortably framed inside r <= 275px so outer rings rush inward past the ball!
+                    if active_r < 275.0:
+                        vortex["r_front"] = active_r + vortex["ring_gap"]
+                    else:
+                        vortex["r_front"] = active_r
+                        # Keep ball gently framed on the hyperspace ring boundary during 150+ ring runs
+                        if dist > active_r + 4.0:
+                            sc_b = (active_r + 4.0) / dist
+                            ball["x"] = CX + dx * sc_b
+                            ball["y"] = CY + dy * sc_b
+                    cur_streak = 1
                     if stats is not None:
                         stats["broken"] += 1
-                        stats["shake"] = min(13.0, stats["shake"] + 1.8)
+                        stats["shake"] = min(13.0, stats["shake"] + 1.4)
+                        if (t_sec - stats.get("last_break_t", -9.0)) < 0.18:
+                            stats["streak"] = stats.get("streak", 0) + 1
+                        else:
+                            stats["streak"] = 1
+                        cur_streak = stats["streak"]
+                        stats["max_streak"] = max(stats.get("max_streak", 0), cur_streak)
+                        stats["last_break_t"] = t_sec
                     is_last = (vortex["first_alive"] >= n_rings)
                     if sound_events is not None and stats is not None:
+                        # Satisfying ascending crystal cascade: climbs with BOTH overall progress AND active streak!
                         prog_f = min(1.0, stats["broken"] / float(max(1, n_rings)))
-                        base_i = int(prog_f * (len(ASCENDING_HARP) - 4))
-                        note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + (stats["broken"] % 4))]
-                        sound_events.append((t_sec, "win" if is_last else "break", note_f))
+                        base_i = int(prog_f * 6.0)
+                        streak_climb = min(len(ASCENDING_HARP) - 1 - base_i, (cur_streak - 1) // 2)
+                        note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + streak_climb)]
+                        sound_events.append((t_sec, "win" if is_last else "break", note_f, cur_streak))
                     # Expanding neon shockwave ring (throttled cleanly during mega-chains!)
                     if shockwaves is not None and stats is not None:
-                        if is_last or (t_sec - stats.get("last_sw_t", -1.0)) >= 0.16:
+                        if is_last or (t_sec - stats.get("last_sw_t", -1.0)) >= 0.15:
                             stats["last_sw_t"] = t_sec
-                            shockwaves.append([CX, CY, active_r, active_r + 115.0, 0.34, 0.34, col_b])
-                    # Luminous ring shatter sparks (capped cleanly so 60-ring chains stay silky 60 FPS!)
-                    if sparks is not None and vfx_rng is not None and len(sparks) < 260:
+                            shockwaves.append([CX, CY, active_r, active_r + 122.0, 0.34, 0.34, col_b])
+                    # Luminous ring shatter sparks (capped cleanly so 150-ring chains stay silky 60 FPS!)
+                    if sparks is not None and vfx_rng is not None and len(sparks) < 280:
                         step_deg = 24 if not is_last else 8
                         for deg in range(0, 360, step_deg):
                             rad = math.radians(deg + vfx_rng.uniform(-6, 6))
-                            sp = vfx_rng.uniform(150, 520)
+                            sp = vfx_rng.uniform(150, 540)
                             sparks.append([
                                 CX + math.cos(rad) * active_r,
                                 CY + math.sin(rad) * active_r,
@@ -257,10 +291,11 @@ def simulate_step(
                         ball["vy"] *= min_spd / max(1.0, spd)
                     if stats is not None:
                         if sound_events is not None:
-                            base_i = int(prog_f * (len(ASCENDING_HARP) - 4))
-                            note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + (stats["bounces"] % 4))]
-                            sound_events.append((t_sec, "note", note_f))
+                            base_i = int(prog_f * 6.0)
+                            note_f = ASCENDING_HARP[min(len(ASCENDING_HARP) - 1, base_i + (stats["bounces"] % 4))] * 0.5
+                            sound_events.append((t_sec, "note", note_f, 0))
                         stats["bounces"] += 1
+                        stats["streak"] = 0
                     ball["hue"] = (ball["hue"] + 0.022) % 1.0
                     if sparks is not None and vfx_rng is not None and len(sparks) < 260:
                         ix, iy = CX + nx * active_r, CY + ny * active_r
@@ -279,7 +314,8 @@ def simulate_step(
             ball["y"] = max(340.0, min(1340.0, ball["y"]))
 
 
-def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 55.0) -> Optional[float]:
+def dry_run_escape_stats(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 55.0) -> Tuple[Optional[float], int]:
+    """Returns (escape_time_or_None, max_consecutive_ring_streak)."""
     rng = random.Random(seed)
     vortex = make_vortex_spec(n_rings, pattern, theme, rng)
     ball = {
@@ -289,7 +325,7 @@ def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_s
         "vy": -rng.uniform(220.0, 360.0),
         "hue": 0.35 if theme == "cyber" else 0.55,
     }
-    stats = {"broken": 0, "bounces": 0, "shake": 0.0}
+    stats = {"broken": 0, "bounces": 0, "shake": 0.0, "streak": 0, "max_streak": 0, "last_break_t": -9.0}
     dt = 1.0 / FPS
     sub_steps = 12
     sub_dt = dt / sub_steps
@@ -298,8 +334,13 @@ def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_s
         for _ in range(sub_steps):
             simulate_step(ball, vortex, t_sec, sub_dt, rng, stats=stats)
         if stats["broken"] >= n_rings:
-            return t_sec
-    return None
+            return t_sec, stats["max_streak"]
+    return None, stats["max_streak"]
+
+
+def dry_run_escape_time(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 55.0) -> Optional[float]:
+    tf, _ = dry_run_escape_stats(seed, n_rings, pattern, theme, max_sec=max_sec)
+    return tf
 
 
 def main():
@@ -313,18 +354,24 @@ def main():
     n_rings = args.rings if args.rings >= 100 else RING_COUNTS[ep % len(RING_COUNTS)]
     pattern = args.pattern if args.pattern in PATTERNS else PATTERNS[ep % len(PATTERNS)]
 
-    # Pre-select 100% organic escape seed finishing in crisp viral 24..42s window!
-    sim_seed, pred_fin = base_seed, None
+    # Pre-select 100% organic escape seed that ALSO features epic long-corridor mega-streaks (>=85 rings in one run!)
+    sim_seed, pred_fin, pred_streak = base_seed, None, 0
     for off in range(80):
-        tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=44.0)
-        if tf is not None and 24.0 <= tf <= 42.0:
-            sim_seed, pred_fin = base_seed + off, tf
+        tf, ms = dry_run_escape_stats(base_seed + off, n_rings, pattern, theme, max_sec=44.0)
+        if tf is not None and 22.0 <= tf <= 42.0 and ms >= 85:
+            sim_seed, pred_fin, pred_streak = base_seed + off, tf, ms
             break
     if pred_fin is None:
         for off in range(80):
-            tf = dry_run_escape_time(base_seed + off, n_rings, pattern, theme, max_sec=68.0)
-            if tf is not None and 18.0 <= tf <= 64.0:
-                sim_seed, pred_fin = base_seed + off, tf
+            tf, ms = dry_run_escape_stats(base_seed + off, n_rings, pattern, theme, max_sec=56.0)
+            if tf is not None and 18.0 <= tf <= 54.0 and ms >= 55:
+                sim_seed, pred_fin, pred_streak = base_seed + off, tf, ms
+                break
+    if pred_fin is None:
+        for off in range(80):
+            tf, ms = dry_run_escape_stats(base_seed + off, n_rings, pattern, theme, max_sec=68.0)
+            if tf is not None and 16.0 <= tf <= 64.0:
+                sim_seed, pred_fin, pred_streak = base_seed + off, tf, ms
                 break
     assert pred_fin is not None, f"No organic escape seed found for rings={n_rings}, pattern={pattern}"
 
@@ -365,7 +412,7 @@ def main():
     sparks = []
     shockwaves = []  # [cx, cy, r0, r1, ttl, max_ttl, bgr]
     sound_events = []
-    stats = {"broken": 0, "bounces": 0, "shake": 0.0, "last_sw_t": -1.0}
+    stats = {"broken": 0, "bounces": 0, "shake": 0.0, "last_sw_t": -1.0, "streak": 0, "max_streak": 0, "last_break_t": -9.0}
     escape_t = None
     celebration = None
     win_sprite = None
@@ -378,11 +425,12 @@ def main():
     sub_steps = 12
     sub_dt = dt / sub_steps
 
-    print(f"[06 Rotating Rings PRO v3 | {n_rings:,} rings | {pattern} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, escape at ~{pred_fin:.1f}s)...")
+    print(f"[06 Rotating Rings PRO v3 | {n_rings:,} rings | {pattern} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s, escape at ~{pred_fin:.1f}s, max_streak={pred_streak} rings)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i * dt
 
+            prev_rf = vortex["r_front"]
             for _ in range(sub_steps):
                 simulate_step(ball, vortex, t_sec, sub_dt, rng, sound_events, sparks, shockwaves, vfx_rng, stats)
                 if escape_t is None and stats["broken"] >= n_rings:
@@ -390,6 +438,21 @@ def main():
                     celebration = VictoryCelebration(CX, 720, seed=ep * 613 + 7)
                     win_sprite = make_escape_trophy_sprite(n_rings, escape_t, accent_rgb, radius=114)
                     stats["shake"] = 18.0
+
+            # Keep comet trail locked to the active chamber camera frame (prevents old trail tail sticking outside shrunk rings!)
+            dr_pull = max(0.0, prev_rf - vortex["r_front"])
+            if dr_pull > 0.05 and trail and escape_t is None:
+                lim_tr = max(R_INNER, vortex["r_front"] - BALL_R)
+                synced_tr = []
+                for tx, ty, tc in trail:
+                    tdx, tdy = tx - CX, ty - CY
+                    td = math.hypot(tdx, tdy)
+                    if td > 1e-3:
+                        ntd = min(lim_tr, max(0.0, td - dr_pull))
+                        synced_tr.append((CX + tdx * (ntd / td), CY + tdy * (ntd / td), tc))
+                    else:
+                        synced_tr.append((tx, ty, tc))
+                trail = synced_tr
 
             frame = bg_base.copy()
             sh = stats["shake"]
@@ -440,7 +503,7 @@ def main():
                     alive_sw.append(sw)
             shockwaves = alive_sw
 
-            # Silky continuous tapered neon comet ribbon (ZERO beaded dot gaps!)
+            # Silky 2-pass continuous tapered neon comet ribbon (liquid seamless glow + laser-bright core!)
             rf, gf, bf = colorsys.hsv_to_rgb(ball["hue"], 0.90, 1.0)
             bcol = (int(bf * 255), int(gf * 255), int(rf * 255))
             trail.append((ball["x"], ball["y"], bcol))
@@ -452,13 +515,16 @@ def main():
                 p1 = (int(trail[ti - 1][0]) + sx, int(trail[ti - 1][1]) + sy)
                 p2 = (int(trail[ti][0]) + sx, int(trail[ti][1]) + sy)
                 tc = trail[ti][2]
-                # Soft outer glow ribbon + bright inner comet core
                 glow_c = tuple(int(c * (frac ** 1.4) * 0.78) for c in tc)
-                w_out = max(2, int(BALL_R * 1.55 * frac))
-                cv2.line(frame, p1, p2, glow_c, w_out, cv2.LINE_AA)
-                if frac > 0.35:
+                cv2.line(frame, p1, p2, glow_c, max(2, int(BALL_R * 1.55 * frac)), cv2.LINE_AA)
+            for ti in range(1, n_tr):
+                frac = ti / float(n_tr)
+                if frac > 0.30:
+                    p1 = (int(trail[ti - 1][0]) + sx, int(trail[ti - 1][1]) + sy)
+                    p2 = (int(trail[ti][0]) + sx, int(trail[ti][1]) + sy)
+                    tc = trail[ti][2]
                     core_c = tuple(int(min(255, c * 0.55 + 145) * frac) for c in tc)
-                    cv2.line(frame, p1, p2, core_c, max(1, int(BALL_R * 0.62 * frac)), cv2.LINE_AA)
+                    cv2.line(frame, p1, p2, core_c, max(1, int(BALL_R * 0.58 * frac)), cv2.LINE_AA)
 
             # Radiant Comet Ball Head
             bx_i, by_i = int(ball["x"]) + sx, int(ball["y"]) + sy
@@ -518,23 +584,24 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    # Clean Ascending Pentatonic Harp/Marimba Glissando + Sub-Bass Shatter Thump!
+    # Satisfying Crystalline Rising Ring-Pass Arpeggio + Subtle Warm Bounce Knocks!
     audio = np.zeros(int((duration + 0.5) * SR), dtype=np.float64)
     last_note_t = -1.0
     last_brk_t = -1.0
-    for ev_t, kind, freq in sound_events:
+    for ev_t, kind, freq, stk in sound_events:
         if kind == "win":
             clip, gain = synth_victory_fanfare(), 1.35
         elif kind == "break":
-            if ev_t - last_brk_t < 0.042:
+            # Tight 26ms sparkle spacing lets rapid 150-ring corridor runs play like a silky crystal harp!
+            if ev_t - last_brk_t < 0.026:
                 continue
             last_brk_t = ev_t
-            clip, gain = synth_shatter_thump(freq), 0.44
+            clip, gain = synth_ring_pass_chime(freq, streak=stk), 0.52
         else:
-            if ev_t - last_note_t < 0.052:
+            if ev_t - last_note_t < 0.055:
                 continue
             last_note_t = ev_t
-            clip, gain = synth_marimba_note(freq, 0.36), 0.36
+            clip, gain = synth_marimba_note(freq, 0.28), 0.26
         s0 = int(ev_t * SR)
         s1 = min(len(audio), s0 + len(clip))
         if s0 < len(audio):
