@@ -1,10 +1,17 @@
 """
-PRO Bar Chart Race Engine (content-factory/channels/bar_race/bar_race_pro.py)
+PRO Turkish Bar Chart Race Engine v2 (content-factory/channels/bar_race/bar_race_pro.py)
 Supports locked-in PRO Brand Themes:
   - 'vox'      (Theme B: Vox Editorial Light — Warm cream paper, Economist crimson masthead, Playfair Serif)
-  - 'terminal' (Theme D: Terminal Blueprint — Deep blueprint grid, Bebas Neue, live YoY % deltas, amber leader card)
+  - 'terminal' (Theme D: Terminal Blueprint — Deep blueprint grid, Bebas Neue, live YoY / Trophy deltas, amber leader card)
   - 'random'   (Randomly picks between Theme B and Theme D for automated daily variety!)
-Global English | 60 FPS | Live World Bank Open Data API | Circular FlagCDN Sprites | Zero cv2.putText
+
+v2 Upgrades:
+  1. Unobscured bold Year Pill in top masthead + clean subtle watermark behind bars (ZERO cream-wipe cutoffs!)
+  2. True Turkish uppercase (`tr_upper` -> SÜPER LİG, İNGİLTERE, İSTANBUL) + smart Trophy Delta (`+1 KUPA` instead of `+4.3%`)
+  3. Dynamic row height & crest scaling for <8 entities (6-club Süper Lig fills stage cleanly, zero 240px gap!)
+  4. Rich documentary rhythmic pulse + overtake chimes + Final-Year Champion Fanfare & golden bar shimmer!
+  5. 5-6x faster 60 FPS rendering via pre-baked NumPy backdrop, pre-cached Google Fonts label sprites & ROI compositing!
+  6. Supports all 50 datasets: 46 World Bank + Süper Lig + Şampiyonlar Ligi + Türkiye Şehirleri + En Değerli Markalar!
 """
 import argparse
 import datetime
@@ -15,7 +22,7 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -30,6 +37,7 @@ from pro_ui import draw_centered_text, font, make_studio_canvas
 
 DATASETS_DIR = FACTORY_DIR / "assets" / "datasets"
 FLAGS_DIR = FACTORY_DIR / "assets" / "flags"
+PACKS_DIR = FACTORY_DIR / "assets" / "packs"
 OUTPUT_DIR = FACTORY_DIR / "output" / "bar_race_pro"
 WORK_DIR = FACTORY_DIR / "work" / "bar_race_pro"
 STATE_FILE = WORK_DIR / "bar_race_history.json"
@@ -39,8 +47,33 @@ for _d in (OUTPUT_DIR, WORK_DIR):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-# 100% Turkish Localization for All 46 World Bank Datasets & Country Names (Günlük Bilgi Arenası — TR!)
+# Universal Shorts/Reels Safe-Zone (x=54..946, y=130..1422 -> clear of right buttons & bottom captions!)
+SAFE_L, SAFE_R = 54, 946
+SAFE_W = SAFE_R - SAFE_L
+CHART_Y0, CHART_H = 342, 816
+LDR_Y1, LDR_Y2 = 1178, 1310
+CTA_Y1, CTA_Y2 = 1332, 1414
+
+
+def tr_upper(s: str) -> str:
+    """True Turkish uppercase preserving dotted İ and dotless I (fixes SÜPER LIG -> SÜPER LİG!)."""
+    return str(s).replace("i", "İ").replace("ı", "I").upper()
+
+
+# Custom non-World-Bank Turkish viral datasets (excluded from COUNTRY_TR check & regional ISO filters)
+CUSTOM_LOCAL_DATASETS = {
+    "super_lig_champions",
+    "champions_league",
+    "turkey_cities",
+    "top_brands",
+}
+
+# 100% Turkish Localization for All 50 Datasets (Günlük Bilgi Arenası — TR!)
 DATASET_TR: Dict[str, Tuple[str, str]] = {
+    "super_lig_champions": ("Süper Lig Şampiyonluk Yarışı", "Toplam Şampiyonluk Sayısı (Kupa)"),
+    "champions_league": ("Şampiyonlar Ligi Kupaları", "Toplam Şampiyonlar Ligi Şampiyonluğu (Kupa)"),
+    "turkey_cities": ("Türkiye'nin En Kalabalık Şehirleri", "İl Nüfusu (Milyon Kişi — TÜİK)"),
+    "top_brands": ("Dünyanın En Değerli Markaları", "Küresel Marka Değeri (Milyar $)"),
     "aging_nations": ("En Hızlı Yaşlanan Ülkeler", "65+ Yaş Nüfus Oranı (%)"),
     "agriculture_output": ("Tarım Devleri", "Tarımsal Üretim Değeri (Milyar $)"),
     "air_freight": ("En Büyük Hava Kargo Ülkeleri", "Hava Yük Taşımacılığı"),
@@ -113,36 +146,190 @@ COUNTRY_TR: Dict[str, Tuple[str, str]] = {
     "KWT": ("KUVEYT", "Kuveyt"), "OMN": ("UMMAN", "Umman"), "ETH": ("ETİYOPYA", "Etiyopya"),
 }
 
-# Curated high-contrast country colors (distinct per nation, matched to Vox Light & Terminal Blueprint)
 VOX_PALETTE = [
-    (28, 86, 178),   # Cobalt
-    (212, 54, 48),   # Crimson
-    (218, 152, 22),  # Ochre Gold
-    (222, 108, 34),  # Burnt Orange
-    (104, 62, 182),  # Royal Purple
-    (22, 148, 96),   # Emerald
-    (192, 42, 62),   # Ruby
-    (24, 134, 174),  # Teal
-    (52, 118, 168),  # Steel Blue
-    (168, 72, 128),  # Plum
-    (112, 148, 42),  # Olive
-    (66, 78, 104),   # Slate
+    (28, 86, 178), (212, 54, 48), (218, 152, 22), (222, 108, 34),
+    (104, 62, 182), (22, 148, 96), (192, 42, 62), (24, 134, 174),
+    (52, 118, 168), (168, 72, 128), (112, 148, 42), (66, 78, 104),
 ]
 
 TERM_PALETTE = [
-    (56, 152, 255),  # Electric Blue
-    (255, 86, 116),  # Coral Rose
-    (255, 196, 54),  # Amber Gold
-    (255, 142, 52),  # Neon Orange
-    (168, 125, 255), # Violet
-    (46, 229, 157),  # Emerald Mint
-    (245, 72, 92),   # Red Laser
-    (56, 217, 255),  # Cyan
-    (92, 196, 255),  # Sky
-    (232, 110, 210), # Orchid
-    (142, 240, 82),  # Lime
-    (138, 162, 210), # Ice Slate
+    (56, 152, 255), (255, 86, 116), (255, 196, 54), (255, 142, 52),
+    (168, 125, 255), (46, 229, 157), (245, 72, 92), (56, 217, 255),
+    (92, 196, 255), (232, 110, 210), (142, 240, 82), (138, 162, 210),
 ]
+
+# Signature iconic brand / club / city colors (RGB)
+ENTITY_COLORS_RGB: Dict[str, Tuple[int, int, int]] = {
+    # Süper Lig
+    "GS": (218, 36, 42), "FB": (236, 186, 22), "BJK": (74, 82, 96),
+    "TS": (148, 28, 66), "BUR": (28, 166, 78), "IBK": (236, 112, 28),
+    # Champions League
+    "RMA": (218, 164, 32), "ACM": (208, 36, 44), "BAY": (214, 32, 56),
+    "LIV": (200, 28, 42), "BAR": (32, 74, 168), "AJX": (222, 48, 54),
+    "INT": (24, 92, 194), "MUN": (212, 36, 36), "JUV": (72, 80, 96),
+    "BEN": (216, 42, 46), "CHE": (26, 98, 198), "POR": (32, 114, 204),
+    "BVB": (238, 192, 24), "MCI": (78, 174, 232), "PSG": (28, 66, 148),
+    # Turkey Cities
+    "IST": (214, 38, 52), "ANK": (32, 98, 194), "IZM": (24, 154, 184),
+    "BRS": (26, 156, 86), "ANT": (236, 122, 26), "KON": (46, 142, 76),
+    "ADA": (216, 84, 36), "URF": (194, 136, 32), "GZT": (182, 38, 62),
+    "KOC": (36, 138, 108), "MRS": (42, 124, 196), "DIY": (142, 62, 178),
+    # Global Brands
+    "AAPL": (72, 86, 108), "MSFT": (24, 132, 214), "AMZN": (238, 138, 24),
+    "GOOG": (56, 132, 238), "SAMS": (26, 84, 196), "NVDA": (96, 184, 34),
+    "TOYO": (212, 42, 48), "KO": (218, 32, 42), "MERC": (92, 106, 124),
+    "MCD": (234, 172, 20), "IBM": (36, 102, 186), "DIS": (46, 92, 196),
+    "TSLA": (214, 34, 48), "META": (34, 118, 234),
+    # Turkey highlight on global races
+    "TUR": (222, 36, 46),
+}
+
+CLUB_BADGE_SPECS = {
+    "club_gs":  ("GS",  (214, 24, 34),  (248, 198, 22), "halves",  (255, 255, 255)),
+    "club_fb":  ("FB",  (16, 48, 132),  (248, 206, 24), "stripes", (255, 255, 255)),
+    "club_bjk": ("BJK", (18, 20, 26),   (242, 245, 250), "stripes", (255, 255, 255)),
+    "club_ts":  ("TS",  (138, 18, 56),  (58, 176, 242), "halves",  (255, 255, 255)),
+    "club_bur": ("BUR", (18, 142, 66),  (244, 248, 245), "stripes", (255, 255, 255)),
+    "club_ibk": ("İBK", (236, 108, 22), (18, 42, 98),   "halves",  (255, 255, 255)),
+}
+
+
+def resolve_badge_source(code: str) -> Tuple[str, Path]:
+    """Resolves any entity badge code -> (mode, PNG path). Modes: 'full_circle' or 'logo_disc'."""
+    lc = code.lower()
+    if lc.startswith("club_"):
+        return "logo_disc", PACKS_DIR / "super_lig" / f"{lc}.png"
+    if lc.startswith("ucl_"):
+        return "logo_disc", PACKS_DIR / "football_ucl" / f"{lc[4:]}.png"
+    if lc.startswith("brand_"):
+        slug = lc[6:]
+        # Full-bleed colorful icon tiles look best edge-to-edge; transparent wordmarks/symbols sit on crisp white disc!
+        mode = "full_circle" if slug in ("amazon", "samsung") else "logo_disc"
+        return mode, PACKS_DIR / "global_brands" / f"{slug}.png"
+    if lc.startswith("city_"):
+        return "full_circle", PACKS_DIR / "tr_cities" / f"{lc}.png"
+    return "full_circle", FLAGS_DIR / f"{lc}.png"
+
+
+def _pil_to_premul_bgr(im_rgba: Image.Image) -> Tuple[np.ndarray, np.ndarray]:
+    """Converts RGBA PIL image -> (premultiplied_bgr_f32, inv_alpha_f32) for blazing-fast NumPy blitting!"""
+    arr = np.asarray(im_rgba, dtype=np.float32)
+    a = arr[:, :, 3:4] / 255.0
+    bgr_pre = arr[:, :, [2, 1, 0]] * a
+    return bgr_pre, 1.0 - a
+
+
+def _blit_premul(frame: np.ndarray, sprite: Tuple[np.ndarray, np.ndarray], x0: int, y0: int) -> None:
+    """Blits a pre-multiplied NumPy BGR sprite cleanly with bounds clipping."""
+    fg_pre, inv_a = sprite
+    sh, sw = fg_pre.shape[:2]
+    fh, fw = frame.shape[:2]
+    dx1, dy1 = max(0, x0), max(0, y0)
+    dx2, dy2 = min(fw, x0 + sw), min(fh, y0 + sh)
+    if dx2 <= dx1 or dy2 <= dy1:
+        return
+    sx1, sy1 = dx1 - x0, dy1 - y0
+    sx2, sy2 = sx1 + (dx2 - dx1), sy1 + (dy2 - dy1)
+    roi = frame[dy1:dy2, dx1:dx2].astype(np.float32)
+    frame[dy1:dy2, dx1:dx2] = np.clip(roi * inv_a[sy1:sy2, sx1:sx2] + fg_pre[sy1:sy2, sx1:sx2], 0, 255).astype(np.uint8)
+
+
+def _blit_sparse_rgba(frame: np.ndarray, im_rgba: Image.Image, x0: int, y0: int) -> None:
+    """Blits a sparse PIL RGBA text overlay blending ONLY non-transparent pixels (~20x faster than full ROI float blend!)."""
+    arr = np.asarray(im_rgba)
+    sh, sw = arr.shape[:2]
+    fh, fw = frame.shape[:2]
+    dx1, dy1 = max(0, x0), max(0, y0)
+    dx2, dy2 = min(fw, x0 + sw), min(fh, y0 + sh)
+    if dx2 <= dx1 or dy2 <= dy1:
+        return
+    sx1, sy1 = dx1 - x0, dy1 - y0
+    sub = arr[sy1 : sy1 + (dy2 - dy1), sx1 : sx1 + (dx2 - dx1)]
+    m = sub[:, :, 3] > 0
+    if not np.any(m):
+        return
+    roi = frame[dy1:dy2, dx1:dx2]
+    a = (sub[m, 3:4].astype(np.float32)) / 255.0
+    fg = sub[m][:, [2, 1, 0]].astype(np.float32)
+    roi[m] = np.clip(roi[m].astype(np.float32) * (1.0 - a) + fg * a, 0, 255).astype(np.uint8)
+
+
+def preload_badge_sprites(codes: List[str], diameter: int, rim_col=(255, 255, 255, 235)) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+    """Pre-renders razor-sharp circular badges as premultiplied NumPy sprites (ZERO silent fallbacks!)."""
+    out = {}
+    for code in sorted(set(codes)):
+        mode, p = resolve_badge_source(code)
+        if not p.exists():
+            raise FileNotFoundError(f"STRICT ASSET ERROR: Missing badge PNG for '{code}' ({p})")
+        if mode == "logo_disc":
+            im = Image.new("RGBA", (diameter, diameter), (250, 251, 254, 255))
+            logo = Image.open(p).convert("RGBA")
+            bb = logo.getbbox()
+            if bb:
+                logo = logo.crop(bb)
+            max_d = int(diameter * 0.76)
+            lw, lh = logo.size
+            sc = min(max_d / max(1, lw), max_d / max(1, lh))
+            nw, nh = max(8, int(lw * sc)), max(8, int(lh * sc))
+            logo = logo.resize((nw, nh), Image.Resampling.LANCZOS)
+            im.alpha_composite(logo, dest=((diameter - nw) // 2, (diameter - nh) // 2))
+        else:
+            raw = Image.open(p).convert("RGBA")
+            bg_c = Image.new("RGBA", raw.size, (250, 251, 254, 255))
+            bg_c.alpha_composite(raw)
+            im = bg_c.convert("RGB")
+            sw, sh = im.size
+            s = min(sw, sh)
+            im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2))
+            im = im.resize((diameter, diameter), Image.Resampling.LANCZOS).convert("RGBA")
+
+        mask = Image.new("L", (diameter, diameter), 0)
+        ImageDraw.Draw(mask).ellipse([0, 0, diameter - 1, diameter - 1], fill=255)
+        im.putalpha(mask)
+        rim = Image.new("RGBA", (diameter + 6, diameter + 6), (0, 0, 0, 0))
+        ImageDraw.Draw(rim).ellipse([0, 0, diameter + 5, diameter + 5], outline=rim_col, width=3)
+        rim.alpha_composite(im, dest=(3, 3))
+        out[code] = _pil_to_premul_bgr(rim)
+    return out
+
+
+def make_text_sprite(text: str, fnt, fill_rgba: Tuple[int, int, int, int]) -> Tuple[Tuple[np.ndarray, np.ndarray], int, int]:
+    """Pre-renders a static Google Fonts text string once as a tight premultiplied NumPy sprite."""
+    probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    bb = probe.textbbox((0, 0), text, font=fnt)
+    tw = max(4, bb[2] - bb[0] + 6)
+    th = max(4, bb[3] - bb[1] + 8)
+    im = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((3 - bb[0], 3 - bb[1]), text, font=fnt, fill=fill_rgba)
+    return _pil_to_premul_bgr(im), tw, th
+
+
+def draw_rounded_bar_bgr(img: np.ndarray, x1: int, y1: int, x2: int, y2: int, r: int, bgr: Tuple[int, int, int], outline_bgr=None, outline_w: int = 0) -> None:
+    """Draws a crisp rounded rectangle bar directly onto BGR NumPy array (fast OpenCV C++!)."""
+    if x2 <= x1 or y2 <= y1:
+        return
+    r = max(0, min(r, (x2 - x1) // 2, (y2 - y1) // 2))
+    if r <= 1:
+        cv2.rectangle(img, (x1, y1), (x2, y2), bgr, -1)
+    else:
+        cv2.rectangle(img, (x1 + r, y1), (x2 - r, y2), bgr, -1)
+        cv2.rectangle(img, (x1, y1 + r), (x2, y2 - r), bgr, -1)
+        cv2.circle(img, (x1 + r, y1 + r), r, bgr, -1, cv2.LINE_AA)
+        cv2.circle(img, (x2 - r, y1 + r), r, bgr, -1, cv2.LINE_AA)
+        cv2.circle(img, (x1 + r, y2 - r), r, bgr, -1, cv2.LINE_AA)
+        cv2.circle(img, (x2 - r, y2 - r), r, bgr, -1, cv2.LINE_AA)
+    if outline_bgr is not None and outline_w > 0:
+        if r <= 1:
+            cv2.rectangle(img, (x1, y1), (x2, y2), outline_bgr, outline_w, cv2.LINE_AA)
+        else:
+            cv2.line(img, (x1 + r, y1), (x2 - r, y1), outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.line(img, (x1 + r, y2), (x2 - r, y2), outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.line(img, (x1, y1 + r), (x1, y2 - r), outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.line(img, (x2, y1 + r), (x2, y2 - r), outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.ellipse(img, (x1 + r, y1 + r), (r, r), 180, 0, 90, outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.ellipse(img, (x2 - r, y1 + r), (r, r), 270, 0, 90, outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.ellipse(img, (x1 + r, y2 - r), (r, r), 90, 0, 90, outline_bgr, outline_w, cv2.LINE_AA)
+            cv2.ellipse(img, (x2 - r, y2 - r), (r, r), 0, 0, 90, outline_bgr, outline_w, cv2.LINE_AA)
 
 
 def make_paper_canvas(base_rgb=(247, 243, 235), grain=1.8, seed=22) -> Image.Image:
@@ -164,103 +351,26 @@ def draw_soft_card_light(canvas: Image.Image, box, radius=18, fill=(255, 255, 25
     canvas.alpha_composite(ov)
 
 
-CLUB_BADGE_SPECS = {
-    "club_gs":  ("GS",  (214, 24, 34),  (248, 198, 22), "halves",  (255, 255, 255)),
-    "club_fb":  ("FB",  (16, 48, 132),  (248, 206, 24), "stripes", (255, 255, 255)),
-    "club_bjk": ("BJK", (18, 20, 26),   (242, 245, 250), "stripes", (255, 255, 255)),
-    "club_ts":  ("TS",  (138, 18, 56),  (58, 176, 242), "halves",  (255, 255, 255)),
-    "club_bur": ("BUR", (18, 142, 66),  (244, 248, 245), "stripes", (255, 255, 255)),
-    "club_ibk": ("İBK", (236, 108, 22), (18, 42, 98),   "halves",  (255, 255, 255)),
-}
-
-
-def _make_club_crest_badge(code: str, diameter: int) -> Image.Image:
-    """Renders a razor-sharp circular Turkish club crest (uses real bundled 500px official PNG crest when available!)."""
-    crest_png = FACTORY_DIR / "assets" / "packs" / "super_lig" / f"{code}.png"
-    if crest_png.exists():
-        im = Image.new("RGBA", (diameter, diameter), (248, 250, 254, 255))
-        logo = Image.open(crest_png).convert("RGBA")
-        bbox = logo.getbbox()
-        if bbox:
-            logo = logo.crop(bbox)
-        max_d = int(diameter * 0.78)
-        lw, lh = logo.size
-        sc = min(max_d / max(1, lw), max_d / max(1, lh))
-        nw, nh = max(8, int(lw * sc)), max(8, int(lh * sc))
-        logo = logo.resize((nw, nh), Image.Resampling.LANCZOS)
-        im.alpha_composite(logo, dest=((diameter - nw) // 2, (diameter - nh) // 2))
-        return im
-
-    abbr, c1, c2, pat, txt_c = CLUB_BADGE_SPECS[code]
-    ss = 4
-    s = diameter * ss
-    im = Image.new("RGBA", (s, s), (*c1, 255))
-    d = ImageDraw.Draw(im)
-    if pat == "halves":
-        d.rectangle([s // 2, 0, s, s], fill=(*c2, 255))
-    else:
-        n_st = 5
-        sw_st = s / float(n_st)
-        for k in range(n_st):
-            d.rectangle([int(k * sw_st), 0, int((k + 1) * sw_st) + 1, s], fill=(*(c1 if k % 2 == 0 else c2), 255))
-    pad_y = int(s * 0.28)
-    d.rounded_rectangle([int(s * 0.10), pad_y, int(s * 0.90), s - pad_y], radius=int(s * 0.16), fill=(12, 16, 24, 208))
-    f_sz = int(s * (0.34 if len(abbr) <= 2 else 0.27))
-    f_m = font("display", f_sz)
-    bb = d.textbbox((0, 0), abbr, font=f_m)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    d.text(((s - tw) // 2 - bb[0], (s - th) // 2 - bb[1]), abbr, font=f_m, fill=(*txt_c, 255))
-    im = im.resize((diameter, diameter), Image.Resampling.LANCZOS)
-    return im
-
-
-def preload_flag_badges(iso2_codes: List[str], diameter: int) -> Dict[str, Image.Image]:
-    """Pre-renders razor-sharp circular RGBA country flag OR club crest badges with crisp white rim."""
-    badges = {}
-    for code in sorted(set(iso2_codes)):
-        if code in CLUB_BADGE_SPECS:
-            im = _make_club_crest_badge(code, diameter)
-        else:
-            p = FLAGS_DIR / f"{code}.png"
-            if p.exists():
-                im = Image.open(p).convert("RGB")
-                sw, sh = im.size
-                s = min(sw, sh)
-                im = im.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2))
-                im = im.resize((diameter, diameter), Image.Resampling.LANCZOS).convert("RGBA")
-            else:
-                raise FileNotFoundError(f"STRICT ASSET ERROR: Missing flag/crest PNG for '{code}' ({p}) — silent blue-circle fallback disabled!")
-        mask = Image.new("L", (diameter, diameter), 0)
-        ImageDraw.Draw(mask).ellipse([0, 0, diameter - 1, diameter - 1], fill=255)
-        im.putalpha(mask)
-        rim = Image.new("RGBA", (diameter + 6, diameter + 6), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).ellipse([0, 0, diameter + 5, diameter + 5], outline=(255, 255, 255, 220), width=3)
-        rim.alpha_composite(im, dest=(3, 3))
-        badges[code] = rim
-    return badges
-
-
 def fmt_val(val: float, meta: dict) -> str:
     dec = int(meta.get("decimals", 1))
     pre = meta.get("prefix", "")
     suf = meta.get("suffix", "")
     if dec == 0:
-        return f"{pre}{val:,.0f}{suf}"
+        return f"{pre}{int(round(val)):,}{suf}"
     return f"{pre}{val:,.{dec}f}{suf}"
 
 
 def fmt_tick(val: float, meta: dict) -> str:
     pre = meta.get("prefix", "")
     suf = meta.get("suffix", "")
-    if val == 0:
+    if val <= 0.001:
         return f"{pre}0{suf}"
-    if val >= 10:
+    if val >= 10 or int(meta.get("decimals", 1)) == 0:
         return f"{pre}{int(round(val))}{suf}"
     return f"{pre}{val:.1f}{suf}"
 
 
-def fit_font(role: str, start_size: int, text: str, max_w: int, min_size: int = 34):
-    """Shrinks font size cleanly until text fits comfortably inside max_w (zero edge clipping!)."""
+def fit_font(role: str, start_size: int, text: str, max_w: int, min_size: int = 24):
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
     sz = start_size
     while sz > min_size:
@@ -272,8 +382,24 @@ def fit_font(role: str, start_size: int, text: str, max_w: int, min_size: int = 
     return font(role, min_size)
 
 
-def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed: int) -> Image.Image:
-    """Pre-renders Universal Safe-Zone Turkish studio background (y=135..1355, clear of Shorts/Reels UI!)."""
+def _source_label(ds_key: str, meta: dict) -> str:
+    if meta.get("source_label"):
+        return tr_upper(meta["source_label"])
+    if ds_key == "super_lig_champions":
+        return "TFF RESMİ ARŞİV"
+    if ds_key == "champions_league":
+        return "UEFA RESMİ ARŞİV"
+    if ds_key == "turkey_cities":
+        return "TÜİK RESMİ VERİ"
+    if ds_key == "top_brands":
+        return "INTERBRAND KÜRESEL"
+    return "DÜNYA BANKASI CANLI"
+
+
+def build_static_backdrop_bgr(theme: str, ds_key: str, meta: dict, y_start: int, y_end: int, top_k: int, row_pitch: float, bar_h: int, seed: int) -> np.ndarray:
+    """Pre-renders Universal Safe-Zone Turkish studio background ONCE as NumPy BGR (y=130..1422!)."""
+    src_lbl = _source_label(ds_key, meta)
+
     if theme == "vox":
         c = make_paper_canvas((247, 243, 235), grain=1.8, seed=seed)
         ink = (20, 22, 28)
@@ -282,26 +408,24 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
 
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        d.rectangle([64, 134, 146, 148], fill=(*crimson, 255))
-        d.line([(64, 158), (W - 64, 158)], fill=(*ink, 235), width=3)
-        vox_hdr = "VERİ ARENASI  //  TFF RESMİ ARŞİV" if "SÜPER" in meta["title"].upper() else "VERİ ARENASI  //  DÜNYA BANKASI CANLI"
-        d.text((64, 168), vox_hdr, font=font("mono", 20), fill=(*crimson, 255))
-        f_title = fit_font("serif", 64, meta["title"], W - 128, min_size=38)
-        d.text((64, 200), meta["title"], font=f_title, fill=(*ink, 255))
+        d.rectangle([SAFE_L, 130, SAFE_L + 84, 144], fill=(*crimson, 255))
+        d.line([(SAFE_L, 154), (SAFE_R, 154)], fill=(*ink, 235), width=3)
+        d.text((SAFE_L, 166), f"VERİ ARENASI  //  {src_lbl}", font=font("mono", 20), fill=(*crimson, 255))
+        f_title = fit_font("serif", 58, meta["title"], SAFE_W - 18, min_size=34)
+        d.text((SAFE_L, 200), meta["title"], font=f_title, fill=(*ink, 255))
         sub_txt = f"{meta['subtitle']}  •  {y_start}–{y_end}"
-        f_sub = fit_font("ui_semi", 25, sub_txt, W - 128, min_size=18)
-        d.text((64, 276), sub_txt, font=f_sub, fill=(*muted, 255))
-        d.line([(64, 314), (W - 64, 314)], fill=(*ink, 45), width=2)
+        f_sub = fit_font("ui_semi", 24, sub_txt, SAFE_W - 18, min_size=17)
+        d.text((SAFE_L, 274), sub_txt, font=f_sub, fill=(*muted, 255))
+        d.line([(SAFE_L, 312), (SAFE_R, 312)], fill=(*ink, 45), width=2)
         c.alpha_composite(ov)
 
-        # Safe-Zone Leader Card (y=1122..1246, cleanly above Shorts/Reels UI!)
-        draw_soft_card_light(c, (64, 1122, W - 140, 1246), radius=18, fill=(255, 255, 255), border=(210, 204, 194))
+        # Safe-Zone Leader Card (y=1178..1310)
+        draw_soft_card_light(c, (SAFE_L, LDR_Y1, SAFE_R, LDR_Y2), radius=20, fill=(255, 255, 255), border=(210, 204, 194))
         ov2 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d2 = ImageDraw.Draw(ov2)
-        d2.rectangle([64, 1122, 78, 1246], fill=(*crimson, 255))
-        d2.text((100, 1138), "ZİRVE LİDERİ", font=font("mono", 20), fill=(*crimson, 255))
+        ImageDraw.Draw(ov2).rectangle([SAFE_L, LDR_Y1, SAFE_L + 14, LDR_Y2], fill=(*crimson, 255))
         c.alpha_composite(ov2)
-        return c
+        return np.asarray(c.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
+
     else:
         c = make_studio_canvas(W, H, orb1_rgb=(0, 180, 255), orb2_rgb=(255, 168, 36), dot_grid=False, seed=seed)
         cyan = (56, 217, 255)
@@ -313,84 +437,139 @@ def build_static_backdrop(theme: str, meta: dict, y_start: int, y_end: int, seed
         for gy in range(0, H, 60):
             d.line([(0, gy), (W, gy)], fill=(56, 217, 255, 14), width=1)
 
-        d.rectangle([54, 132, W - 140, 182], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
-        src_hdr = "VERİ TERMİNALİ // TFF RESMİ ARŞİV" if "SÜPER" in meta["title"].upper() else "VERİ TERMİNALİ // DÜNYA BANKASI"
-        d.text((76, 144), src_hdr, font=font("mono", 19), fill=(*cyan, 255))
+        d.rectangle([SAFE_L, 130, SAFE_R, 180], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
+        d.text((SAFE_L + 20, 142), f"VERİ TERMİNALİ // {src_lbl}", font=font("mono", 19), fill=(*cyan, 255))
 
-        f_tt = fit_font("display", 56, meta["title"].upper(), W - 196, min_size=34)
-        d.text((54, 196), meta["title"].upper(), font=f_tt, fill=(255, 255, 255, 255))
-        sub_txt = f"{meta['subtitle'].upper()}  |  {y_start}–{y_end}"
-        f_ts = fit_font("mono", 19, sub_txt, W - 196, min_size=14)
-        d.text((54, 272), sub_txt, font=f_ts, fill=(*amber, 235))
+        t_up = tr_upper(meta["title"])
+        f_tt = fit_font("display", 56, t_up, SAFE_W - 12, min_size=32)
+        d.text((SAFE_L, 194), t_up, font=f_tt, fill=(255, 255, 255, 255))
+        sub_up = f"{tr_upper(meta['subtitle'])}  |  {y_start}–{y_end}"
+        f_ts = fit_font("mono", 19, sub_up, SAFE_W - 12, min_size=14)
+        d.text((SAFE_L, 272), sub_up, font=f_ts, fill=(*amber, 235))
 
-        # Safe-Zone track lanes (matches actual top_k so 6-club Süper Lig has zero empty lanes!)
-        n_lanes = min(8, int(meta.get("n_lanes", 8)))
-        for slot_i in range(n_lanes):
-            sy1 = 328 + slot_i * 94
-            d.rectangle([54, sy1, W - 140, sy1 + 80], fill=(9, 22, 42, 184), outline=(56, 217, 255, 56), width=1)
+        # Dynamic lane tracks perfectly matched to top_k (zero empty gap on 6-club Süper Lig!)
+        lane_h = int(row_pitch - 12)
+        for slot_i in range(top_k):
+            sy1 = int(CHART_Y0 + slot_i * row_pitch)
+            d.rounded_rectangle([SAFE_L, sy1, SAFE_R, sy1 + lane_h], radius=12, fill=(9, 22, 42, 185), outline=(56, 217, 255, 58), width=1)
 
-        # Safe-Zone Leader Card (y=1118..1244)
-        d.rectangle([54, 1118, W - 140, 1244], fill=(8, 24, 46, 225), outline=(*amber, 190), width=2)
+        # Safe-Zone Leader Card (y=1178..1310)
+        d.rounded_rectangle([SAFE_L, LDR_Y1, SAFE_R, LDR_Y2], radius=16, fill=(8, 24, 46, 228), outline=(*amber, 195), width=2)
         c.alpha_composite(ov)
-        return c
+        return np.asarray(c.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
 
 
 # ---------------------------------------------------------------------------
-# Crisp Tactile Data-Race Audio (Subtle marimba year pulse + overtake chime!)
+# Rich Documentary Data-Race Audio (120 BPM Pulse + Marimba + Overtake + Champion Fanfare!)
 # ---------------------------------------------------------------------------
 
-def synth_soft_tick(freq: float = 520.0, dur: float = 0.12) -> np.ndarray:
+def synth_soft_tick(freq: float = 540.0, dur: float = 0.085) -> np.ndarray:
     n = int(dur * SR)
     t = np.linspace(0, dur, n, endpoint=False)
-    env = (1.0 - np.exp(-t * 320.0)) * np.exp(-t * 28.0)
+    env = (1.0 - np.exp(-t * 480.0)) * np.exp(-t * 40.0)
     return (0.72 * np.sin(2 * np.pi * freq * t) + 0.28 * np.sin(2 * np.pi * freq * 2.0 * t)) * env
 
 
-def synth_overtake_chime(freq: float = 587.33) -> np.ndarray:
-    dur = 0.55
+def synth_overtake_chime(freq: float = 659.25) -> np.ndarray:
+    dur = 0.52
     n = int(dur * SR)
     t = np.linspace(0, dur, n, endpoint=False)
-    env = (1.0 - np.exp(-t * 220.0)) * np.exp(-t * 6.5)
+    env = (1.0 - np.exp(-t * 260.0)) * np.exp(-t * 7.2)
     return (
-        0.55 * np.sin(2 * np.pi * freq * t)
+        0.52 * np.sin(2 * np.pi * freq * t)
         + 0.30 * np.sin(2 * np.pi * (freq * 1.25) * t)
-        + 0.15 * np.sin(2 * np.pi * (freq * 1.5) * t)
+        + 0.18 * np.sin(2 * np.pi * (freq * 1.5) * t)
     ) * env
 
 
-def synth_ambient_bed(duration: float, seed: int) -> np.ndarray:
-    """Generates a warm, subtle rhythmic lo-fi synth pulse bed so the race feels cinematic & alive."""
-    n = int((duration + 0.5) * SR)
-    t = np.linspace(0, duration + 0.5, n, endpoint=False)
-    # Warm sub-bass chord progression cycling every 4 seconds (A minor -> F -> C -> G)
+def synth_champion_fanfare(dur: float = 2.6) -> np.ndarray:
+    """Triumphant warm documentary brass/chime major-9th swell on final year champion reveal!"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n, endpoint=False)
+    # Rising C-G-E-B-D warm chord + crisp sub hit
+    sub = np.sin(2 * np.pi * (92.0 * np.exp(-t * 0.9) + 48.0) * t) * np.exp(-t * 2.4) * 0.45
+    notes = [(261.63, 0.00, 0.30), (329.63, 0.06, 0.26), (392.00, 0.12, 0.24), (523.25, 0.18, 0.24), (587.33, 0.24, 0.18)]
+    chord = np.zeros(n, dtype=np.float64)
+    for f, delay, w in notes:
+        mask = t >= delay
+        td = np.maximum(0.0, t - delay)
+        env = (1.0 - np.exp(-td * 48.0)) * np.exp(-td * 1.65)
+        sig = (0.70 * np.sin(2 * np.pi * f * td) + 0.22 * np.sin(2 * np.pi * f * 2.0 * td) + 0.08 * np.sin(2 * np.pi * f * 3.0 * td))
+        chord += np.where(mask, sig * env * w, 0.0)
+    return sub + chord
+
+
+def synth_documentary_bed(duration: float, race_dur: float, seed: int) -> np.ndarray:
+    """Rhythmic 120 BPM documentary data-race soundtrack: warm sub-bass + muted marimba arpeggio + gentle pulse."""
+    n = int((duration + 0.6) * SR)
+    t = np.linspace(0, duration + 0.6, n, endpoint=False)
     chords = [
-        (110.00, 220.00, 261.63, 329.63),
-        (87.31,  174.61, 220.00, 261.63),
-        (130.81, 261.63, 329.63, 392.00),
-        (98.00,  196.00, 246.94, 293.66),
+        (73.42, 146.83, 220.00, 261.63, 329.63),  # Dm9
+        (58.27, 116.54, 174.61, 220.00, 293.66),  # Bbmaj7
+        (65.41, 130.81, 196.00, 246.94, 329.63),  # Cmaj7
+        (55.00, 110.00, 164.81, 220.00, 261.63),  # Am7
     ]
     out = np.zeros(n, dtype=np.float64)
-    beat_hz = 2.0  # 120 BPM subtle pulse
-    pulse = 0.65 + 0.35 * np.sin(2 * np.pi * beat_hz * t - math.pi / 2) ** 2
-    for seg_i in range(int(math.ceil(duration / 4.0))):
-        s0 = int(seg_i * 4.0 * SR)
-        s1 = min(n, int((seg_i + 1) * 4.0 * SR))
+    rng = np.random.default_rng(seed + 19)
+
+    # 1) Warm sidechained chord pad + sub-bass
+    seg_len = 4.0
+    pulse_env = 0.58 + 0.42 * (np.sin(2 * np.pi * 2.0 * t - math.pi / 2) ** 2)
+    for ci in range(int(math.ceil(duration / seg_len))):
+        s0 = int(ci * seg_len * SR)
+        s1 = min(n, int((ci + 1) * seg_len * SR))
         if s0 >= n:
             break
         ts = t[s0:s1]
-        ch = chords[(seg_i + seed) % len(chords)]
+        ch = chords[(ci + seed) % len(chords)]
         seg = (
-            0.40 * np.sin(2 * np.pi * ch[0] * ts)
-            + 0.25 * np.sin(2 * np.pi * ch[1] * ts)
-            + 0.18 * np.sin(2 * np.pi * ch[2] * ts)
-            + 0.14 * np.sin(2 * np.pi * ch[3] * ts)
+            0.34 * np.sin(2 * np.pi * ch[0] * ts)
+            + 0.22 * np.sin(2 * np.pi * ch[1] * ts)
+            + 0.16 * np.sin(2 * np.pi * ch[2] * ts)
+            + 0.12 * np.sin(2 * np.pi * ch[3] * ts)
         )
-        # Smooth crossfade envelope per 4s bar
         fade = np.ones(s1 - s0)
-        fl = min(int(0.08 * SR), (s1 - s0) // 4)
+        fl = min(int(0.10 * SR), (s1 - s0) // 4)
         fade[:fl] = np.linspace(0, 1, fl)
         fade[-fl:] = np.linspace(1, 0, fl)
-        out[s0:s1] += seg * pulse[s0:s1] * fade * 0.22
+        out[s0:s1] += seg * pulse_env[s0:s1] * fade * 0.22
+
+    # 2) Crisp muted marimba 8th-note data-race arpeggio (0.25s grid = 120 BPM!)
+    step = 0.25
+    n_steps = int(race_dur / step)
+    arp_idx = [1, 2, 3, 4, 3, 2, 4, 2]
+    for si in range(n_steps):
+        t0 = si * step
+        ch = chords[(int(t0 // seg_len) + seed) % len(chords)]
+        f_note = ch[arp_idx[si % len(arp_idx)]] * (2.0 if (si % 8 in (3, 7)) else 1.0)
+        m_dur = 0.19
+        mn = int(m_dur * SR)
+        tm = np.linspace(0, m_dur, mn, endpoint=False)
+        menv = (1.0 - np.exp(-tm * 320.0)) * np.exp(-tm * 18.0)
+        vel = 0.11 if (si % 2 == 0) else 0.068
+        clip = (0.78 * np.sin(2 * np.pi * f_note * tm) + 0.22 * np.sin(2 * np.pi * f_note * 2.0 * tm)) * menv * vel
+        s0 = int(t0 * SR)
+        s1 = min(n, s0 + mn)
+        if s0 < n:
+            out[s0:s1] += clip[: s1 - s0]
+
+        # Subtle soft kick on beats 0, 2, 4, 6
+        if si % 2 == 0:
+            kn = int(0.11 * SR)
+            tk = np.linspace(0, 0.11, kn, endpoint=False)
+            k_sig = np.sin(2 * np.pi * (120.0 * np.exp(-tk * 38.0) + 46.0) * tk) * np.exp(-tk * 26.0) * 0.18
+            ks1 = min(n, s0 + kn)
+            if s0 < n:
+                out[s0:ks1] += k_sig[: ks1 - s0]
+        else:
+            # Tiny brushed shaker click on off-beats
+            hn = int(0.032 * SR)
+            th = np.linspace(0, 0.032, hn, endpoint=False)
+            h_sig = rng.normal(0.0, 1.0, hn) * np.exp(-th * 120.0) * 0.032
+            hs1 = min(n, s0 + hn)
+            if s0 < n:
+                out[s0:hs1] += h_sig[: hs1 - s0]
+
     return out
 
 
@@ -410,7 +589,6 @@ def next_episode(dataset_key: str, theme_arg: str) -> Tuple[int, int, str, str]:
     return ep, seed, ts, resolved
 
 
-# Regional Filter Sets (instantly multiplies 46 datasets into 130+ distinct Global / Europe / Asia races!)
 REGION_FILTERS = {
     "global": {"label": "", "codes": None},
     "europe": {
@@ -446,15 +624,43 @@ def pick_balanced_combo(region_arg: str) -> Tuple[str, str]:
             state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         except Exception:
             state = {}
-    combos = [(k, r) for k in keys for r in sorted(set(regions))]
+    combos = []
+    for k in keys:
+        if k in CUSTOM_LOCAL_DATASETS:
+            combos.append((k, "global"))
+        else:
+            for r in sorted(set(regions)):
+                combos.append((k, r))
     min_cnt = min(int(state.get(f"{k}_{r}", 0)) for k, r in combos)
     least_used = [c for c in combos if int(state.get(f"{c[0]}_{c[1]}", 0)) == min_cnt]
     return random.choice(least_used)
 
 
+def resolve_smooth_slots(vis_order: List[int], row_pos: Dict[int, float], top_k: int) -> Dict[int, float]:
+    """
+    Two-pass collision-free vertical relaxation:
+    Sorts visible entities by actual animated Y position, guarantees >= 0.90 separation (ZERO overlapping rows!),
+    and clamps strictly within [0 .. top_k - 1] (ZERO vertical gaps or cutoffs!).
+    """
+    ordered_by_y = sorted(vis_order, key=lambda ci: (row_pos[ci], vis_order.index(ci)))
+    min_gap = 0.90
+    s_vals = [max(0.0, min(float(top_k - 1), row_pos[ci])) for ci in ordered_by_y]
+    # Forward pass: prevent overlap from top down
+    for i in range(1, len(s_vals)):
+        if s_vals[i] < s_vals[i - 1] + min_gap:
+            s_vals[i] = s_vals[i - 1] + min_gap
+    # Backward pass: keep bottom inside [0 .. top_k - 1]
+    if s_vals and s_vals[-1] > float(top_k - 1):
+        s_vals[-1] = float(top_k - 1)
+        for i in range(len(s_vals) - 2, -1, -1):
+            if s_vals[i] > s_vals[i + 1] - min_gap:
+                s_vals[i] = max(0.0, s_vals[i + 1] - min_gap)
+    return {ci: s for ci, s in zip(ordered_by_y, s_vals)}
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", default="random", help="Dataset key or 'random' (auto-discovers all cached World Bank JSONs)")
+    parser.add_argument("--dataset", default="random", help="Dataset key or 'random'")
     parser.add_argument("--region", choices=["global", "europe", "asia", "random"], default="random")
     parser.add_argument("--theme", choices=["vox", "terminal", "random"], default="random")
     args = parser.parse_args()
@@ -475,16 +681,14 @@ def main():
     all_countries: dict = doc["countries"]
     data: dict = doc["data"]
 
-    # Localize dataset titles & country names into crisp natural Turkish!
     if ds_key in DATASET_TR:
         meta["title"], meta["subtitle"] = DATASET_TR[ds_key]
     for iso3, cinfo in all_countries.items():
-        if iso3 in COUNTRY_TR:
+        if iso3 in COUNTRY_TR and ds_key not in CUSTOM_LOCAL_DATASETS:
             cinfo["short"], cinfo["full"] = COUNTRY_TR[iso3]
 
-    # Apply regional edition filter cleanly (skip for non-ISO local Turkish datasets like super_lig_champions!)
     rcfg = REGION_FILTERS[region_key]
-    if rcfg["codes"] is not None and any(k in rcfg["codes"] for k in all_countries):
+    if ds_key not in CUSTOM_LOCAL_DATASETS and rcfg["codes"] is not None and any(k in rcfg["codes"] for k in all_countries):
         countries = {k: v for k, v in all_countries.items() if k in rcfg["codes"]}
         meta["title"] = f"{rcfg['label']}{meta['title']}"
     else:
@@ -492,43 +696,125 @@ def main():
         region_key = "global"
 
     ep, seed, ts, theme = next_episode(f"{ds_key}_{region_key}", args.theme)
-    # Crisp viral pacing: 35-42s total so completion rate & rewatch stay high!
     n_yrs = len(years)
     duration = round(max(35.0, min(42.0, 32.0 + n_yrs * 0.14)), 1)
     hold_end = 3.2
     race_dur = duration - hold_end
     n_frames = int(duration * FPS)
     top_k = min(8, len(countries))
-    meta["n_lanes"] = top_k
+    is_discrete = bool(meta.get("discrete_delta")) or (int(meta.get("decimals", 1)) == 0 and "kupa" in str(meta.get("suffix", "")).lower())
 
-    # Assign deterministic high-contrast color per country/club (Turkey & Turkish clubs get iconic colors!)
-    CLUB_COLS = {"GS": (224, 42, 46), "FB": (245, 198, 28), "BJK": (212, 218, 228), "TS": (152, 32, 68), "BUR": (34, 178, 84), "IBK": (242, 118, 32)}
+    # Dynamic vertical geometry (6-club Süper Lig scales up to fill chart cleanly with huge crests!)
+    row_pitch = CHART_H / float(top_k)
+    bar_h = min(98, int(row_pitch * 0.74))
+    badge_diam = min(72, max(44, bar_h - 14))
+    lane_h = int(row_pitch - 12)
+
     pal = VOX_PALETTE if theme == "vox" else TERM_PALETTE
     iso3_list = sorted(countries.keys())
-    col_map = {iso3: (CLUB_COLS[iso3] if iso3 in CLUB_COLS else ((226, 36, 46) if iso3 == "TUR" else pal[i % len(pal)])) for i, iso3 in enumerate(iso3_list)}
+    col_map_rgb = {
+        iso3: ENTITY_COLORS_RGB.get(iso3, pal[i % len(pal)])
+        for i, iso3 in enumerate(iso3_list)
+    }
+    col_map_bgr = {k: (v[2], v[1], v[0]) for k, v in col_map_rgb.items()}
     tur_ci = iso3_list.index("TUR") if "TUR" in iso3_list else -1
 
-    badge_diam = 46 if theme == "vox" else 42
-    badges = preload_flag_badges([info["iso2"] for info in countries.values()], diameter=badge_diam)
-    bg_pil = build_static_backdrop(theme, meta, years[0], years[-1], seed=seed)
+    rim_c = (255, 255, 255, 235) if theme == "terminal" else (255, 255, 255, 248)
+    row_badges = preload_badge_sprites([info["iso2"] for info in countries.values()], diameter=badge_diam, rim_col=rim_c)
+    ldr_badges = preload_badge_sprites([info["iso2"] for info in countries.values()], diameter=68, rim_col=(255, 206, 72, 245))
+    bg_bgr = build_static_backdrop_bgr(theme, ds_key, meta, years[0], years[-1], top_k, row_pitch, bar_h, seed=seed)
 
-    # Pre-build dense numeric arrays for instant frame interpolation
+    # Pre-build dense numeric matrix
     mat = np.zeros((n_yrs, len(iso3_list)), dtype=np.float64)
     for yi, y in enumerate(years):
         yd = data.get(str(y), {})
         for ci, c in enumerate(iso3_list):
             mat[yi, ci] = float(yd.get(c, 0.0))
 
-    # Smooth row slot tracking (float index 0..top_k) for buttery-smooth rank overtakes!
-    row_pos = {ci: float(top_k + 1) for ci in range(len(iso3_list))}
+    row_pos = {ci: float(top_k) for ci in range(len(iso3_list))}
     order0 = np.argsort(-mat[0])
     for rk, ci in enumerate(order0):
-        row_pos[int(ci)] = float(rk if rk < top_k else top_k + 1)
+        row_pos[int(ci)] = float(rk if rk < top_k else top_k)
 
     smooth_scale = float(max(1e-6, np.max(mat[0]) * 1.06))
     prev_leader = int(order0[0])
     prev_yr_int = years[0]
-    sound_events = []  # (t_sec, kind, freq)
+    sound_events = []
+
+    # Pre-cache static entity row label sprites ONCE (huge speedup — zero per-frame PIL re-rasterizing!)
+    f_lbl_vox = font("ui_bold", 25 if top_k <= 6 else 23)
+    f_lbl_term = font("mono", 23 if top_k <= 6 else 20)
+    f_val_vox = font("mono", 27 if top_k <= 6 else 24)
+    f_val_term = font("mono", 26 if top_k <= 6 else 23)
+    f_dlt_term = font("mono", 18)
+    f_tick = font("mono", 18)
+    f_yr_vox = font("display", 32)
+    f_yr_term = font("mono", 24)
+    f_wm_big = font("condensed", 152)
+    f_ldr_eyebrow = font("mono", 20)
+    f_ldr_name = font("serif", 44) if theme == "vox" else font("display", 46)
+    f_ldr_val = font("mono", 48)
+    f_tr_pill = font("ui_bold", 25)
+
+    label_sprites: Dict[int, Tuple[Tuple[np.ndarray, np.ndarray], int, int]] = {}
+    for ci, iso3 in enumerate(iso3_list):
+        txt_s = tr_upper(countries[iso3]["short"])[:12]
+        is_tr = (iso3 == "TUR")
+        if theme == "vox":
+            col_l = (212, 34, 44, 255) if is_tr else (20, 22, 28, 255)
+            label_sprites[ci] = make_text_sprite(txt_s, f_lbl_vox, col_l)
+        else:
+            col_l = (255, 215, 70, 255) if is_tr else (240, 248, 255, 255)
+            label_sprites[ci] = make_text_sprite(txt_s, f_lbl_term, col_l)
+
+    # Pre-cache subtle year watermark + top-right year pill sprites per unique integer year (<=75 years!)
+    yr_pill_cache: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+    yr_wm_cache: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+    for y_val in range(years[0], years[-1] + 1):
+        if theme == "vox":
+            im_p = Image.new("RGBA", (158, 46), (0, 0, 0, 0))
+            dp = ImageDraw.Draw(im_p)
+            dp.rounded_rectangle([0, 0, 157, 45], radius=22, fill=(212, 46, 46, 255))
+            draw_centered_text(dp, 79, 5, str(y_val), f_yr_vox, (255, 255, 255, 255))
+            yr_pill_cache[y_val] = _pil_to_premul_bgr(im_p)
+
+            im_w = Image.new("RGBA", (320, 170), (0, 0, 0, 0))
+            ImageDraw.Draw(im_w).text((12, 0), str(y_val), font=f_wm_big, fill=(20, 22, 28, 28))
+            yr_wm_cache[y_val] = _pil_to_premul_bgr(im_w)
+        else:
+            im_p = Image.new("RGBA", (174, 40), (0, 0, 0, 0))
+            dp = ImageDraw.Draw(im_p)
+            dp.rounded_rectangle([0, 0, 173, 39], radius=8, fill=(255, 196, 54, 34), outline=(255, 196, 54, 215), width=2)
+            draw_centered_text(dp, 87, 7, f"YIL: {y_val}", f_yr_term, (255, 206, 72, 255))
+            yr_pill_cache[y_val] = _pil_to_premul_bgr(im_p)
+
+    # Pre-cache static CTA pill if Turkey live rank isn't active
+    static_cta_text = meta.get("cta") or (
+        "SENİN TAKIMIN HANGİSİ? YORUMA YAZ!" if ds_key in ("super_lig_champions", "champions_league")
+        else "EN ÇOK HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
+    )
+    cta_cache: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+
+    def get_cta_sprite(txt: str) -> Tuple[np.ndarray, np.ndarray]:
+        txt = tr_upper(txt)
+        if txt not in cta_cache:
+            im_c = Image.new("RGBA", (SAFE_W, CTA_Y2 - CTA_Y1), (0, 0, 0, 0))
+            dc = ImageDraw.Draw(im_c)
+            if theme == "vox":
+                dc.rounded_rectangle([0, 0, SAFE_W - 1, CTA_Y2 - CTA_Y1 - 1], radius=41, fill=(212, 36, 46, 248))
+            else:
+                dc.rounded_rectangle([0, 0, SAFE_W - 1, CTA_Y2 - CTA_Y1 - 1], radius=41, fill=(212, 36, 46, 240), outline=(255, 215, 70, 225), width=2)
+            f_c = fit_font("ui_bold", 25, txt, SAFE_W - 44, min_size=18)
+            draw_centered_text(dc, SAFE_W // 2, (CTA_Y2 - CTA_Y1 - f_c.size) // 2 - 2, txt, f_c, (255, 255, 255, 255))
+            cta_cache[txt] = _pil_to_premul_bgr(im_c)
+        return cta_cache[txt]
+
+    # Pre-generate deterministic subtle gold winner sparks for final hold
+    rng_sp = np.random.default_rng(seed + 77)
+    sparks = [
+        (rng_sp.uniform(SAFE_L + 24, SAFE_R - 24), rng_sp.uniform(LDR_Y1 + 12, LDR_Y2 - 12), rng_sp.uniform(0.0, 6.28), rng_sp.uniform(2.5, 5.5))
+        for _ in range(18)
+    ]
 
     from vps_codec import get_vcodec_args
     raw_mp4 = WORK_DIR / f"race_{ds_key}_{theme}_ep{ep}_raw.mp4"
@@ -543,27 +829,20 @@ def main():
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-    # Preload fonts
-    f_lbl_vox = font("ui_bold", 24)
-    f_val_vox = font("mono", 25)
-    f_tick = font("mono", 19)
-    f_wm_big = font("condensed", 156)
-    f_ldr_vox = font("serif", 46)
-    f_ldr_val = font("mono", 52)
-    f_tr_pill = font("ui_bold", 26)
+    # Active ROI coordinates for lightweight per-frame dynamic text strip
+    # Covers chart ticks + right values + leader card text cleanly (1/3 of full 1080x1920 area!)
+    TXT_X0, TXT_Y0 = SAFE_L, 316
+    TXT_W, TXT_H = SAFE_W + 40, (LDR_Y2 - TXT_Y0) + 8
 
-    f_lbl_term = font("mono", 21)
-    f_val_term = font("mono", 24)
-    f_dlt_term = font("mono", 18)
-    f_yr_term = font("mono", 22)
-    f_ldr_term_sub = font("mono", 19)
-    f_ldr_term_name = font("display", 46)
-    f_ldr_term_val = font("mono", 52)
+    left_x = 240 if theme == "vox" else 234
+    max_w = 486 if theme == "vox" else 472
 
-    print(f"[Bar Race PRO TR | {ds_key} | {theme.upper()}] Rendering 60 FPS Episode #{ep} ({years[0]}-{years[-1]}, {duration:.1f}s)...")
+    print(f"[Bar Race PRO v2 TR | {ds_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({years[0]}-{years[-1]}, {duration:.1f}s)...")
     try:
         for f_i in range(n_frames):
             t_sec = f_i / float(FPS)
+            in_hold = t_sec >= race_dur
+            hold_t = max(0.0, t_sec - race_dur)
             u = min(1.0, t_sec / race_dur)
             u_eased = u if u >= 1.0 else (0.15 * u + 0.85 * (u * u * (3.0 - 2.0 * u)))
             yf = u_eased * (n_yrs - 1)
@@ -576,7 +855,7 @@ def main():
 
             if cur_yr != prev_yr_int:
                 prev_yr_int = cur_yr
-                pitch = 380.0 + 260.0 * u_eased
+                pitch = 400.0 + 280.0 * u_eased
                 sound_events.append((t_sec, "tick", pitch))
 
             order = np.argsort(-vals)
@@ -585,179 +864,204 @@ def main():
                 prev_leader = leader_ci
                 sound_events.append((t_sec, "overtake", 659.25))
 
-            # Smooth vertical rank interpolation + strict anti-overlap separation!
             for rk, ci in enumerate(order):
-                target_r = float(rk) if rk < top_k else float(top_k + 0.9)
-                row_pos[int(ci)] += (target_r - row_pos[int(ci)]) * 0.22
+                target_r = float(rk) if rk < top_k else float(top_k)
+                row_pos[int(ci)] += (target_r - row_pos[int(ci)]) * 0.24
 
-            # Enforce minimum vertical slot separation (zero overlapping text during rank swaps!)
             vis_order = [int(ci) for ci in order[:top_k]]
-            disp_slot: Dict[int, float] = {}
-            prev_s = -1.0
-            for ci in vis_order:
-                s = max(0.0, row_pos[ci])
-                if prev_s >= 0.0 and s < prev_s + 0.86:
-                    s = prev_s + 0.86
-                disp_slot[ci] = min(float(top_k - 1) + 0.12, s)
-                prev_s = disp_slot[ci]
+            disp_slot = resolve_smooth_slots(vis_order, row_pos, top_k)
 
             target_scale = max(1e-6, float(vals[leader_ci]) * 1.05)
-            smooth_scale += (target_scale - smooth_scale) * 0.12
+            smooth_scale += (target_scale - smooth_scale) * 0.14
 
-            canvas = bg_pil.copy()
-            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            d = ImageDraw.Draw(ov)
+            frame = bg_bgr.copy()
 
-            # Turkey live rank lookup
-            tur_rank = (int(np.where(order == tur_ci)[0][0]) + 1) if tur_ci >= 0 else 0
-            tur_val = float(vals[tur_ci]) if tur_ci >= 0 else 0.0
-
+            # 1) Unobscured Top-Right Live Year Pill + Subtle Watermark (drawn BEFORE bars so ZERO cutoffs!)
             if theme == "vox":
-                ink = (20, 22, 28)
-                muted = (108, 104, 98)
-                left_x, max_w = 228, 495  # Bar ends <=723, value text <=885 (clear of right Shorts/Reels UI!)
-
-                # Dynamic gridlines & top ticks
+                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 158, 158)
+                _blit_premul(frame, yr_wm_cache[cur_yr], SAFE_R - 308, CHART_Y0 + CHART_H - 168)
+                # Subtle vertical reference gridlines
                 for frac_g in (0.0, 0.5, 1.0):
                     gx = int(left_x + max_w * frac_g)
-                    d.line([(gx, 360), (gx, 1090)], fill=(*ink, 24), width=2)
-                    draw_centered_text(d, gx, 326, fmt_tick(smooth_scale * frac_g, meta), f_tick, (*muted, 255))
-
-                # Giant bold year watermark cleanly inside Safe Zone!
-                d.text((668, 935), str(cur_yr), font=f_wm_big, fill=(*ink, 46))
-
-                flag_blits = []
-                for ci in reversed(vis_order):
-                    slot = disp_slot[ci]
-                    y1 = int(366 + slot * 91)
-                    val = float(vals[ci])
-                    bw = max(68, int(max_w * min(1.0, val / smooth_scale)))
-                    iso3 = iso3_list[ci]
-                    cinfo = countries[iso3]
-                    col = col_map[iso3]
-                    is_tr = (iso3 == "TUR")
-
-                    # Solid cream row wipe prevents ANY background bleed!
-                    d.rectangle([52, y1 - 4, W - 130, y1 + 78], fill=(247, 243, 235, 220))
-                    lbl = cinfo["short"][:11]
-                    bb = d.textbbox((0, 0), lbl, font=f_lbl_vox)
-                    lbl_col = (212, 34, 44, 255) if is_tr else (*ink, 255)
-                    d.text((left_x - 18 - (bb[2] - bb[0]), y1 + 21), lbl, font=f_lbl_vox, fill=lbl_col)
-                    d.rounded_rectangle(
-                        [left_x, y1, left_x + bw, y1 + 70], radius=10,
-                        fill=(*col, 255), outline=((255, 215, 70, 255) if is_tr else None), width=3 if is_tr else 0,
-                    )
-                    d.text((left_x + bw + 14, y1 + 20), fmt_val(val, meta), font=f_val_vox, fill=lbl_col)
-                    flag_blits.append((cinfo["iso2"], left_x + bw - 30, y1 + 35))
-
-                # Leader card inside Safe Zone (y=1122..1246)
-                l_info = countries[iso3_list[leader_ci]]
-                l_val_s = fmt_val(float(vals[leader_ci]), meta)
-                d.text((100, 1172), l_info["full"][:16], font=f_ldr_vox, fill=(*ink, 255))
-                vbb = d.textbbox((0, 0), l_val_s, font=f_ldr_val)
-                d.text((W - 164 - (vbb[2] - vbb[0]), 1168), l_val_s, font=f_ldr_val, fill=(*ink, 255))
-
-                # Live Turkey Rank Badge / CTA Pill (y=1264..1342, 100% inside Safe Zone!)
-                d.rounded_rectangle([64, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 245))
-                if tur_ci >= 0 and tur_val > 0:
-                    tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
-                elif ds_key == "super_lig_champions":
-                    tr_txt = "SENİN TAKIMIN HANGİSİ? YORUMA YAZ!"
-                else:
-                    tr_txt = "EN ÇOK HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
-                draw_centered_text(d, (64 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
-
-                canvas.alpha_composite(ov)
-                for code2, fcx, fcy in flag_blits:
-                    badge = badges[code2]
-                    canvas.alpha_composite(badge, dest=(fcx - badge.width // 2, fcy - badge.height // 2))
-
+                    cv2.line(frame, (gx, CHART_Y0), (gx, CHART_Y0 + CHART_H - 6), (222, 218, 210), 2)
             else:
-                cyan = (56, 217, 255)
-                amber = (255, 196, 54)
-                green = (46, 229, 157)
-                coral = (255, 92, 118)
-                left_x, max_w = 224, 470  # Ends <=694, value <=875 (100% clear of right UI!)
+                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 184, 135)
 
-                # Top terminal year badge cleanly aligned inside Safe Zone (x <= W-140)
-                yr_txt = f"YIL: {cur_yr}"
-                ybb = d.textbbox((0, 0), yr_txt, font=f_yr_term)
-                d.text((W - 158 - (ybb[2] - ybb[0]), 144), yr_txt, font=f_yr_term, fill=(*amber, 255))
+            # 2) Crisp Anti-Aliased OpenCV Bars + Pre-Cached Static Labels & Circular Badges!
+            txt_ov = Image.new("RGBA", (TXT_W, TXT_H), (0, 0, 0, 0))
+            td = ImageDraw.Draw(txt_ov)
 
-                flag_blits = []
-                for ci in reversed(vis_order):
-                    slot = disp_slot[ci]
-                    y1 = int(328 + slot * 94)
-                    val = float(vals[ci])
-                    pval = float(prev_vals[ci])
-                    pct_yoy = ((val - pval) / max(1e-6, pval)) * 100.0 if pval > 1e-6 else 0.0
-                    pct_yoy = max(-45.0, min(95.0, pct_yoy))
-                    dlt_s = f"{pct_yoy:+.1f}%"
-                    dlt_c = green if pct_yoy >= 0 else coral
+            if theme == "vox":
+                for frac_g in (0.0, 0.5, 1.0):
+                    gx = int(left_x + max_w * frac_g) - TXT_X0
+                    draw_centered_text(td, gx, 4, fmt_tick(smooth_scale * frac_g, meta), f_tick, (108, 104, 98, 255))
 
-                    bw = max(68, int(max_w * min(1.0, val / smooth_scale)))
-                    iso3 = iso3_list[ci]
-                    cinfo = countries[iso3]
-                    col = col_map[iso3]
-                    is_tr = (iso3 == "TUR")
+            tot_top8 = float(np.sum(vals[order[:top_k]])) + 1e-6
 
-                    # Opaque dark lane card prevents ANY text collision during rank swaps!
-                    lane_outline = (255, 92, 118, 220) if is_tr else (56, 217, 255, 72)
-                    d.rectangle([54, y1, W - 140, y1 + 80], fill=(9, 22, 42, 240), outline=lane_outline, width=2 if is_tr else 1)
-                    d.text((68, y1 + 27), cinfo["short"][:12], font=f_lbl_term, fill=((255, 215, 70, 255) if is_tr else (240, 248, 255, 255)))
-                    d.rectangle(
-                        [left_x, y1 + 14, left_x + bw, y1 + 66],
-                        fill=(*col, 242), outline=((255, 255, 255, 230) if is_tr else (255, 255, 255, 110)), width=2,
-                    )
-                    d.text((left_x + bw + 14, y1 + 13), fmt_val(val, meta), font=f_val_term, fill=(255, 255, 255, 255))
-                    d.text((left_x + bw + 14, y1 + 45), dlt_s, font=f_dlt_term, fill=(*dlt_c, 255))
-                    flag_blits.append((cinfo["iso2"], left_x + bw - 26, y1 + 40))
+            for ci in reversed(vis_order):
+                slot = disp_slot[ci]
+                val = float(vals[ci])
+                pval = float(prev_vals[ci])
+                iso3 = iso3_list[ci]
+                cinfo = countries[iso3]
+                bgr_c = col_map_bgr[iso3]
+                is_tr = (iso3 == "TUR")
+                is_leader_bar = (ci == leader_ci)
+                bspr = row_badges[cinfo["iso2"]]
+                bh_s, bw_s = bspr[0].shape[:2]
+                bw = max(bw_s + 16, int(max_w * min(1.0, val / smooth_scale)))
 
-                tot_top8 = float(np.sum(vals[order[:top_k]])) + 1e-6
-                dom_pct = 100.0 * float(vals[leader_ci]) / tot_top8
-                l_info = countries[iso3_list[leader_ci]]
-                l_val_s = fmt_val(float(vals[leader_ci]), meta)
+                if theme == "vox":
+                    y1 = int(CHART_Y0 + 6 + slot * row_pitch)
+                    y2 = y1 + bar_h
+                    yc = (y1 + y2) // 2
+                    # Draw bar cleanly (NO opaque cream wipe!)
+                    outline_c = (48, 198, 255) if (is_leader_bar and in_hold) else ((52, 206, 255) if is_tr else None)
+                    outline_w = 4 if (is_leader_bar and in_hold) else (3 if is_tr else 0)
+                    draw_rounded_bar_bgr(frame, left_x, y1, left_x + bw, y2, 12, bgr_c, outline_c, outline_w)
 
-                d.text((78, 1132), f"ZİRVE LİDERİ  //  {'ŞAMPİYONLUK PAYI' if ds_key == 'super_lig_champions' else 'İLK-8 PAYI'} %{dom_pct:.1f}", font=f_ldr_term_sub, fill=(*amber, 245))
-                d.text((78, 1168), l_info["full"].upper()[:15], font=f_ldr_term_name, fill=(255, 255, 255, 255))
-                vbb = d.textbbox((0, 0), l_val_s, font=f_ldr_term_val)
-                d.text((W - 164 - (vbb[2] - vbb[0]), 1168), l_val_s, font=f_ldr_term_val, fill=(*cyan, 255))
+                    # Champion golden shimmer sweep on #1 bar during final hold!
+                    if is_leader_bar and in_hold:
+                        sweep_x = int(left_x + ((hold_t * 1.15) % 1.35) * bw)
+                        sx1, sx2 = max(left_x + 4, sweep_x - 36), min(left_x + bw - 4, sweep_x + 36)
+                        if sx2 > sx1:
+                            roi_s = frame[y1 + 2 : y2 - 2, sx1:sx2].astype(np.float32)
+                            frame[y1 + 2 : y2 - 2, sx1:sx2] = np.clip(roi_s * 0.72 + np.array([150.0, 230.0, 255.0]) * 0.28, 0, 255).astype(np.uint8)
 
-                # Live Turkey Rank Badge / CTA Pill (y=1264..1342, 100% inside Safe Zone!)
-                d.rounded_rectangle([54, 1264, W - 140, 1342], radius=39, fill=(212, 36, 46, 238), outline=(255, 215, 70, 220), width=2)
-                if tur_ci >= 0 and tur_val > 0:
-                    tr_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
-                elif ds_key == "super_lig_champions":
-                    tr_txt = "SENİN TAKIMIN HANGİSİ? YORUMA YAZ!"
+                    # Blit pre-cached left label (right-aligned to left_x - 16)
+                    lspr, lw, lh = label_sprites[ci]
+                    _blit_premul(frame, lspr, left_x - 16 - lw, yc - lh // 2)
+                    # Blit circular badge strictly INSIDE bar right tip (zero overlap with value digits!)
+                    _blit_premul(frame, bspr, left_x + bw - bw_s - 6, yc - bh_s // 2)
+                    # Value text cleanly to the right of bar with generous air gap
+                    val_col = (212, 34, 44, 255) if is_tr else (20, 22, 28, 255)
+                    td.text((left_x + bw + 16 - TXT_X0, yc - f_val_vox.size // 2 - 2 - TXT_Y0), fmt_val(val, meta), font=f_val_vox, fill=val_col)
+
                 else:
-                    tr_txt = "HANGİ ÜLKE ŞAŞIRTTI? YORUMA YAZ!"
-                draw_centered_text(d, (54 + W - 140) // 2, 1288, tr_txt, f_tr_pill, (255, 255, 255, 255))
+                    y1 = int(CHART_Y0 + slot * row_pitch)
+                    y2 = y1 + lane_h
+                    yc = (y1 + y2) // 2
+                    by1 = yc - bar_h // 2
+                    by2 = by1 + bar_h
 
-                canvas.alpha_composite(ov)
-                for code2, fcx, fcy in flag_blits:
-                    badge = badges[code2]
-                    canvas.alpha_composite(badge, dest=(fcx - badge.width // 2, fcy - badge.height // 2))
+                    # Highlight border for Turkey or final champion lane
+                    if is_leader_bar and in_hold:
+                        cv2.rectangle(frame, (SAFE_L, y1), (SAFE_R, y2), (72, 212, 255), 3, cv2.LINE_AA)
+                    elif is_tr:
+                        cv2.rectangle(frame, (SAFE_L, y1), (SAFE_R, y2), (118, 92, 255), 2, cv2.LINE_AA)
 
-            bgr = np.asarray(canvas.convert("RGB"), dtype=np.uint8)[:, :, ::-1]
-            proc.stdin.write(bgr.tobytes())
+                    out_b = (86, 224, 255) if (is_leader_bar and in_hold) else ((240, 248, 255) if is_tr else (180, 200, 225))
+                    draw_rounded_bar_bgr(frame, left_x, by1, left_x + bw, by2, 8, bgr_c, out_b, 2)
+
+                    if is_leader_bar and in_hold:
+                        sweep_x = int(left_x + ((hold_t * 1.15) % 1.35) * bw)
+                        sx1, sx2 = max(left_x + 4, sweep_x - 36), min(left_x + bw - 4, sweep_x + 36)
+                        if sx2 > sx1:
+                            roi_s = frame[by1 + 2 : by2 - 2, sx1:sx2].astype(np.float32)
+                            frame[by1 + 2 : by2 - 2, sx1:sx2] = np.clip(roi_s * 0.70 + np.array([150.0, 232.0, 255.0]) * 0.30, 0, 255).astype(np.uint8)
+
+                    # Blit pre-cached entity name inside left lane
+                    lspr, lw, lh = label_sprites[ci]
+                    _blit_premul(frame, lspr, SAFE_L + 14, yc - lh // 2)
+                    # Blit circular badge strictly INSIDE bar right tip (zero overlap with value digits!)
+                    _blit_premul(frame, bspr, left_x + bw - bw_s - 6, yc - bh_s // 2)
+
+                    # Smart Delta (Trophy counts -> '+1 KUPA' or share '%36 PAY'; Continuous -> YoY '%')
+                    if is_discrete:
+                        gain_i = int(round(val)) - int(round(pval))
+                        if gain_i > 0:
+                            dlt_s = f"+{gain_i} KUPA"
+                            dlt_c = (46, 229, 157, 255)
+                        else:
+                            share = 100.0 * val / tot_top8
+                            dlt_s = f"PAY %{share:.0f}" if val > 0 else "—"
+                            dlt_c = (128, 178, 214, 220)
+                    else:
+                        pct_yoy = ((val - pval) / max(1e-6, pval)) * 100.0 if pval > 1e-6 else 0.0
+                        pct_yoy = max(-45.0, min(95.0, pct_yoy))
+                        dlt_s = f"{pct_yoy:+.1f}%"
+                        dlt_c = (46, 229, 157, 255) if pct_yoy >= 0 else (255, 92, 118, 255)
+
+                    vx_t = left_x + bw + 16 - TXT_X0
+                    td.text((vx_t, yc - 24 - TXT_Y0), fmt_val(val, meta), font=f_val_term, fill=(255, 255, 255, 255))
+                    td.text((vx_t, yc + 6 - TXT_Y0), dlt_s, font=f_dlt_term, fill=dlt_c)
+
+            # 3) Safe-Zone Leader Card (y=1178..1310) + Live #1 Badge + Champion Hold Celebration!
+            l_info = countries[iso3_list[leader_ci]]
+            l_val_s = fmt_val(float(vals[leader_ci]), meta)
+            dom_pct = 100.0 * float(vals[leader_ci]) / tot_top8
+
+            if in_hold:
+                # Glowing golden border & subtle sparkles on Champion Hold!
+                pulse_g = 0.65 + 0.35 * math.sin(hold_t * 7.0)
+                g_bgr = (int(52 * pulse_g + 24), int(196 * pulse_g + 30), 255)
+                cv2.rectangle(frame, (SAFE_L, LDR_Y1), (SAFE_R, LDR_Y2), g_bgr, 4, cv2.LINE_AA)
+                for sx_p, sy_p, ph_p, rad_p in sparks:
+                    twk = max(0.0, math.sin(hold_t * 6.0 + ph_p))
+                    if twk > 0.3:
+                        rr = max(1, int(rad_p * twk))
+                        cv2.circle(frame, (int(sx_p), int(sy_p)), rr, (80, 224, 255), -1, cv2.LINE_AA)
+
+            # Blit #1 Leader's circular crest/flag inside Leader Card!
+            lbspr = ldr_badges[l_info["iso2"]]
+            lbh, lbw = lbspr[0].shape[:2]
+            _blit_premul(frame, lbspr, SAFE_L + 30, (LDR_Y1 + LDR_Y2) // 2 - lbh // 2)
+
+            ldr_x_txt = SAFE_L + 114 - TXT_X0
+            if theme == "vox":
+                eyebrow = f"#1 FİNAL ŞAMPİYONU ({years[-1]})" if in_hold else "ZİRVE LİDERİ"
+                ey_col = (204, 134, 18, 255) if in_hold else (212, 46, 46, 255)
+                td.text((ldr_x_txt, LDR_Y1 + 18 - TXT_Y0), eyebrow, font=f_ldr_eyebrow, fill=ey_col)
+                td.text((ldr_x_txt, LDR_Y1 + 52 - TXT_Y0), l_info["full"][:16], font=f_ldr_name, fill=(20, 22, 28, 255))
+                vbb = td.textbbox((0, 0), l_val_s, font=f_ldr_val)
+                td.text((SAFE_R - 28 - TXT_X0 - (vbb[2] - vbb[0]), LDR_Y1 + 48 - TXT_Y0), l_val_s, font=f_ldr_val, fill=(20, 22, 28, 255))
+            else:
+                share_lbl = "ŞAMPİYONLUK PAYI" if is_discrete else "İLK-8 PAYI"
+                eyebrow = f"#1 FİNAL ŞAMPİYONU ({years[-1]})  //  {share_lbl} %{dom_pct:.1f}" if in_hold else f"ZİRVE LİDERİ  //  {share_lbl} %{dom_pct:.1f}"
+                td.text((ldr_x_txt, LDR_Y1 + 18 - TXT_Y0), eyebrow, font=f_ldr_eyebrow, fill=(255, 206, 72, 255))
+                td.text((ldr_x_txt, LDR_Y1 + 54 - TXT_Y0), tr_upper(l_info["full"])[:16], font=f_ldr_name, fill=(255, 255, 255, 255))
+                vbb = td.textbbox((0, 0), l_val_s, font=f_ldr_val)
+                v_col = (255, 212, 74, 255) if in_hold else (56, 217, 255, 255)
+                td.text((SAFE_R - 28 - TXT_X0 - (vbb[2] - vbb[0]), LDR_Y1 + 50 - TXT_Y0), l_val_s, font=f_ldr_val, fill=v_col)
+
+            # Fast sparse ROI alpha blend (blends ONLY non-zero text pixels!)
+            _blit_sparse_rgba(frame, txt_ov, TXT_X0, TXT_Y0)
+
+            # 4) Live Turkey Rank Badge / Viral CTA Pill (cached sprite — near-zero cost!)
+            tur_rank = (int(np.where(order == tur_ci)[0][0]) + 1) if tur_ci >= 0 else 0
+            tur_val = float(vals[tur_ci]) if tur_ci >= 0 else 0.0
+            if tur_ci >= 0 and tur_val > 0:
+                cta_txt = f"TÜRKİYE: #{tur_rank}. SIRA  •  {fmt_val(tur_val, meta)}"
+            else:
+                cta_txt = static_cta_text
+            _blit_premul(frame, get_cta_sprite(cta_txt), SAFE_L, CTA_Y1)
+
+            proc.stdin.write(frame.tobytes())
     finally:
         proc.stdin.close()
         err = proc.stderr.read().decode("utf-8", errors="replace")
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    # Audio mix: warm ambient synth pulse + year ticks + overtake chimes
-    audio = synth_ambient_bed(duration, seed=seed)
+    # Audio mix: rich 120 BPM documentary pulse + year ticks + overtake chimes + Final Champion Fanfare!
+    audio = synth_documentary_bed(duration, race_dur, seed=seed)
     for ev_t, kind, freq in sound_events:
         clip = synth_overtake_chime(freq) if kind == "overtake" else synth_soft_tick(freq)
-        gain = 0.65 if kind == "overtake" else 0.28
+        gain = 0.62 if kind == "overtake" else 0.24
         s0 = int(ev_t * SR)
         s1 = min(len(audio), s0 + len(clip))
         if s0 < len(audio):
             audio[s0:s1] += clip[: s1 - s0] * gain
 
+    # Mix triumphant Final Champion Fanfare right when final year locks in!
+    fanfare = synth_champion_fanfare(2.8)
+    fs0 = int(race_dur * SR)
+    fs1 = min(len(audio), fs0 + len(fanfare))
+    if fs0 < len(audio):
+        audio[fs0:fs1] += fanfare[: fs1 - fs0] * 0.72
+
     peak = float(np.max(np.abs(audio))) + 1e-9
-    norm = np.clip((audio / peak) * 0.86 * 32767.0, -32768, 32767).astype(np.int16)
+    norm = np.clip((audio / peak) * 0.88 * 32767.0, -32768, 32767).astype(np.int16)
     wav_path = WORK_DIR / f"race_{ds_key}_{theme}_ep{ep}.wav"
     with wave.open(str(wav_path), "wb") as wf:
         wf.setnchannels(1)
@@ -779,12 +1083,35 @@ def main():
         ],
         check=True,
     )
+
+    # Dynamic viral Turkish title + caption per dataset
     if ds_key == "super_lig_champions":
         dyn_title = f"Süper Lig Şampiyonluk Yarışı ({years[0]}–{years[-1]}) — Zirvede Kim Var? #shorts"[:96]
         dyn_caption = (
             f"1959'dan günümüze Süper Lig şampiyonluk yarışı! "
             f"Senin takımın hangisi? Arkadaşına gönder ve yoruma yaz!\n\n"
             f"#shorts #süperlig #galatasaray #fenerbahçe #beşiktaş"
+        )
+    elif ds_key == "champions_league":
+        dyn_title = f"Şampiyonlar Ligi Kupaları ({years[0]}–{years[-1]}) — Avrupa'nın Kralı! #shorts"[:96]
+        dyn_caption = (
+            f"1956'dan 2025'e UEFA Şampiyonlar Ligi şampiyonluk yarışı! "
+            f"Sence Avrupa'nın en büyük kulübü hangisi? Yorumlara yaz!\n\n"
+            f"#shorts #şampiyonlarligi #futbol #realmadrid #veriyarışı"
+        )
+    elif ds_key == "turkey_cities":
+        dyn_title = f"Türkiye'nin En Kalabalık Şehirleri ({years[0]}–{years[-1]}) — Plakan Kaçıncı? #shorts"[:96]
+        dyn_caption = (
+            f"Resmi TÜİK verileriyle 1965'ten 2025'e Türkiye'nin en kalabalık illeri! "
+            f"Senin şehrin kaçıncı sırada? Plakanı yorumlara yaz!\n\n"
+            f"#shorts #türkiye #istanbul #ankara #izmir #istatistik"
+        )
+    elif ds_key == "top_brands":
+        dyn_title = f"Dünyanın En Değerli Markaları ({years[0]}–{years[-1]}) — Devler Yarışı! #shorts"[:96]
+        dyn_caption = (
+            f"2000'den 2025'e dünyanın en değerli markalarının zirve yarışı! "
+            f"En çok hangi markanın yükselişi seni şaşırttı? Yorumlara yaz!\n\n"
+            f"#shorts #markalar #apple #nvidia #ekonomi #veriyarışı"
         )
     else:
         dyn_title = f"{meta['title']} ({years[0]}–{years[-1]}) — Türkiye Kaçıncı Sırada? #shorts"[:96]
@@ -793,11 +1120,12 @@ def main():
             f"Türkiye'nin sırası seni şaşırttı mı? Arkadaşına gönder ve yoruma yaz!\n\n"
             f"#shorts #veriyarışı #istatistik #türkiye #ekonomi"
         )
+
     out_mp4.with_suffix(".meta.json").write_text(
         json.dumps({"title": dyn_title, "caption": dyn_caption, "dataset": ds_key, "region": region_key, "theme": theme}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"[Bar Race PRO TR | {ds_key} | {theme.upper()}] DONE ({duration:.1f}s) -> {out_mp4}")
+    print(f"[Bar Race PRO v2 TR | {ds_key} | {theme.upper()}] DONE ({duration:.1f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":

@@ -95,11 +95,7 @@ def check_py_compile() -> None:
 def check_bar_race_all_datasets() -> None:
     import bar_race_pro as br
 
-    flags_dir = ROOT / "assets" / "flags"
     sl_dir = ROOT / "assets" / "packs" / "super_lig"
-    have_flags = {p.stem.lower() for p in flags_dir.glob("*.png")}
-    have_sl = {p.stem.lower() for p in sl_dir.glob("*.png")}
-
     ds_files = sorted((ROOT / "assets" / "datasets").glob("wb_*.json"))
     if len(ds_files) < 40:
         err("BAR_RACE", f"Too few datasets ({len(ds_files)})")
@@ -117,7 +113,7 @@ def check_bar_race_all_datasets() -> None:
         if len(years) < 5 or years != sorted(years):
             err("BAR_RACE", f"{ds_key}: invalid/unsorted years ({len(years)})")
 
-        if ds_key not in br.DATASET_TR and ds_key != "super_lig_champions":
+        if ds_key not in br.DATASET_TR:
             err("BAR_RACE", f"{ds_key}: missing Turkish localization in DATASET_TR")
 
         countries = doc.get("countries", {})
@@ -131,7 +127,6 @@ def check_bar_race_all_datasets() -> None:
                 err("BAR_RACE", f"{ds_key}: duplicate badge iso2='{iso_k}' used by {cnt} distinct entities!")
 
         data = doc.get("data", {})
-        # Check NaN / Inf / negative values
         for yr_s, yd in data.items():
             for ck, val in yd.items():
                 try:
@@ -143,9 +138,10 @@ def check_bar_race_all_datasets() -> None:
                     err("BAR_RACE", f"{ds_key} [{yr_s}][{ck}]: non-numeric value {val}")
                     break
 
+        is_custom = ds_key in br.CUSTOM_LOCAL_DATASETS
         for reg_key, rcfg in br.REGION_FILTERS.items():
             editions += 1
-            if rcfg["codes"] is not None and any(k in rcfg["codes"] for k in countries):
+            if not is_custom and rcfg["codes"] is not None and any(k in rcfg["codes"] for k in countries):
                 sub_c = {k: v for k, v in countries.items() if k in rcfg["codes"]}
             else:
                 sub_c = countries
@@ -162,9 +158,10 @@ def check_bar_race_all_datasets() -> None:
             for k in ever_top8:
                 cinfo = sub_c[k]
                 iso2 = (cinfo.get("iso2") or "").lower()
-                if iso2 not in have_flags and iso2 not in have_sl:
-                    err("BAR_RACE", f"{ds_key}/{reg_key}: entity '{k}' missing badge PNG '{iso2}.png'")
-                if k not in br.COUNTRY_TR and ds_key != "super_lig_champions":
+                _, bp_path = br.resolve_badge_source(iso2)
+                if not bp_path.exists():
+                    err("BAR_RACE", f"{ds_key}/{reg_key}: entity '{k}' missing badge PNG '{bp_path.relative_to(ROOT)}'")
+                if not is_custom and k not in br.COUNTRY_TR:
                     err("BAR_RACE", f"{ds_key}/{reg_key}: entity '{k}' ({cinfo.get('full')}) missing Turkish name in COUNTRY_TR")
 
     # Verify all super_lig PNGs open cleanly and have valid resolution
