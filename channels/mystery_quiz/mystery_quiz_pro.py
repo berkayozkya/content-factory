@@ -67,8 +67,9 @@ CARD_CX = CARD_X + CARD_W // 2
 STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 560
 CARD_Y, CARD_H = 794, 492
 
-# 100% NATIVE TURKISH VOICES ONLY — Warm natural documentary pace (dead inter-sentence pauses trimmed cleanly!)
+# Locked User-Favorite Free Unlimited Voices (Brian HD Multilingual + Emel Native TR, zero API keys!)
 NATIVE_TR_VOICES = {
+    "brian": ("en-US-BrianMultilingualNeural", "+14%", ""),
     "emel": ("tr-TR-EmelNeural", "+15%", "-1Hz"),
     "ahmet": ("tr-TR-AhmetNeural", "+14%", "-2Hz"),
 }
@@ -121,7 +122,10 @@ def advance_state(s_idx: int) -> None:
 
 async def _gen_tts_with_words(text: str, voice: str, mp3_out: Path, rate: str, pitch: str) -> List[Tuple[str, float, float]]:
     import edge_tts
-    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
+    kwargs = {"text": text, "voice": voice, "rate": rate, "boundary": "WordBoundary"}
+    if pitch:
+        kwargs["pitch"] = pitch
+    comm = edge_tts.Communicate(**kwargs)
     words: List[Tuple[str, float, float]] = []
     with mp3_out.open("wb") as f:
         async for chunk in comm.stream():
@@ -692,7 +696,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--story", default="auto", help="'auto', 1-based index, or story id")
     parser.add_argument("--theme", choices=["noir", "dossier", "auto", "random"], default="auto")
-    parser.add_argument("--voice", choices=["emel", "ahmet", "auto", "random"], default="auto")
+    parser.add_argument("--voice", choices=["brian", "emel", "ahmet", "auto", "random"], default="auto")
     parser.add_argument("--prepare-audio-only", action="store_true")
     args = parser.parse_args()
 
@@ -700,9 +704,9 @@ def main():
     story = MYSTERY_BANK[s_idx]
 
     if args.voice == "auto":
-        voice_key = "emel" if s_idx % 2 == 0 else "ahmet"
+        voice_key = "brian" if s_idx % 2 == 0 else "emel"
     elif args.voice == "random":
-        voice_key = random.choice(["emel", "ahmet"])
+        voice_key = random.choice(["brian", "emel"])
     else:
         voice_key = args.voice
 
