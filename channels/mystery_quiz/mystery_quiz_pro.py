@@ -25,6 +25,7 @@ import datetime
 import hashlib
 import json
 import math
+import os
 import random
 import subprocess
 import sys
@@ -67,11 +68,10 @@ CARD_CX = CARD_X + CARD_W // 2
 STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 560
 CARD_Y, CARD_H = 794, 492
 
-# Locked User-Favorite Free Unlimited Voices (Brian HD Multilingual + Emel Native TR, zero API keys!)
+# Locked 100% Native Istanbul Turkish Neural Voices (Emel + Ahmet — zero API keys, zero accent glitches!)
 NATIVE_TR_VOICES = {
-    "brian": ("en-US-BrianMultilingualNeural", "+14%", ""),
-    "emel": ("tr-TR-EmelNeural", "+15%", "-1Hz"),
-    "ahmet": ("tr-TR-AhmetNeural", "+14%", "-2Hz"),
+    "emel": ("tr-TR-EmelNeural", "+20%", "-1Hz"),
+    "ahmet": ("tr-TR-AhmetNeural", "+19%", "-2Hz"),
 }
 
 
@@ -140,8 +140,8 @@ async def _gen_tts_with_words(text: str, voice: str, mp3_out: Path, rate: str, p
 
 
 def ensure_tts_wav(text: str, voice_key: str) -> Tuple[Path, List[Tuple[str, float, float]]]:
-    # Priority 1: Gemini 3.8 Flash TTS (when GEMINI_API_KEY is configured — expressive native Turkish!)
-    if has_gemini_tts():
+    # Optional Gemini 3.8 Flash TTS ONLY if explicitly enabled via ENABLE_GEMINI_TTS=1
+    if os.environ.get("ENABLE_GEMINI_TTS", "0").strip() == "1" and has_gemini_tts():
         gh = hashlib.md5(f"gemini_tts_v1|{voice_key}|{text}".encode("utf-8")).hexdigest()[:12]
         g_wav = TTS_CACHE / f"gem_{voice_key}_{gh}.wav"
         if g_wav.exists() and g_wav.stat().st_size > 2000:
@@ -165,9 +165,9 @@ def ensure_tts_wav(text: str, voice_key: str) -> Tuple[Path, List[Tuple[str, flo
             g_raw.unlink(missing_ok=True)
             return g_wav, []
 
-    # Priority 2 (Always-Available Unlimited Zero-Key Fallback): Native Turkish Edge-TTS with exact WordBoundary sync!
+    # Priority 2 (Always-Available Unlimited Zero-Key Native TR): Edge-TTS Emel/Ahmet with exact WordBoundary sync!
     v_name, rate, pitch = NATIVE_TR_VOICES.get(voice_key, NATIVE_TR_VOICES["emel"])
-    h = hashlib.md5(f"tr_native_v5_wb|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
+    h = hashlib.md5(f"tr_native_v6_wb|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
     wav_p = TTS_CACHE / f"{voice_key}_{h}.wav"
     wb_p = TTS_CACHE / f"{voice_key}_{h}.words.json"
     if wav_p.exists() and wav_p.stat().st_size > 2000 and wb_p.exists():
@@ -265,11 +265,11 @@ def read_wav_float(wav_p: Path) -> np.ndarray:
 def trim_dead_pauses_with_wb(
     aud: np.ndarray,
     word_bounds: List[Tuple[str, float, float]],
-    max_gap: float = 0.19,
+    max_gap: float = 0.14,
 ) -> Tuple[np.ndarray, List[Tuple[str, float, float]]]:
     """
     Studio jump-cut silence truncation: trims awkward 0.8-1.1s TTS dead pauses down to a crisp natural
-    0.19s breath with 10ms crossfades while keeping EVERY WordBoundary timestamp +-1ms sample-exact!
+    0.14s breath with 10ms crossfades while keeping EVERY WordBoundary timestamp +-1ms sample-exact!
     """
     if not word_bounds or len(aud) < SR // 5:
         return aud, word_bounds
@@ -280,10 +280,10 @@ def trim_dead_pauses_with_wb(
     cur_in = 0
     total_cut = 0.0
 
-    # Trim excess leading silence (>0.06s) before first spoken word
+    # Trim excess leading silence (>0.05s) before first spoken word
     first_t0 = float(word_bounds[0][1])
-    if first_t0 > 0.06:
-        cut_s = int((first_t0 - 0.04) * SR)
+    if first_t0 > 0.05:
+        cut_s = int((first_t0 - 0.03) * SR)
         cur_in = min(n, cut_s)
         total_cut += cur_in / float(SR)
 
@@ -293,9 +293,9 @@ def trim_dead_pauses_with_wb(
             nxt_t0 = float(word_bounds[i + 1][1])
             gap = nxt_t0 - t1
             if gap > max_gap:
-                # Keep 0.09s tail after word i + 0.09s lead-in before word i+1, cut the dead middle!
-                cut_a = min(n, int((t1 + 0.09) * SR))
-                cut_b = min(n, int((nxt_t0 - 0.09) * SR))
+                # Keep 0.065s tail after word i + 0.065s lead-in before word i+1, cut the dead middle!
+                cut_a = min(n, int((t1 + 0.065) * SR))
+                cut_b = min(n, int((nxt_t0 - 0.065) * SR))
                 if cut_b > cut_a + fade_n * 2 and cut_a > cur_in:
                     seg = aud[cur_in:cut_a].copy()
                     if keep_chunks and len(seg) > fade_n:
@@ -398,7 +398,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "headline": story["title"],
         "body": p1["hook"],
         "tts": p1.get("tts_hook", p1["hook"]),
-        "pad_after": 0.05,
+        "pad_after": 0.03,
     })
     for b in p1["beats"]:
         segs.append({
@@ -408,7 +408,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"],
-            "pad_after": 0.05,
+            "pad_after": 0.03,
         })
 
     # QUESTION + INTERACTIVE 3-2-1 COMMENT PAUSE!
@@ -421,8 +421,8 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []),
         "mode": story["mode"],
         "tts": p1["tts_question"],
-        "countdown_sec": 2.4,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
-        "pad_after": 0.05,
+        "countdown_sec": 2.1,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
+        "pad_after": 0.03,
     })
 
     # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI
@@ -435,7 +435,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []) if story["mode"] == "abc" else [],
         "correct_opt": p1.get("correct_opt", ""),
         "tts": "Yazdıysan, cevabı veriyorum! " + p2["tts_reveal"],
-        "pad_after": 0.08,
+        "pad_after": 0.05,
     })
 
     for idx, b in enumerate(p2["beats"]):
@@ -446,9 +446,9 @@ def build_full_segments(story: dict) -> List[dict]:
             "phase": 2,
             "tag": b["tag"],
             "headline": b["headline"],
-            "body": b["body"],
+            "body": b["body"] + outro,
             "tts": b["tts"] + outro,
-            "pad_after": 0.42 if is_last else 0.05,
+            "pad_after": 0.25 if is_last else 0.03,
         })
 
     return segs
@@ -696,7 +696,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--story", default="auto", help="'auto', 1-based index, or story id")
     parser.add_argument("--theme", choices=["noir", "dossier", "auto", "random"], default="auto")
-    parser.add_argument("--voice", choices=["brian", "emel", "ahmet", "auto", "random"], default="auto")
+    parser.add_argument("--voice", choices=["emel", "ahmet", "auto", "random"], default="auto")
     parser.add_argument("--prepare-audio-only", action="store_true")
     args = parser.parse_args()
 
@@ -704,9 +704,9 @@ def main():
     story = MYSTERY_BANK[s_idx]
 
     if args.voice == "auto":
-        voice_key = "brian" if s_idx % 2 == 0 else "emel"
+        voice_key = "emel" if s_idx % 2 == 0 else "ahmet"
     elif args.voice == "random":
-        voice_key = random.choice(["brian", "emel"])
+        voice_key = random.choice(["emel", "ahmet"])
     else:
         voice_key = args.voice
 
@@ -735,10 +735,10 @@ def main():
     reveal_t = 30.0
     for idx, sg in enumerate(segs):
         wav_p, word_bounds = ensure_tts_wav(sg["tts"], voice_key)
-        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.19)
+        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.14)
         d_aud = len(aud) / float(SR)
         cd_sec = float(sg.get("countdown_sec", 0.0))
-        seg_dur = 0.08 + d_aud + cd_sec + float(sg["pad_after"])
+        seg_dur = 0.05 + d_aud + cd_sec + float(sg["pad_after"])
         if sg["kind"] == "reveal":
             reveal_t = t_cur
         hormozi_sprites = (

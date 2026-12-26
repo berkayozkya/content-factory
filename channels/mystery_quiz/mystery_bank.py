@@ -337,7 +337,7 @@ MYSTERY_BANK = [
                 },
                 {
                     "tag": "TARİHİ SONUÇ",
-                    "headline": "BİNlerce PİLOT KURTULDU",
+                    "headline": "BİNLERCE PİLOT KURTULDU",
                     "body": "Vald'ın uyarısı sayesinde zırhlar motor ve kokpite takıldı; uçak kayıpları rekor düzeyde düştü ve bu yöntem modern veri biliminin temeli oldu.",
                     "tts": "Vald'ın uyarısı sayesinde zırhlar motor ve kokpite takıldı, ve uçak kayıpları hızla düştü. Bu yaklaşım modern veri biliminin temel taşlarından biri oldu.",
                 },
@@ -881,7 +881,7 @@ MYSTERY_BANK = [
                 },
                 {
                     "tag": "BUGÜN",
-                    "headline": "Nasa BU YÜZDEN İZLİYOR",
+                    "headline": "NASA BU YÜZDEN İZLİYOR",
                     "body": "Tarihe Tunguska Olayı olarak geçen bu gün, bugün Birleşmiş Milletler tarafından her yıl 30 Haziran 'Dünya Asteroit Günü' olarak anılıyor.",
                     "tts": "Tarihe Tunguska Olayı olarak geçen bu gün, bugün her yıl otuz Haziran Dünya Asteroit Günü olarak anılıyor.",
                 },
@@ -1490,7 +1490,7 @@ MYSTERY_BANK = [
                 },
                 {
                     "tag": "MİLYON DOLAR YALANI",
-                    "headline": "Nasa 1 DOLAR BİLE HARCAMADI",
+                    "headline": "NASA 1 DOLAR BİLE HARCAMADI",
                     "body": "Basınçlı uzay kalemini Nasa değil, Pol Fişır adlı özel bir mucit kendi parasıyla geliştirdi ve NASA'ya tanesini sadece 2.95 dolara sattı!",
                     "tts": "Basınçlı uzay kalemini Nasa değil, Pol Fişır adlı özel bir mucit kendi parasıyla geliştirdi ve NASA'ya tanesini sadece üç dolara sattı.",
                 },
