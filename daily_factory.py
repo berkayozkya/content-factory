@@ -255,7 +255,8 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
     if generator == "bar_race":
         # Rotate seamlessly between Turkish Bar Chart Race (incl. Süper Lig!) and 7s Viral VS Comparison Card!
         if random.random() < 0.35:
-            _run_with_retry([sys.executable, "-u", "vs_card_pro.py", "--matchup", "auto"], CHANNELS_DIR / "bar_race", env, log_file)
+            vs_theme = random.choice(["cream", "neon"])
+            _run_with_retry([sys.executable, "-u", "vs_card_pro.py", "--matchup", "auto", "--theme", vs_theme], CHANNELS_DIR / "bar_race", env, log_file)
             mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
             if not mp4:
                 raise FileNotFoundError("VS Card generator produced no MP4.")
@@ -263,7 +264,7 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
             caption = "Sence hangi taraf önde? Yorumlara yaz ve arkadaşına gönder!\n\n#shorts #karşılaştırma #türkiye #istatistik #bilgi"
             return _stage_daily_pack(
                 day_dir, brand_channel, generator, mp4, title, caption,
-                {"format": "vs_card_pro.py", "theme": "editorial_cream", "language": "tr"}, move_output,
+                {"format": "vs_card_pro.py", "theme": vs_theme, "language": "tr"}, move_output,
             )
 
         theme = random.choice(["vox", "terminal"])
