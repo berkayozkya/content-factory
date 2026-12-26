@@ -82,8 +82,8 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     ),
     (
         "07_perfect_loop_asmr.py",
-        "Oddly Satisfying 7-Second Perfect Physics Loop #shorts",
-        "Did you notice where the loop restarted? Watch closely!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
+        "Oddly Satisfying Meditative Perfect Physics Loop #shorts",
+        "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
     ),
 ]
 
