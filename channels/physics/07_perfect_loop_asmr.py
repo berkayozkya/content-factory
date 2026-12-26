@@ -40,7 +40,6 @@ ALL_PATTERNS = [
     "pendulum_wave",
     "polygon_vortex",
     "polyrhythm_arc",
-    "studio_wood_track",
 ]
 
 # Lush extended C-major pentatonic frequencies (Hz)
@@ -74,12 +73,6 @@ PATTERN_META = {
         "title": "13 Polyrhythm Arcs — Wait for the Harmonic Sync! #shorts",
         "caption": "Every bounce plays a note — wait until all 13 orbs strike in perfect unison!\n\n#shorts #satisfying #polyrhythm #asmr #oddlysatisfying",
         "inst": "felt_piano",
-    },
-    "studio_wood_track": {
-        "duration": 14.0,
-        "title": "Steel Marbles on a Walnut Infinity Track — Pure ASMR Loop #shorts",
-        "caption": "Precision clockwork crossings on walnut & brass — zero collisions, endless loop!\n\n#shorts #marblerun #asmr #satisfying #oddlysatisfying",
-        "inst": "wood_metal",
     },
 }
 
@@ -627,10 +620,8 @@ def main():
             events = render_pendulum_wave(proc, duration, n_frames, theme, ep, seed)
         elif pattern == "polygon_vortex":
             events = render_polygon_vortex(proc, duration, n_frames, theme, ep, seed)
-        elif pattern == "polyrhythm_arc":
-            events = render_polyrhythm_arc(proc, duration, n_frames, theme, ep, seed)
         else:
-            events = render_studio_wood_track(proc, duration, n_frames, theme, ep, seed)
+            events = render_polyrhythm_arc(proc, duration, n_frames, theme, ep, seed)
     finally:
         proc.stdin.close()
         err = proc.stderr.read().decode("utf-8", errors="replace")

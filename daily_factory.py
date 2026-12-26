@@ -85,6 +85,11 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
         "Oddly Satisfying Meditative Perfect Physics Loop #shorts",
         "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
     ),
+    (
+        "08_spot_the_still.py",
+        "Only 1 Isn't Moving — Can You Spot It in 10 Seconds? #shorts",
+        "Drop the exact coordinate (e.g. D5) & your time in the comments before the reveal!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
+    ),
 ]
 
 
