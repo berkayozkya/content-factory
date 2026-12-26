@@ -70,8 +70,8 @@ CARD_Y, CARD_H = 794, 492
 
 # Locked 100% Native Istanbul Turkish Neural Voices (Emel + Ahmet — zero API keys, zero accent glitches!)
 NATIVE_TR_VOICES = {
-    "emel": ("tr-TR-EmelNeural", "+20%", "-1Hz"),
-    "ahmet": ("tr-TR-AhmetNeural", "+19%", "-2Hz"),
+    "emel": ("tr-TR-EmelNeural", "+15%", "-1Hz"),
+    "ahmet": ("tr-TR-AhmetNeural", "+14%", "-2Hz"),
 }
 
 
@@ -265,11 +265,11 @@ def read_wav_float(wav_p: Path) -> np.ndarray:
 def trim_dead_pauses_with_wb(
     aud: np.ndarray,
     word_bounds: List[Tuple[str, float, float]],
-    max_gap: float = 0.14,
+    max_gap: float = 0.19,
 ) -> Tuple[np.ndarray, List[Tuple[str, float, float]]]:
     """
     Studio jump-cut silence truncation: trims awkward 0.8-1.1s TTS dead pauses down to a crisp natural
-    0.14s breath with 10ms crossfades while keeping EVERY WordBoundary timestamp +-1ms sample-exact!
+    0.19s breath with 10ms crossfades while keeping EVERY WordBoundary timestamp +-1ms sample-exact!
     """
     if not word_bounds or len(aud) < SR // 5:
         return aud, word_bounds
@@ -280,10 +280,10 @@ def trim_dead_pauses_with_wb(
     cur_in = 0
     total_cut = 0.0
 
-    # Trim excess leading silence (>0.05s) before first spoken word
+    # Trim excess leading silence (>0.06s) before first spoken word
     first_t0 = float(word_bounds[0][1])
-    if first_t0 > 0.05:
-        cut_s = int((first_t0 - 0.03) * SR)
+    if first_t0 > 0.06:
+        cut_s = int((first_t0 - 0.04) * SR)
         cur_in = min(n, cut_s)
         total_cut += cur_in / float(SR)
 
@@ -293,9 +293,9 @@ def trim_dead_pauses_with_wb(
             nxt_t0 = float(word_bounds[i + 1][1])
             gap = nxt_t0 - t1
             if gap > max_gap:
-                # Keep 0.065s tail after word i + 0.065s lead-in before word i+1, cut the dead middle!
-                cut_a = min(n, int((t1 + 0.065) * SR))
-                cut_b = min(n, int((nxt_t0 - 0.065) * SR))
+                # Keep 0.09s tail after word i + 0.09s lead-in before word i+1, cut the dead middle!
+                cut_a = min(n, int((t1 + 0.09) * SR))
+                cut_b = min(n, int((nxt_t0 - 0.09) * SR))
                 if cut_b > cut_a + fade_n * 2 and cut_a > cur_in:
                     seg = aud[cur_in:cut_a].copy()
                     if keep_chunks and len(seg) > fade_n:
@@ -398,7 +398,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "headline": story["title"],
         "body": p1["hook"],
         "tts": p1.get("tts_hook", p1["hook"]),
-        "pad_after": 0.03,
+        "pad_after": 0.05,
     })
     for b in p1["beats"]:
         segs.append({
@@ -408,7 +408,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"],
-            "pad_after": 0.03,
+            "pad_after": 0.05,
         })
 
     # QUESTION + INTERACTIVE 3-2-1 COMMENT PAUSE!
@@ -421,8 +421,8 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []),
         "mode": story["mode"],
         "tts": p1["tts_question"],
-        "countdown_sec": 2.1,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
-        "pad_after": 0.03,
+        "countdown_sec": 2.4,   # Natural 3... 2... 1... comment pause AFTER voice finishes asking!
+        "pad_after": 0.05,
     })
 
     # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI
@@ -435,7 +435,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []) if story["mode"] == "abc" else [],
         "correct_opt": p1.get("correct_opt", ""),
         "tts": "Yazdıysan, cevabı veriyorum! " + p2["tts_reveal"],
-        "pad_after": 0.05,
+        "pad_after": 0.08,
     })
 
     for idx, b in enumerate(p2["beats"]):
@@ -448,7 +448,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"] + outro,
             "tts": b["tts"] + outro,
-            "pad_after": 0.25 if is_last else 0.03,
+            "pad_after": 0.42 if is_last else 0.05,
         })
 
     return segs
@@ -735,10 +735,10 @@ def main():
     reveal_t = 30.0
     for idx, sg in enumerate(segs):
         wav_p, word_bounds = ensure_tts_wav(sg["tts"], voice_key)
-        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.14)
+        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.19)
         d_aud = len(aud) / float(SR)
         cd_sec = float(sg.get("countdown_sec", 0.0))
-        seg_dur = 0.05 + d_aud + cd_sec + float(sg["pad_after"])
+        seg_dur = 0.08 + d_aud + cd_sec + float(sg["pad_after"])
         if sg["kind"] == "reveal":
             reveal_t = t_cur
         hormozi_sprites = (
