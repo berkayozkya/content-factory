@@ -258,13 +258,14 @@ def synth_vs_suspense_audio(
             fw = 220.0 + 360.0 * (tw / (wn / SR))
             out[s_w : s_w + wn] += np.sin(2 * np.pi * np.cumsum(fw) / SR) * (np.sin(np.pi * tw / (wn / SR)) ** 1.5) * 0.18
 
-        # Two crisp suspenseful sonar ticks while '? vs ?' scans left <-> right ("acaba hangisi?!")
-        for ti_k, tf in enumerate((720.0, 860.0)):
+        # Five rising suspense ticks across the full 3.0s "? vs ?" window ("acaba hangisi?!")
+        for ti_k, tf in enumerate((620.0, 690.0, 760.0, 840.0, 940.0)):
             s_tk = int((ta + (ti_k + 1) * beat_sec) * SR)
             tn = min(n - s_tk, int(0.08 * SR))
             if tn > 0:
                 tt = np.linspace(0, tn / SR, tn, endpoint=False)
-                tick = (0.75 * np.sin(2 * np.pi * tf * tt) + 0.25 * np.sin(2 * np.pi * tf * 1.5 * tt)) * (1.0 - np.exp(-tt * 420.0)) * np.exp(-tt * 42.0) * 0.28
+                amp_tk = 0.20 + 0.03 * ti_k
+                tick = (0.75 * np.sin(2 * np.pi * tf * tt) + 0.25 * np.sin(2 * np.pi * tf * 1.5 * tt)) * (1.0 - np.exp(-tt * 420.0)) * np.exp(-tt * 42.0) * amp_tk
                 out[s_tk : s_tk + tn] += tick
 
         # Dramatic REVEAL IMPACT + ascending chime right when the two values slam in!
@@ -335,18 +336,18 @@ def main():
         theme = args.theme
     is_dark = (theme == "neon")
 
-    # 132 BPM Suspense-and-Reveal Timeline (~20.45s = 45 exact beats, ZERO progress bar!):
-    #   Intro (2 beats = 0.91s) ->
-    #   6 rows x 6 beats (2.73s each: 1.36s '? vs ?' suspense -> REVEAL SLAM + 1.36s read beat!) ->
-    #   Verdict finale hold (7 beats = 3.18s)
-    beat_sec = 60.0 / 132.0
+    # 120 BPM Suspense-and-Reveal Timeline (exact 3.00s suspense per parameter = 31.00s total, ZERO progress bar!):
+    #   Intro (2 beats = 1.00s) ->
+    #   6 rows x 9 beats (4.50s each: 3.00s '? vs ?' suspense -> REVEAL SLAM + 1.50s read beat!) ->
+    #   Verdict finale hold (6 beats = 3.00s)
+    beat_sec = 60.0 / 120.0  # 0.50s exact per beat
     intro_beats = 2.0
-    row_beats = 6.0
-    suspense_beats = 3.0  # 1.36s of "Acaba hangisi?!" suspense per parameter!
+    row_beats = 9.0
+    suspense_beats = 6.0  # Exact 3.00s of "Acaba hangisi?!" suspense per parameter!
     row_appear_times = [round((intro_beats + ri * row_beats) * beat_sec, 3) for ri in range(6)]
     row_reveal_times = [round((intro_beats + ri * row_beats + suspense_beats) * beat_sec, 3) for ri in range(6)]
-    verdict_t = round((intro_beats + 6 * row_beats) * beat_sec, 3)  # 17.27s
-    duration = round((intro_beats + 6 * row_beats + 7.0) * beat_sec, 2)  # 20.45s
+    verdict_t = round((intro_beats + 6 * row_beats) * beat_sec, 3)  # 28.00s
+    duration = round((intro_beats + 6 * row_beats + 6.0) * beat_sec, 2)  # 31.00s
     n_frames = int(round(duration * FPS))
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -570,12 +571,14 @@ def main():
                     y_off = int((1.0 - e) * 26)
                     _blit_premul_alpha(frame, susp_spr, card_x - 4, ry + y_off - 4, mult=e)
 
-                    # Animated left <-> right golden spotlight weighing Left '?' vs Right '?'!
+                    # Accelerating left <-> right golden spotlight across 3.0s weighing Left '?' vs Right '?'!
                     if e >= 0.92:
-                        osc = math.sin(st_dt * 11.0)  # Alternates cleanly between left & right
+                        u_s = min(1.0, st_dt / 3.0)
+                        phase_s = st_dt * (5.5 + 4.5 * u_s)
+                        osc = math.sin(phase_s)
                         bx1 = (card_x + 12) if osc >= 0 else (cx + 132)
                         bx2 = (cx - 132) if osc >= 0 else (card_x + card_w - 12)
-                        glow_a = 0.20 * abs(osc)
+                        glow_a = (0.16 + 0.14 * u_s) * abs(osc)
                         roi_q = frame[ry + 12 : ry + row_h - 12, bx1:bx2].astype(np.float32)
                         frame[ry + 12 : ry + row_h - 12, bx1:bx2] = np.clip(
                             roi_q * (1.0 - glow_a) + np.array([42.0, 212.0, 255.0]) * glow_a, 0, 255
