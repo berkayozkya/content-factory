@@ -60,17 +60,22 @@ for _d in (OUTPUT_DIR, WORK_DIR, TTS_CACHE):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-# Universal Safe-Zone coordinates (x=64..924, y=136..1342 -> 100% clear of Shorts/Reels UI!)
+# Balanced Vertical Cinema Safe-Zone (x=64..924, y=136..1432 -> larger 560px AI stage, zero dead void, clear of Shorts/Reels UI!)
 CARD_X, CARD_W = 64, 860
 CARD_CX = CARD_X + CARD_W // 2
-STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 438
-CARD_Y, CARD_H = 670, 520
+STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 560
+CARD_Y, CARD_H = 794, 492
 
-# 100% NATIVE TURKISH VOICES ONLY — Energetic viral documentary pace (+14% / +13%)!
+# 100% NATIVE TURKISH VOICES ONLY — Warm natural documentary pace (dead inter-sentence pauses trimmed cleanly!)
 NATIVE_TR_VOICES = {
-    "emel": ("tr-TR-EmelNeural", "+14%", "+0Hz"),
-    "ahmet": ("tr-TR-AhmetNeural", "+13%", "-1Hz"),
+    "emel": ("tr-TR-EmelNeural", "+15%", "-1Hz"),
+    "ahmet": ("tr-TR-AhmetNeural", "+14%", "-2Hz"),
 }
+
+
+def tr_upper(s: str) -> str:
+    """True Turkish uppercase preserving dotted İ and dotless I (fixes EKSI -> EKSİ, BIR -> BİR!)."""
+    return s.replace("i", "İ").replace("ı", "I").upper()
 
 
 # ---------------------------------------------------------------------------
@@ -113,17 +118,32 @@ def advance_state(s_idx: int) -> None:
 # 100% Native Turkish TTS + Documentary Suspense/Reveal SFX
 # ---------------------------------------------------------------------------
 
-async def _gen_tts(text: str, voice: str, mp3_out: Path, rate: str, pitch: str) -> None:
+async def _gen_tts_with_words(text: str, voice: str, mp3_out: Path, rate: str, pitch: str) -> List[Tuple[str, float, float]]:
     import edge_tts
-    await edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch).save(str(mp3_out))
+    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
+    words: List[Tuple[str, float, float]] = []
+    with mp3_out.open("wb") as f:
+        async for chunk in comm.stream():
+            ctype = chunk.get("type")
+            if ctype == "audio":
+                f.write(chunk["data"])
+            elif ctype == "WordBoundary":
+                t0 = float(chunk["offset"]) / 1e7
+                dur = float(chunk["duration"]) / 1e7
+                words.append((str(chunk.get("text", "")), t0, t0 + dur))
+    return words
 
 
-def ensure_tts_wav(text: str, voice_key: str) -> Path:
+def ensure_tts_wav(text: str, voice_key: str) -> Tuple[Path, List[Tuple[str, float, float]]]:
     v_name, rate, pitch = NATIVE_TR_VOICES.get(voice_key, NATIVE_TR_VOICES["emel"])
-    h = hashlib.md5(f"tr_native_v4_fast|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
+    h = hashlib.md5(f"tr_native_v5_wb|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
     wav_p = TTS_CACHE / f"{voice_key}_{h}.wav"
-    if wav_p.exists() and wav_p.stat().st_size > 2000:
-        return wav_p
+    wb_p = TTS_CACHE / f"{voice_key}_{h}.words.json"
+    if wav_p.exists() and wav_p.stat().st_size > 2000 and wb_p.exists():
+        try:
+            return wav_p, [tuple(x) for x in json.loads(wb_p.read_text(encoding="utf-8"))]
+        except Exception:
+            pass
     mp3_p = wav_p.with_suffix(".mp3")
 
     fallback_order = [(v_name, rate, pitch)]
@@ -132,10 +152,11 @@ def ensure_tts_wav(text: str, voice_key: str) -> Path:
             fallback_order.append(tup)
 
     ok = False
+    word_bounds: List[Tuple[str, float, float]] = []
     for vn, rt, pt in fallback_order:
         for attempt in range(3):
             try:
-                asyncio.run(_gen_tts(text, vn, mp3_p, rate=rt, pitch=pt))
+                word_bounds = asyncio.run(_gen_tts_with_words(text, vn, mp3_p, rate=rt, pitch=pt))
                 if mp3_p.exists() and mp3_p.stat().st_size > 500:
                     ok = True
                     break
@@ -150,13 +171,13 @@ def ensure_tts_wav(text: str, voice_key: str) -> Path:
         from gtts import gTTS
         print(f"  [TR-TTS fallback] gTTS for: {text[:40]}")
         gTTS(text=text, lang="tr", slow=False).save(str(mp3_p))
+        word_bounds = []
 
-    # Warm broadcast documentary microphone EQ (removes thin digital edge, adds silky warmth!)
+    # Warm broadcast documentary microphone EQ (preserve leading offset so WordBoundary stays +-1ms exact; trim trailing silence only!)
     af = (
         "highpass=f=85,equalizer=f=185:width_type=o:width=1.4:g=2.8,"
         "equalizer=f=3100:width_type=o:width=1.6:g=-1.6,treble=f=7200:g=-1.8,"
-        "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,"
-        "areverse,silenceremove=start_periods=1:start_silence=0.06:start_threshold=-42dB,areverse"
+        "areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse"
     )
     subprocess.run(
         [
@@ -169,13 +190,97 @@ def ensure_tts_wav(text: str, voice_key: str) -> Path:
     )
     if mp3_p.exists():
         mp3_p.unlink()
-    return wav_p
+    wb_p.write_text(json.dumps(word_bounds, ensure_ascii=False), encoding="utf-8")
+    return wav_p, word_bounds
+
+
+def map_body_word_timings(body_text: str, word_bounds: List[Tuple[str, float, float]], d_aud: float) -> List[float]:
+    """
+    Maps each visible Hormozi body word to its exact start time inside the TTS audio!
+    Uses 1:1 WordBoundary timestamps when word counts match, or speech-window character-weighted
+    alignment over the real [first_word_start .. last_word_end] speech span when numbers/names differ.
+    """
+    b_words = [w for w in body_text.strip().split() if w]
+    n_b = len(b_words)
+    if n_b == 0:
+        return []
+    if word_bounds and len(word_bounds) == n_b:
+        return [float(wb[1]) for wb in word_bounds]
+    t0 = float(word_bounds[0][1]) if word_bounds else 0.04
+    t1 = float(word_bounds[-1][2]) if word_bounds else max(0.2, d_aud - 0.04)
+    span = max(0.15, t1 - t0)
+    # Weight each word by spoken syllable/char length (+ extra weight for digits like '1912' / '15')
+    weights = []
+    for w in b_words:
+        digits = sum(ch.isdigit() for ch in w)
+        letters = sum(ch.isalpha() for ch in w)
+        punct = 1.6 if any(p in w for p in (".", ",", ";", "!", "?")) else 0.0
+        weights.append(max(2.0, letters + digits * 2.6 + punct))
+    tot_w = sum(weights) or 1.0
+    starts = []
+    acc = 0.0
+    for wt in weights:
+        starts.append(t0 + span * (acc / tot_w))
+        acc += wt
+    return starts
 
 
 def read_wav_float(wav_p: Path) -> np.ndarray:
     with wave.open(str(wav_p), "rb") as wf:
         raw = wf.readframes(wf.getnframes())
     return np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+
+
+def trim_dead_pauses_with_wb(
+    aud: np.ndarray,
+    word_bounds: List[Tuple[str, float, float]],
+    max_gap: float = 0.19,
+) -> Tuple[np.ndarray, List[Tuple[str, float, float]]]:
+    """
+    Studio jump-cut silence truncation: trims awkward 0.8-1.1s TTS dead pauses down to a crisp natural
+    0.19s breath with 10ms crossfades while keeping EVERY WordBoundary timestamp +-1ms sample-exact!
+    """
+    if not word_bounds or len(aud) < SR // 5:
+        return aud, word_bounds
+    n = len(aud)
+    fade_n = int(0.010 * SR)
+    keep_chunks = []
+    new_wb: List[Tuple[str, float, float]] = []
+    cur_in = 0
+    total_cut = 0.0
+
+    # Trim excess leading silence (>0.06s) before first spoken word
+    first_t0 = float(word_bounds[0][1])
+    if first_t0 > 0.06:
+        cut_s = int((first_t0 - 0.04) * SR)
+        cur_in = min(n, cut_s)
+        total_cut += cur_in / float(SR)
+
+    for i, (wtxt, t0, t1) in enumerate(word_bounds):
+        new_wb.append((wtxt, max(0.0, t0 - total_cut), max(0.0, t1 - total_cut)))
+        if i + 1 < len(word_bounds):
+            nxt_t0 = float(word_bounds[i + 1][1])
+            gap = nxt_t0 - t1
+            if gap > max_gap:
+                # Keep 0.09s tail after word i + 0.09s lead-in before word i+1, cut the dead middle!
+                cut_a = min(n, int((t1 + 0.09) * SR))
+                cut_b = min(n, int((nxt_t0 - 0.09) * SR))
+                if cut_b > cut_a + fade_n * 2 and cut_a > cur_in:
+                    seg = aud[cur_in:cut_a].copy()
+                    if keep_chunks and len(seg) > fade_n:
+                        seg[:fade_n] *= np.linspace(0.0, 1.0, fade_n)
+                    if len(seg) > fade_n:
+                        seg[-fade_n:] *= np.linspace(1.0, 0.0, fade_n)
+                    keep_chunks.append(seg)
+                    cur_in = cut_b
+                    total_cut += (cut_b - cut_a) / float(SR)
+
+    tail = aud[cur_in:].copy()
+    if keep_chunks and len(tail) > fade_n:
+        tail[:fade_n] *= np.linspace(0.0, 1.0, fade_n)
+    keep_chunks.append(tail)
+    out = np.concatenate(keep_chunks) if keep_chunks else aud
+    return out, new_wb
 
 
 def synth_whoosh_sfx(dur: float = 0.22) -> np.ndarray:
@@ -262,7 +367,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "headline": story["title"],
         "body": p1["hook"],
         "tts": p1.get("tts_hook", p1["hook"]),
-        "pad_after": 0.10,
+        "pad_after": 0.05,
     })
     for b in p1["beats"]:
         segs.append({
@@ -272,7 +377,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"],
-            "pad_after": 0.10,
+            "pad_after": 0.05,
         })
 
     # QUESTION + INTERACTIVE 3-2-1 COMMENT PAUSE!
@@ -285,8 +390,8 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []),
         "mode": story["mode"],
         "tts": p1["tts_question"],
-        "countdown_sec": 2.6,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
-        "pad_after": 0.08,
+        "countdown_sec": 2.4,   # Snappy 3... 2... 1... comment pause AFTER voice finishes asking!
+        "pad_after": 0.05,
     })
 
     # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI
@@ -299,7 +404,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []) if story["mode"] == "abc" else [],
         "correct_opt": p1.get("correct_opt", ""),
         "tts": "Yazdıysan, cevabı veriyorum! " + p2["tts_reveal"],
-        "pad_after": 0.14,
+        "pad_after": 0.08,
     })
 
     for idx, b in enumerate(p2["beats"]):
@@ -312,7 +417,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"] + outro,
-            "pad_after": 0.55 if is_last else 0.10,
+            "pad_after": 0.42 if is_last else 0.05,
         })
 
     return segs
@@ -365,9 +470,9 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         d.rounded_rectangle([CARD_X, 156, CARD_X + pw, 198], radius=21, fill=(*accent, 255))
         draw_centered_text(d, CARD_X + pw // 2, 165, pill, f_p, (255, 255, 255, 255))
         d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([CARD_X, 1266, CARD_X + CARD_W, 1340], radius=37, fill=(*ink, 245))
+        d.rounded_rectangle([CARD_X, 1356, CARD_X + CARD_W, 1430], radius=37, fill=(*ink, 245))
         f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
-        draw_centered_text(d, CARD_CX, 1290, cta, f_cta, (250, 246, 238, 255))
+        draw_centered_text(d, CARD_CX, 1380, cta, f_cta, (250, 246, 238, 255))
         bg.alpha_composite(ov)
     else:
         orb1 = (255, 178, 56) if phase == 1 else (48, 226, 156)
@@ -382,9 +487,9 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         d.rounded_rectangle([CARD_CX - pw // 2, 156, CARD_CX + pw // 2, 200], radius=22, fill=(14, 18, 28, 225), outline=(*accent, 235), width=2)
         draw_centered_text(d, CARD_CX, 166, pill, f_p, (*accent, 255))
         d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([CARD_X, 1266, CARD_X + CARD_W, 1340], radius=37, fill=(14, 18, 28, 234), outline=(*accent, 220), width=3)
+        d.rounded_rectangle([CARD_X, 1356, CARD_X + CARD_W, 1430], radius=37, fill=(14, 18, 28, 234), outline=(*accent, 220), width=3)
         f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
-        draw_centered_text(d, CARD_CX, 1290, cta, f_cta, (250, 252, 255, 255))
+        draw_centered_text(d, CARD_CX, 1380, cta, f_cta, (250, 252, 255, 255))
         bg.alpha_composite(ov)
 
     return np.asarray(bg.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
@@ -416,9 +521,9 @@ def build_hormozi_word_sprites(text: str, phase: int, is_light: bool) -> List[Tu
 
         im = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        # Auto-fit chunk font width cleanly inside box_w
+        # Auto-fit chunk font width cleanly inside box_w using TRUE Turkish uppercase!
         f_use = f_cap
-        full_s = " ".join(chunk).upper()
+        full_s = tr_upper(" ".join(chunk))
         for sz in (54, 48, 42, 36):
             f_try = font("display", sz)
             bb = d.textbbox((0, 0), full_s, font=f_try)
@@ -431,7 +536,7 @@ def build_hormozi_word_sprites(text: str, phase: int, is_light: bool) -> List[Tu
         ws = []
         tot_w = 0
         for ci, w_txt in enumerate(chunk):
-            wu = w_txt.upper()
+            wu = tr_upper(w_txt)
             bb = d.textbbox((0, 0), wu, font=f_use)
             ww = bb[2] - bb[0]
             ws.append((wu, ww))
@@ -511,8 +616,8 @@ def render_segment_card(seg: dict, theme: str) -> Tuple[np.ndarray, np.ndarray]:
 
     if opts:
         correct_opt = seg.get("correct_opt", "")
-        opt_h = 74
-        opt_gap = 12
+        opt_h = 68
+        opt_gap = 10
         for oi, opt_txt in enumerate(opts):
             oy1 = cur_y + oi * (opt_h + opt_gap)
             oy2 = oy1 + opt_h
@@ -526,18 +631,18 @@ def render_segment_card(seg: dict, theme: str) -> Tuple[np.ndarray, np.ndarray]:
                 bedge = (*accent, 125) if not is_light else (200, 192, 180, 255)
                 tcol = (*ink, 240 if not (kind == "reveal" and correct_opt) else 125)
             d.rounded_rectangle([px1 + 32, oy1, px2 - 32, oy2], radius=16, fill=bfill, outline=bedge, width=3 if is_win else 2)
-            f_opt, opt_lns = fit_wrapped_lines(d, opt_txt, "ui_bold", 26, 19, CARD_W - 110, 2)
+            f_opt, opt_lns = fit_wrapped_lines(d, opt_txt, "ui_bold", 25, 18, CARD_W - 110, 2)
             if len(opt_lns) == 1:
                 draw_centered_text(d, CARD_CX, oy1 + (opt_h - f_opt.size) // 2 - 2, opt_lns[0], f_opt, tcol)
             else:
-                draw_centered_text(d, CARD_CX, oy1 + 10, opt_lns[0], f_opt, tcol)
-                draw_centered_text(d, CARD_CX, oy1 + 40, opt_lns[1], f_opt, tcol)
+                draw_centered_text(d, CARD_CX, oy1 + 8, opt_lns[0], f_opt, tcol)
+                draw_centered_text(d, CARD_CX, oy1 + 36, opt_lns[1], f_opt, tcol)
     elif kind == "question":
-        draw_centered_text(d, CARD_CX, cur_y + 10, "?", font("display", 112), (*accent, 235))
-        draw_centered_text(d, CARD_CX, cur_y + 144, "VİDEOYU DURDUR & YORUMA YAZ!", font("mono", 23), (*muted, 240))
-        draw_centered_text(d, CARD_CX, cur_y + 180, "CEVAP AZ SONRA GELİYOR...", font("mono", 20), (*accent, 245))
+        draw_centered_text(d, CARD_CX, cur_y + 4, "?", font("display", 104), (*accent, 235))
+        draw_centered_text(d, CARD_CX, cur_y + 128, "VİDEOYU DURDUR & YORUMA YAZ!", font("mono", 23), (*muted, 240))
+        draw_centered_text(d, CARD_CX, cur_y + 162, "CEVAP AZ SONRA GELİYOR...", font("mono", 20), (*accent, 245))
     elif kind == "reveal":
-        draw_centered_text(d, CARD_CX, cur_y + 42, "YAZDIYSAN İŞTE GERÇEK HİKAYE...", font("mono", 23), (*muted, 240))
+        draw_centered_text(d, CARD_CX, cur_y + 38, "YAZDIYSAN İŞTE GERÇEK HİKAYE...", font("mono", 23), (*muted, 240))
 
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
@@ -594,15 +699,15 @@ def main():
     is_light = (theme == "dossier")
     print(f"[Mystery Quiz PRO v5 VOX | Story #{s_idx + 1:02d} '{story['id']}'] Preparing verified photos & sentence-synced Vox animations...")
     doc_specs = build_vox_story_specs(story, segs, STAGE_W, STAGE_H, is_light)
-    t_cur = 0.25
+    t_cur = 0.15
     timeline = []
     reveal_t = 30.0
     for idx, sg in enumerate(segs):
-        wav_p = ensure_tts_wav(sg["tts"], voice_key)
-        aud = read_wav_float(wav_p)
+        wav_p, word_bounds = ensure_tts_wav(sg["tts"], voice_key)
+        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.19)
         d_aud = len(aud) / float(SR)
         cd_sec = float(sg.get("countdown_sec", 0.0))
-        seg_dur = 0.20 + d_aud + cd_sec + float(sg["pad_after"])
+        seg_dur = 0.08 + d_aud + cd_sec + float(sg["pad_after"])
         if sg["kind"] == "reveal":
             reveal_t = t_cur
         hormozi_sprites = (
@@ -610,17 +715,19 @@ def main():
             if (sg.get("body") and not sg.get("options"))
             else []
         )
+        word_starts = map_body_word_timings(sg.get("body", ""), word_bounds, d_aud) if hormozi_sprites else []
         timeline.append({
             "idx": idx,
             "seg": sg,
             "spec": doc_specs[idx],
             "card": render_segment_card(sg, theme),
             "hormozi": hormozi_sprites,
+            "word_starts": word_starts,
             "d_aud": d_aud,
             "audio": aud,
             "t_start": t_cur,
-            "t_voice": t_cur + 0.10,
-            "t_countdown": (t_cur + 0.10 + d_aud + 0.06) if cd_sec > 0 else -1.0,
+            "t_voice": t_cur + 0.04,
+            "t_countdown": (t_cur + 0.04 + d_aud + 0.04) if cd_sec > 0 else -1.0,
             "cd_sec": cd_sec,
             "dur": seg_dur,
         })
@@ -650,8 +757,9 @@ def main():
         elif item["idx"] > 0:
             mix(sfx_bus, whoosh, item["t_start"], 0.62)
         if item["cd_sec"] > 0:
+            step_cd = item["cd_sec"] / 3.0
             for k in range(3):
-                mix(sfx_bus, tick_hi if k == 2 else tick_lo, item["t_countdown"] + k * 1.0, 0.88)
+                mix(sfx_bus, tick_hi if k == 2 else tick_lo, item["t_countdown"] + k * step_cd, 0.88)
 
     seed = (s_idx + 1) * 313 + 7
     bed_bus = synth_story_bed(total_dur, reveal_t, seed)
@@ -737,10 +845,11 @@ def main():
             # Live 3... 2... 1... Comment Countdown overlay right in the center of the visual stage!
             if cur["t_countdown"] > 0 and t_s >= cur["t_countdown"]:
                 cd_elapsed = t_s - cur["t_countdown"]
-                rem = int(math.ceil(cur["cd_sec"] - cd_elapsed))
+                step_cd = cur["cd_sec"] / 3.0
+                rem = int(math.ceil((cur["cd_sec"] - cd_elapsed) / max(0.1, step_cd)))
                 if 1 <= rem <= 3:
                     scx, scy = STAGE_W // 2, STAGE_H // 2
-                    frac_digit = 1.0 - (cd_elapsed % 1.0)
+                    frac_digit = 1.0 - ((cd_elapsed % step_cd) / max(0.1, step_cd))
                     cv2.ellipse(scene_bgr, (scx, scy), (112, 112), -90, 0, int(360 * frac_digit), accent_bgr, 9, cv2.LINE_AA)
                     bd_b, bd_a = cd_badges[rem]
                     bh, bw = bd_b.shape[:2]
@@ -770,15 +879,24 @@ def main():
                     roi_c = frame[cy0:cy1, :].astype(np.float32)
                     frame[cy0:cy1, :] = (roi_c * (1.0 - ca_eff) + card_bgr[:ch_act] * ca_eff).astype(np.uint8)
 
-            # 2b) Live Hormozi Word-by-Word Neon Active Captions inside Safe-Zone Card!
+            # 2b) Exact WordBoundary-Synced Hormozi Neon Active Captions tucked snugly inside lower card!
             hz = cur.get("hormozi") or []
             if hz and vis_a > 0.25:
                 v_elapsed = max(0.0, t_s - cur["t_voice"])
-                v_frac = min(0.999, v_elapsed / max(0.15, cur["d_aud"]))
-                w_idx = min(len(hz) - 1, int(v_frac * len(hz)))
+                w_starts = cur.get("word_starts") or []
+                if w_starts and len(w_starts) == len(hz):
+                    w_idx = 0
+                    for wi_k, ws_t in enumerate(w_starts):
+                        if v_elapsed >= ws_t:
+                            w_idx = wi_k
+                        else:
+                            break
+                else:
+                    v_frac = min(0.999, v_elapsed / max(0.15, cur["d_aud"]))
+                    w_idx = min(len(hz) - 1, int(v_frac * len(hz)))
                 hb, ha = hz[w_idx]
                 hh, hw = hb.shape[:2]
-                hx0, hy0 = CARD_X + 32, CARD_Y + 292
+                hx0, hy0 = CARD_X + 32, CARD_Y + 258
                 roi_hz = frame[hy0 : hy0 + hh, hx0 : hx0 + hw]
                 frame[hy0 : hy0 + hh, hx0 : hx0 + hw] = (roi_hz.astype(np.float32) * ha + hb).astype(np.uint8)
 
@@ -794,16 +912,16 @@ def main():
                 elif si == idx:
                     cv2.rectangle(frame, (sx1, 136), (int(sx1 + seg_w * max(0.04, prog)), 144), accent_bgr, -1)
 
-            # 4) Live audio-driven waveform inside Safe Zone (y=1228)!
+            # 4) Live audio-driven waveform cleanly centered between card & bottom CTA (y=1318)!
             amp_e = float(env_f[fi])
             sx_w = CARD_CX - (24 * 8 + 23 * 10) // 2
             for bi in range(24):
                 cd_b = abs(bi - 11.5) / 12.0
                 wv = 0.20 + 0.80 * abs(math.sin(t_s * 12.0 + bi * 0.55)) * (0.25 + 0.88 * amp_e)
                 amp = (1.0 - 0.50 * cd_b) * wv
-                bh = int(6 + amp * 36)
+                bh = int(6 + amp * 34)
                 x0_b = sx_w + bi * 18
-                cv2.rectangle(frame, (x0_b, 1228 - bh // 2), (x0_b + 8, 1228 + bh // 2), accent_bgr, -1)
+                cv2.rectangle(frame, (x0_b, 1318 - bh // 2), (x0_b + 8, 1318 + bh // 2), accent_bgr, -1)
 
             proc.stdin.write(frame.tobytes())
     finally:

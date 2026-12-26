@@ -44,6 +44,10 @@ if str(FACTORY_DIR / "design") not in sys.path:
 
 from pro_ui import draw_centered_text, font
 
+def _tr_upper(s: str) -> str:
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
 HTTP_HEADERS = {
     "User-Agent": "ContentFactoryVoxEngine/3.0 (educational-documentary-automation)"
 }
@@ -386,17 +390,17 @@ def _auto_plan_for_beat(idx: int, seg: dict, story: dict) -> dict:
         raw_s = m_num.group(1)
         val = int(raw_s.replace(".", ""))
         if 10 <= val <= 999999 and not (1850 <= val <= 2035):
-            return {"type": "count_up_stat", "target": val, "suffix": "+", "title": tag.upper(), "subtitle": hl.upper()[:28]}
+            return {"type": "count_up_stat", "target": val, "suffix": "+", "title": _tr_upper(tag), "subtitle": _tr_upper(hl)[:28]}
 
     # Split body into 3 concise bullet facts for Vox checklist_reveal or flow_steps!
     chunks = [c.strip(" .!?;:") for c in re.split(r"[;,.]+", body) if len(c.strip()) >= 10][:3]
     if idx in (1, 6) and len(chunks) >= 2:
         items = [(f"0{i + 1}", f"DETAY 0{i + 1}", ch[:34], "accent" if seg["phase"] == 1 else "ok") for i, ch in enumerate(chunks)]
-        return {"type": "checklist_reveal", "title": hl.upper()[:30], "items": items}
+        return {"type": "checklist_reveal", "title": _tr_upper(hl)[:30], "items": items}
     if idx in (2, 8) and len(chunks) >= 2:
         steps = [(f"ADIM {i + 1}", ch[:20]) for i, ch in enumerate(chunks[:3])]
-        return {"type": "flow_steps", "title": hl.upper()[:30], "steps": steps}
-    return {"type": "photo_hero", "use": "p1" if seg["phase"] == 1 else "p2", "caption": f"{tag}  •  {hl[:22]}"}
+        return {"type": "flow_steps", "title": _tr_upper(hl)[:30], "steps": steps}
+    return {"type": "photo_hero", "use": "p1" if seg["phase"] == 1 else "p2", "caption": f"{_tr_upper(tag)}  •  {_tr_upper(hl)[:22]}"}
 
 
 def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, is_light: bool) -> List[dict]:
@@ -443,28 +447,16 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
         phase = seg["phase"]
         c = _colors(is_light, phase)
 
-        # If bespoke Antigravity 3D art exists for this beat, render it as a crisp cinematic hero frame!
+        # If bespoke 3D AI art exists for this beat, render pure unobstructed cinema frame (zero duplicate corner badge!)
         if idx in custom_art and seg["kind"] != "question":
             is_rev = (seg["kind"] == "reveal")
             vtype = "reveal_proof" if is_rev else "photo_hero"
-            cov = _fit_cover(custom_art[idx], sw, sh, overscan=1.16)
+            cov = _fit_cover(custom_art[idx], sw, sh, overscan=1.14)
             graded = _grade_hero_photo(cov, is_light, phase)
-            im = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-            d = ImageDraw.Draw(im)
-            cap_txt = (story["part2"]["reveal_tag"] if is_rev else seg.get("tag", "")).upper()[:28]
-            if cap_txt:
-                f_c = font("mono", 20)
-                cb = d.textbbox((0, 0), cap_txt, font=f_c)
-                cw = (cb[2] - cb[0]) + 44
-                px, py = 26, sh - 60
-                d.rounded_rectangle([px, py, px + cw, py + 40], radius=10, fill=(14, 18, 28, 215), outline=(*c["accent"], 220), width=2)
-                d.ellipse([px + 14, py + 14, px + 26, py + 26], fill=(*c["accent"], 255))
-                d.text((px + 34, py + 9), cap_txt, font=f_c, fill=(248, 250, 255, 255))
             specs.append({
                 "type": vtype,
                 "viz": {"cam": art_cams[idx % len(art_cams)]},
                 "hero": graded,
-                "hud": _rgba_to_masked(im),
                 "is_light": is_light,
                 "phase": phase,
                 "colors": c,
