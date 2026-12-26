@@ -1,13 +1,16 @@
 """
-Viral 6.8-Second 'Pause-to-Read' Turkish VS Comparison Card Engine v2 (20M @DataStatsOfficial Formula!)
+Viral 20.5-Second Suspense-and-Reveal Turkish VS Comparison Duel Engine v3
 (content-factory/channels/bar_race/vs_card_pro.py)
 
-v2 Upgrades:
-  1. Beat-locked staggered row reveals (0.22s..2.49s) + Verdict slam at 3.18s + ZERO progress bar (invisible loop!)
-  2. Punchy 132 BPM phonk-trap 808 bassline + cowbell synth hook + synced row chimes + verdict drop!
-  3. Soft emerald winner highlight pill per row + pixel-exact vertical centering + full-bleed circular square logos!
-  4. Dual locked themes: 'cream' (Editorial Warm Light) & 'neon' (Midnight Studio Dark) rotating automatically!
-  5. Blazing-fast NumPy pre-multiplied rendering (~4s per 60 FPS video) + 100% Universal Safe Zone (y=136..1396)!
+Engineered for maximum watch-time, anticipation & comment debates:
+  - 60 Curated High-Debate Matchups (Countries, Super Lig & UEFA Derbies, Cars, Tech, Gaming, Cities & NBA)
+  - Parameter-by-Parameter Suspense Flow (~2.73s per stat x 6 rows + Final Verdict = 20.45s @ 132 BPM):
+      1. Metric drops in FIRST with bouncing '? vs ?' left-right scanner + suspense ticks (1.36s "acaba hangisi?!")
+      2. Both values SLAM in with impact chime + emerald winner flash + LIVE TOP SCOREBOARD ticking up (1-0 -> 3-2!)
+      3. 1.36s clean reading beat before next parameter begins
+      4. Final Score Verdict banner + golden halo on winning badge + triumphant chord drop!
+  - Dual rotating themes: 'cream' (Warm Editorial Light) & 'neon' (Midnight Studio Dark)
+  - ZERO progress bar (invisible seamless loop) + 100% Universal Safe Zone (x=64..924, y=136..1394)
 """
 import argparse
 import datetime
@@ -18,7 +21,7 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
-from typing import Tuple
+from typing import List, Tuple
 
 import cv2
 import numpy as np
@@ -72,7 +75,7 @@ def resolve_badge_path(spec: str) -> Tuple[str, Path]:
 
 
 def _is_solid_tile_icon(im_rgba: Image.Image) -> bool:
-    """Detects square full-bleed brand tiles (like Samsung blue square, Amazon dark tile) so they fill the circle cleanly!"""
+    """Detects square full-bleed brand tiles (Samsung, Amazon, etc.) so they fill the circular badge cleanly."""
     w, h = im_rgba.size
     if w < 16 or h < 16:
         return False
@@ -82,7 +85,6 @@ def _is_solid_tile_icon(im_rgba: Image.Image) -> bool:
         im_rgba.getpixel((2, h - 3)),
         im_rgba.getpixel((w - 3, h - 3)),
     ]
-    # All 4 corners opaque AND non-white (colored solid tile)
     for r, g, b, a in corners:
         if a < 210:
             return False
@@ -91,7 +93,7 @@ def _is_solid_tile_icon(im_rgba: Image.Image) -> bool:
     return True
 
 
-def _make_badge(label: str, spec: str, rgb: Tuple[int, int, int], diam: int = 116, dark_mode: bool = False) -> Image.Image:
+def _make_badge(label: str, spec: str, rgb: Tuple[int, int, int], diam: int = 114, dark_mode: bool = False) -> Image.Image:
     kind, p = resolve_badge_path(spec)
     if kind == "flag":
         im = Image.open(p).convert("RGB")
@@ -101,7 +103,6 @@ def _make_badge(label: str, spec: str, rgb: Tuple[int, int, int], diam: int = 11
     else:
         logo = Image.open(p).convert("RGBA")
         if _is_solid_tile_icon(logo):
-            # Full-bleed edge-to-edge circular crop (eliminates ugly square-inside-a-circle!)
             sw, sh = logo.size
             s = min(sw, sh)
             im = logo.crop(((sw - s) // 2, (sh - s) // 2, (sw + s) // 2, (sh + s) // 2)).resize((diam, diam), Image.Resampling.LANCZOS)
@@ -140,7 +141,7 @@ def _fit_font(d: ImageDraw.ImageDraw, txt: str, role: str, max_sz: int, max_w: i
 
 
 def _draw_centered_in_box(d: ImageDraw.ImageDraw, cx: int, cy: int, txt: str, fnt, fill) -> None:
-    """Pixel-exact horizontal & vertical centering using actual glyph bbox (fixes high/low vertical drift!)."""
+    """Pixel-exact horizontal & vertical centering using actual glyph bbox."""
     bb = d.textbbox((0, 0), txt, font=fnt)
     tw = bb[2] - bb[0]
     th = bb[3] - bb[1]
@@ -173,22 +174,23 @@ def _blit_premul_alpha(frame: np.ndarray, spr: Tuple[np.ndarray, np.ndarray], x0
     frame[dy1:dy2, dx1:dx2] = np.clip(roi * (1.0 - a_sub) + fg_sub, 0, 255).astype(np.uint8)
 
 
-def synth_vs_beat(duration: float, row_times: list, verdict_t: float, seed: int) -> np.ndarray:
+def synth_vs_suspense_audio(
+    duration: float,
+    beat_sec: float,
+    row_appear_times: List[float],
+    row_reveal_times: List[float],
+    verdict_t: float,
+    seed: int,
+) -> np.ndarray:
     """
-    Viral 6.8s 132 BPM Phonk-Trap Beat:
-      - Warm saturating 808 bassline (Dm Phonk progression)
-      - Iconic metallic phonk cowbell/pluck 8th-note hook
-      - Punchy trap kick + crisp snare/clap on beats 2 & 4 + rolling hi-hats
-      - Synced ascending chimes on every stat row + triumphant brass/chord drop on Verdict!
+    20.45s 132 BPM Phonk-Trap Beat + Per-Row Suspense Ticks + Dramatic Reveal Hits + Final Verdict Chord!
     """
     n = int((duration + 0.25) * SR)
     out = np.zeros(n, dtype=np.float64)
     rng = np.random.default_rng(seed + 19)
-
-    beat_sec = 60.0 / 132.0  # 0.4545s per beat
     step_16 = beat_sec * 0.25
 
-    # 1) Deep saturating 808 bassline (changes every 2 beats: D1 -> F1 -> E1 -> C1 -> Bb0 -> A0 -> D1 -> A0)
+    # 1) Deep saturating 808 bassline (Dm Phonk progression across 20.45s!)
     bass_seq = [36.71, 43.65, 41.20, 32.70, 29.14, 27.50, 36.71, 27.50]
     for bi in range(int(duration / (beat_sec * 2.0)) + 1):
         bt = bi * beat_sec * 2.0
@@ -198,14 +200,12 @@ def synth_vs_beat(duration: float, row_times: list, verdict_t: float, seed: int)
             break
         tb = np.linspace(0, bn / SR, bn, endpoint=False)
         bf = bass_seq[bi % len(bass_seq)]
-        # Slight pitch drop attack + warm harmonic saturation for audible punch on phone speakers!
-        f_inst = bf * (1.0 + 0.45 * np.exp(-tb * 42.0))
-        b_raw = np.sin(2 * np.pi * np.cumsum(f_inst) / SR) + 0.32 * np.sin(2 * np.pi * bf * 2.0 * tb)
+        f_inst = bf * (1.0 + 0.42 * np.exp(-tb * 42.0))
+        b_raw = np.sin(2 * np.pi * np.cumsum(f_inst) / SR) + 0.30 * np.sin(2 * np.pi * bf * 2.0 * tb)
         b_env = (1.0 - np.exp(-tb * 180.0)) * np.exp(-tb * 1.65)
-        out[s0 : s0 + bn] += np.tanh(b_raw * 1.85) * b_env * 0.34
+        out[s0 : s0 + bn] += np.tanh(b_raw * 1.8) * b_env * 0.30
 
-    # 2) Iconic crisp Phonk Cowbell / Pluck lead hook (8th-note syncopated Dm melody!)
-    # D5=587.33, F5=698.46, G5=783.99, A5=880.00, E5=659.25, C5=523.25
+    # 2) Crisp Phonk Cowbell / Pluck lead hook (gentle energy so ticks & reveals cut cleanly through!)
     cow_pattern = [
         (0, 587.33), (2, 587.33), (3, 698.46), (5, 783.99), (6, 698.46), (7, 659.25),
         (8, 587.33), (10, 698.46), (11, 880.00), (13, 783.99), (14, 698.46), (15, 659.25),
@@ -216,70 +216,86 @@ def synth_vs_beat(duration: float, row_times: list, verdict_t: float, seed: int)
         for step_idx, nf in cow_pattern:
             t0 = bar_t0 + step_idx * (beat_sec * 0.25)
             s0 = int(t0 * SR)
-            cn = min(n - s0, int(0.16 * SR))
+            cn = min(n - s0, int(0.15 * SR))
             if cn <= 0:
                 break
             tc = np.linspace(0, cn / SR, cn, endpoint=False)
-            # Crisp TR-808-inspired dual-partial phonk cowbell/pluck timbre
-            sig = 0.62 * np.sin(2 * np.pi * nf * tc) + 0.38 * np.sin(2 * np.pi * (nf * 1.485) * tc)
-            sig = np.tanh(sig * 1.4)
-            env = (1.0 - np.exp(-tc * 420.0)) * np.exp(-tc * 20.0)
-            out[s0 : s0 + cn] += sig * env * 0.145
+            sig = np.tanh((0.62 * np.sin(2 * np.pi * nf * tc) + 0.38 * np.sin(2 * np.pi * (nf * 1.485) * tc)) * 1.35)
+            env = (1.0 - np.exp(-tc * 420.0)) * np.exp(-tc * 21.0)
+            out[s0 : s0 + cn] += sig * env * 0.115
 
-    # 3) Trap Kick + Snare/Clap on beats 2 & 4 + crisp 16th-note rolling hi-hats
+    # 3) Trap Kick + Snare/Clap on beats 2 & 4 + rolling hi-hats
     for k in range(int(duration / step_16) + 1):
         bt = k * step_16
         s0 = int(bt * SR)
         if s0 >= n:
             break
         beat_pos = k % 16
-        # Kick on steps 0, 6, 8, 10 (classic bouncy phonk pattern!)
         if beat_pos in (0, 6, 8, 10):
-            kn = min(n - s0, int(0.15 * SR))
+            kn = min(n - s0, int(0.14 * SR))
             tk = np.linspace(0, kn / SR, kn, endpoint=False)
-            fk = 155.0 * np.exp(-tk * 34.0) + 46.0
-            kick = np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 17.0) * 0.44
-            out[s0 : s0 + kn] += kick
-        # Crisp Snare/Clap on beats 2 & 4 (steps 4, 12)
+            fk = 152.0 * np.exp(-tk * 34.0) + 46.0
+            out[s0 : s0 + kn] += np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 17.5) * 0.38
         if beat_pos in (4, 12):
-            sn = min(n - s0, int(0.11 * SR))
+            sn = min(n - s0, int(0.10 * SR))
             ts = np.linspace(0, sn / SR, sn, endpoint=False)
-            snap = (rng.normal(0.0, 1.0, sn) * np.exp(-ts * 32.0) * 0.20 + np.sin(2 * np.pi * 210.0 * ts) * np.exp(-ts * 42.0) * 0.16)
+            snap = rng.normal(0.0, 1.0, sn) * np.exp(-ts * 34.0) * 0.17 + np.sin(2 * np.pi * 210.0 * ts) * np.exp(-ts * 44.0) * 0.14
             out[s0 : s0 + sn] += snap
-        # Hi-hats every 8th + rapid 16th roll right before beat 4!
         if k % 2 == 0 or beat_pos in (13, 15):
-            hn = min(n - s0, int(0.028 * SR))
+            hn = min(n - s0, int(0.026 * SR))
             th = np.linspace(0, hn / SR, hn, endpoint=False)
-            amp_h = 0.065 if (k % 4 == 2) else 0.038
-            out[s0 : s0 + hn] += rng.normal(0.0, 1.0, hn) * np.exp(-th * 135.0) * amp_h
+            amp_h = 0.055 if (k % 4 == 2) else 0.032
+            out[s0 : s0 + hn] += rng.normal(0.0, 1.0, hn) * np.exp(-th * 138.0) * amp_h
 
-    # 4) 6 synced ascending stat-row pop chimes
-    notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]
-    for ri, (rt, nf) in enumerate(zip(row_times, notes)):
-        s0 = int(rt * SR)
-        cn = min(n - s0, int(0.22 * SR))
-        if cn <= 0:
-            continue
-        tc = np.linspace(0, cn / SR, cn, endpoint=False)
-        ch = (0.65 * np.sin(2 * np.pi * nf * tc) + 0.35 * np.sin(2 * np.pi * nf * 2.0 * tc)) * (1.0 - np.exp(-tc * 380.0)) * np.exp(-tc * 16.0) * 0.30
-        out[s0 : s0 + cn] += ch
+    # 4) Per-Row Suspense Audio Cues (soft whoosh on metric appear + rising double tick + dramatic reveal slam!)
+    reveal_notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]
+    for ri, (ta, tr) in enumerate(zip(row_appear_times, row_reveal_times)):
+        # Soft slide-in whoosh when parameter card enters
+        s_w = int(ta * SR)
+        wn = min(n - s_w, int(0.16 * SR))
+        if wn > 0:
+            tw = np.linspace(0, wn / SR, wn, endpoint=False)
+            fw = 220.0 + 360.0 * (tw / (wn / SR))
+            out[s_w : s_w + wn] += np.sin(2 * np.pi * np.cumsum(fw) / SR) * (np.sin(np.pi * tw / (wn / SR)) ** 1.5) * 0.18
 
-    # 5) Final Score Verdict dramatic brass/chord impact!
+        # Two crisp suspenseful sonar ticks while '? vs ?' scans left <-> right ("acaba hangisi?!")
+        for ti_k, tf in enumerate((720.0, 860.0)):
+            s_tk = int((ta + (ti_k + 1) * beat_sec) * SR)
+            tn = min(n - s_tk, int(0.08 * SR))
+            if tn > 0:
+                tt = np.linspace(0, tn / SR, tn, endpoint=False)
+                tick = (0.75 * np.sin(2 * np.pi * tf * tt) + 0.25 * np.sin(2 * np.pi * tf * 1.5 * tt)) * (1.0 - np.exp(-tt * 420.0)) * np.exp(-tt * 42.0) * 0.28
+                out[s_tk : s_tk + tn] += tick
+
+        # Dramatic REVEAL IMPACT + ascending chime right when the two values slam in!
+        s_r = int(tr * SR)
+        rn = min(n - s_r, int(0.32 * SR))
+        if rn > 0:
+            t_r = np.linspace(0, rn / SR, rn, endpoint=False)
+            nf = reveal_notes[ri % len(reveal_notes)]
+            punch = np.sin(2 * np.pi * (125.0 * np.exp(-t_r * 16.0) + 52.0) * t_r) * np.exp(-t_r * 13.0) * 0.34
+            bell = (
+                0.55 * np.sin(2 * np.pi * nf * t_r)
+                + 0.28 * np.sin(2 * np.pi * nf * 1.5 * t_r)
+                + 0.17 * np.sin(2 * np.pi * nf * 2.0 * t_r)
+            ) * (1.0 - np.exp(-t_r * 360.0)) * np.exp(-t_r * 10.5) * 0.42
+            out[s_r : s_r + rn] += punch + bell
+
+    # 5) Grand Final Verdict triumphant chord drop!
     s_v = int(verdict_t * SR)
-    vn = min(n - s_v, int(0.75 * SR))
+    vn = min(n - s_v, int(1.10 * SR))
     if vn > 0:
         tv = np.linspace(0, vn / SR, vn, endpoint=False)
-        sub_v = np.sin(2 * np.pi * (110.0 * np.exp(-tv * 6.0) + 44.0) * tv) * np.exp(-tv * 5.0) * 0.42
-        env = (1.0 - np.exp(-tv * 240.0)) * np.exp(-tv * 4.2)
+        sub_v = np.sin(2 * np.pi * (115.0 * np.exp(-tv * 5.0) + 42.0) * tv) * np.exp(-tv * 3.8) * 0.48
+        env = (1.0 - np.exp(-tv * 220.0)) * np.exp(-tv * 2.8)
         chord = (
-            0.38 * np.sin(2 * np.pi * 293.66 * tv)
-            + 0.32 * np.sin(2 * np.pi * 440.00 * tv)
+            0.36 * np.sin(2 * np.pi * 293.66 * tv)
+            + 0.30 * np.sin(2 * np.pi * 440.00 * tv)
             + 0.28 * np.sin(2 * np.pi * 587.33 * tv)
-            + 0.22 * np.sin(2 * np.pi * 880.00 * tv)
-        ) * env * 0.44
+            + 0.24 * np.sin(2 * np.pi * 880.00 * tv)
+        ) * env * 0.48
         out[s_v : s_v + vn] += sub_v + chord
 
-    # Seamless short 40ms edge fade so looping has zero audio click!
     fl = min(int(0.04 * SR), n // 8)
     out[:fl] *= np.linspace(0.0, 1.0, fl)
     out[-fl:] *= np.linspace(1.0, 0.0, fl)
@@ -319,11 +335,18 @@ def main():
         theme = args.theme
     is_dark = (theme == "neon")
 
-    # 15 beats @ 132 BPM = 6.82s seamless invisible loop (ZERO progress bar!)
+    # 132 BPM Suspense-and-Reveal Timeline (~20.45s = 45 exact beats, ZERO progress bar!):
+    #   Intro (2 beats = 0.91s) ->
+    #   6 rows x 6 beats (2.73s each: 1.36s '? vs ?' suspense -> REVEAL SLAM + 1.36s read beat!) ->
+    #   Verdict finale hold (7 beats = 3.18s)
     beat_sec = 60.0 / 132.0
-    duration = round(beat_sec * 15.0, 2)  # 6.82s
-    row_times = [round(0.22 + ri * beat_sec, 3) for ri in range(6)]  # 0.22s .. 2.49s
-    verdict_t = round(beat_sec * 7.0, 3)  # 3.18s (slams cleanly on Beat 8!)
+    intro_beats = 2.0
+    row_beats = 6.0
+    suspense_beats = 3.0  # 1.36s of "Acaba hangisi?!" suspense per parameter!
+    row_appear_times = [round((intro_beats + ri * row_beats) * beat_sec, 3) for ri in range(6)]
+    row_reveal_times = [round((intro_beats + ri * row_beats + suspense_beats) * beat_sec, 3) for ri in range(6)]
+    verdict_t = round((intro_beats + 6 * row_beats) * beat_sec, 3)  # 17.27s
+    duration = round((intro_beats + 6 * row_beats + 7.0) * beat_sec, 2)  # 20.45s
     n_frames = int(round(duration * FPS))
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -331,10 +354,11 @@ def main():
     r_pts = sum(1 for _, _, _, w in m["rows"] if w == 1)
     l_name, l_spec, l_rgb = m["left"]
     r_name, r_spec, r_rgb = m["right"]
-    if l_pts > r_pts:
+    winner_side = 0 if l_pts > r_pts else (1 if r_pts > l_pts else -1)
+    if winner_side == 0:
         verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  KAZANAN: {l_name}"
         verdict_rgb = l_rgb
-    elif r_pts > l_pts:
+    elif winner_side == 1:
         verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  KAZANAN: {r_name}"
         verdict_rgb = r_rgb
     else:
@@ -345,18 +369,22 @@ def main():
     card_x, card_w = 64, 860
     cx = card_x + card_w // 2
     yellow = (255, 212, 42)
+    yellow_bgr = (yellow[2], yellow[1], yellow[0])
 
     if is_dark:
         base = make_studio_canvas(W, H, orb1_rgb=l_rgb, orb2_rgb=r_rgb, dot_grid=True, seed=idx * 91 + 7)
-        ink = (246, 250, 255)
         row_fill = (18, 24, 38, 242)
         row_edge = (72, 86, 118, 225)
+        susp_edge = (*yellow, 235)
         mid_fill = (28, 36, 56, 255)
         mid_edge = (96, 114, 152, 235)
         mid_txt = (204, 214, 234, 255)
+        q_bg = (30, 38, 60, 220)
+        q_bd = (92, 108, 146, 180)
+        q_txt = (*yellow, 235)
         win_txt = (72, 255, 176, 255)
         win_bg = (36, 232, 148, 38)
-        win_bd = (62, 246, 166, 150)
+        win_bd = (62, 246, 166, 155)
         lose_txt = (224, 230, 244, 210)
         cta_fill = (16, 22, 36, 248)
         cta_edge = (*yellow, 240)
@@ -364,17 +392,23 @@ def main():
         hdr_edge = (255, 255, 255, 230)
         hdr_txt = (14, 18, 28, 255)
         vs_fill = (14, 18, 28, 255)
+        sc_fill = (16, 22, 38, 250)
+        sc_edge = (*yellow, 240)
+        sc_txt = (255, 255, 255, 255)
     else:
         rng = np.random.default_rng(idx * 91 + 7)
         arr = np.full((H, W, 3), (247, 243, 234), dtype=np.float32)
         arr += rng.normal(0, 1.5, (H, W, 1)).astype(np.float32)
         base = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
-        ink = (20, 22, 28)
         row_fill = (255, 255, 255, 252)
         row_edge = (214, 208, 196, 255)
+        susp_edge = (212, 148, 20, 255)
         mid_fill = (242, 237, 226, 255)
         mid_edge = (204, 196, 182, 255)
         mid_txt = (68, 66, 62, 255)
+        q_bg = (244, 239, 228, 255)
+        q_bd = (214, 204, 186, 255)
+        q_txt = (182, 128, 16, 255)
         win_txt = (14, 134, 72, 255)
         win_bg = (22, 168, 96, 30)
         win_bd = (22, 168, 96, 128)
@@ -385,34 +419,39 @@ def main():
         hdr_edge = (20, 22, 28, 255)
         hdr_txt = (20, 22, 28, 255)
         vs_fill = (20, 22, 28, 255)
+        sc_fill = (20, 22, 28, 255)
+        sc_edge = (*yellow, 255)
+        sc_txt = (*yellow, 255)
 
     ov0 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d0 = ImageDraw.Draw(ov0)
 
-    # 1) Pixel-Centered Top Pill Header (y=136..190)
+    # 1) Top Pill Header (y=136..190)
     d0.rounded_rectangle([cx - 262, 136, cx + 262, 190], radius=27, fill=hdr_fill, outline=hdr_edge, width=3)
     f_sub = _fit_font(d0, m["sub"], "ui_bold", 22, 488, min_sz=15)
     _draw_centered_in_box(d0, cx, 163, m["sub"], f_sub, hdr_txt)
 
-    # 2) Team Badges + VS Emblem + Name Plates (y=204..394)
+    # 2) Team Badges + VS Circle + Wide Name Plates (leaving center 136px clean for LIVE SCOREBOARD!)
     b_left = _make_badge(l_name, l_spec, l_rgb, diam=114, dark_mode=is_dark)
     b_right = _make_badge(r_name, r_spec, r_rgb, diam=114, dark_mode=is_dark)
-    lx_c, rx_c = card_x + 175, card_x + card_w - 175
+    lx_c, rx_c = card_x + 172, card_x + card_w - 172
+    badge_cy = 206 + b_left.height // 2
     base.alpha_composite(b_left, dest=(lx_c - b_left.width // 2, 206))
     base.alpha_composite(b_right, dest=(rx_c - b_right.width // 2, 206))
 
-    d0.rounded_rectangle([lx_c - 148, 344, lx_c + 148, 392], radius=16, fill=(*l_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
-    f_ln = _fit_font(d0, l_name, "display", 25, 272, min_sz=16)
-    _draw_centered_in_box(d0, lx_c, 368, l_name, f_ln, (255, 255, 255, 255))
+    # Left & Right Name Plates cleanly flanking the center Live Scoreboard (x=cx-66..cx+66)!
+    d0.rounded_rectangle([card_x + 12, 344, cx - 78, 392], radius=16, fill=(*l_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
+    f_ln = _fit_font(d0, l_name, "display", 25, (cx - 78) - (card_x + 12) - 24, min_sz=15)
+    _draw_centered_in_box(d0, (card_x + 12 + cx - 78) // 2, 368, l_name, f_ln, (255, 255, 255, 255))
 
-    d0.rounded_rectangle([rx_c - 148, 344, rx_c + 148, 392], radius=16, fill=(*r_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
-    f_rn = _fit_font(d0, r_name, "display", 25, 272, min_sz=16)
-    _draw_centered_in_box(d0, rx_c, 368, r_name, f_rn, (255, 255, 255, 255))
+    d0.rounded_rectangle([cx + 78, 344, card_x + card_w - 12, 392], radius=16, fill=(*r_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
+    f_rn = _fit_font(d0, r_name, "display", 25, (card_x + card_w - 12) - (cx + 78) - 24, min_sz=15)
+    _draw_centered_in_box(d0, (cx + 78 + card_x + card_w - 12) // 2, 368, r_name, f_rn, (255, 255, 255, 255))
 
     d0.ellipse([cx - 44, 236, cx + 44, 324], fill=vs_fill, outline=(*yellow, 255), width=4)
     _draw_centered_in_box(d0, cx, 280, "VS", font("display", 35), (*yellow, 255))
 
-    # 3) Bottom Viral CTA Pill cleanly inside Safe Zone (y=1306..1386, ZERO progress bar!)
+    # 3) Bottom Viral CTA Pill inside Safe Zone (y=1306..1386, ZERO progress bar!)
     d0.rounded_rectangle([card_x, 1306, card_x + card_w, 1386], radius=40, fill=cta_fill, outline=cta_edge, width=3)
     f_cta = _fit_font(d0, m["cta"], "ui_bold", 22, card_w - 48, min_sz=15)
     _draw_centered_in_box(d0, cx, 1346, m["cta"], f_cta, (*yellow, 255))
@@ -420,25 +459,52 @@ def main():
 
     base_bgr = np.asarray(base.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
 
-    # 4) Pre-render 6 animated stat row sprites with soft emerald winner highlight pill! (y=414..1168)
+    # 4) Pre-render LIVE SCOREBOARD sprites for every intermediate (ls, rs) state!
+    score_cache = {}
+    def get_score_sprite(ls: int, rs: int, highlight: bool = False):
+        key = (ls, rs, highlight)
+        if key not in score_cache:
+            im_s = Image.new("RGBA", (136, 56), (0, 0, 0, 0))
+            ds = ImageDraw.Draw(im_s)
+            bg_c = (*yellow, 255) if highlight else sc_fill
+            fg_c = (16, 20, 28, 255) if highlight else sc_txt
+            ds.rounded_rectangle([4, 4, 131, 51], radius=16, fill=bg_c, outline=sc_edge, width=3)
+            _draw_centered_in_box(ds, 68, 28, f"{ls} – {rs}", font("display", 28), fg_c)
+            score_cache[key] = _pil_to_premul(im_s)
+        return score_cache[key]
+
+    # 5) Pre-render TWO sprites per stat row:
+    #    - suspense_spr : Metric highlighted + '? vs ?' mystery pills ("Acaba hangisi?!")
+    #    - reveal_spr   : Both values revealed + soft emerald highlight pill on winner!
     row_sprites = []
     row_h = 112
     row_pitch = 126
     for ri, (metric, lv, rv, win_i) in enumerate(m["rows"]):
         ry = 414 + ri * row_pitch
-        rim = Image.new("RGBA", (card_w + 8, row_h + 8), (0, 0, 0, 0))
-        dr = ImageDraw.Draw(rim)
         rcx = (card_w + 8) // 2
         rcy = (row_h + 8) // 2
-        dr.rounded_rectangle([4, 4, card_w + 4, row_h + 4], radius=22, fill=row_fill, outline=row_edge, width=2)
 
-        # Highlight winning cell with soft emerald badge!
+        # A) Suspense sprite (values hidden behind '?')
+        sim = Image.new("RGBA", (card_w + 8, row_h + 8), (0, 0, 0, 0))
+        ds = ImageDraw.Draw(sim)
+        ds.rounded_rectangle([4, 4, card_w + 4, row_h + 4], radius=22, fill=row_fill, outline=susp_edge, width=3)
+        ds.rounded_rectangle([14, 14, rcx - 134, row_h - 6], radius=16, fill=q_bg, outline=q_bd, width=2)
+        ds.rounded_rectangle([rcx + 134, 14, card_w - 6, row_h - 6], radius=16, fill=q_bg, outline=q_bd, width=2)
+        _draw_centered_in_box(ds, 4 + 150, rcy, "?", font("display", 42), q_txt)
+        _draw_centered_in_box(ds, card_w + 4 - 150, rcy, "?", font("display", 42), q_txt)
+        # Highlighted Metric Pill in center
+        ds.rounded_rectangle([rcx - 122, 26, rcx + 122, row_h - 18], radius=14, fill=(*yellow, 255), outline=(20, 22, 28, 255), width=2)
+        f_met_s = _fit_font(ds, metric, "ui_bold", 20, 224, min_sz=13)
+        _draw_centered_in_box(ds, rcx, rcy, metric, f_met_s, (20, 22, 28, 255))
+
+        # B) Reveal sprite (both numbers + green winning highlight cell)
+        rim = Image.new("RGBA", (card_w + 8, row_h + 8), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(rim)
+        dr.rounded_rectangle([4, 4, card_w + 4, row_h + 4], radius=22, fill=row_fill, outline=row_edge, width=2)
         if win_i == 0:
             dr.rounded_rectangle([14, 14, rcx - 134, row_h - 6], radius=16, fill=win_bg, outline=win_bd, width=2)
         elif win_i == 1:
             dr.rounded_rectangle([rcx + 134, 14, card_w - 6, row_h - 6], radius=16, fill=win_bg, outline=win_bd, width=2)
-
-        # Center Metric Pill
         dr.rounded_rectangle([rcx - 122, 28, rcx + 122, row_h - 20], radius=14, fill=mid_fill, outline=mid_edge, width=2)
         f_met = _fit_font(dr, metric, "ui_bold", 20, 224, min_sz=13)
         _draw_centered_in_box(dr, rcx, rcy, metric, f_met, mid_txt)
@@ -449,9 +515,10 @@ def main():
         f_rv = _fit_font(dr, rv, "display", 32, 256, min_sz=19)
         _draw_centered_in_box(dr, 4 + 150, rcy, lv, f_lv, lc)
         _draw_centered_in_box(dr, card_w + 4 - 150, rcy, rv, f_rv, rc)
-        row_sprites.append((ry, _pil_to_premul(rim)))
 
-    # 5) Pre-render Final Score Verdict Pill sprite (y=1190..1278!)
+        row_sprites.append((ry, win_i, _pil_to_premul(sim), _pil_to_premul(rim)))
+
+    # 6) Final Score Verdict Pill sprite (y=1190..1274)
     verd_h = 84
     verdict_im = Image.new("RGBA", (card_w + 8, verd_h + 8), (0, 0, 0, 0))
     dv = ImageDraw.Draw(verdict_im)
@@ -469,38 +536,88 @@ def main():
         "-i", "pipe:0", *get_vcodec_args(), "-pix_fmt", "yuv420p", str(raw_mp4),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    print(f"[VS Card v2 | {m['id']} | {theme.upper()}] Rendering 60 FPS ({duration:.2f}s, {verdict_txt})...")
+    print(f"[VS Duel v3 | {m['id']} | {theme.upper()}] Rendering 60 FPS ({duration:.2f}s, {verdict_txt})...")
     try:
         for fi in range(n_frames):
             t_s = fi / float(FPS)
             frame = base_bgr.copy()
 
-            # Beat-locked staggered stat row glides!
-            for ri, (ry, rspr) in enumerate(row_sprites):
-                rt = t_s - row_times[ri]
-                if rt <= 0:
-                    continue
-                p = min(1.0, rt / 0.22)
-                e = 1.0 - (1.0 - p) ** 3
-                y_off = int((1.0 - e) * 26)
-                _blit_premul_alpha(frame, rspr, card_x - 4, ry + y_off - 4, mult=e)
+            # Compute live scoreboard based on how many rows have revealed so far!
+            cur_l, cur_r = 0, 0
+            recent_score_pop = False
+            for ri, (_, win_i, _, _) in enumerate(row_sprites):
+                if t_s >= row_reveal_times[ri]:
+                    if win_i == 0:
+                        cur_l += 1
+                    elif win_i == 1:
+                        cur_r += 1
+                    if (t_s - row_reveal_times[ri]) < 0.24 and win_i in (0, 1):
+                        recent_score_pop = True
+            _blit_premul_alpha(frame, get_score_sprite(cur_l, cur_r, highlight=recent_score_pop), cx - 68, 340, 1.0)
 
-            # Final Score Verdict slam + subtle light sheen sweep!
+            # Render each of the 6 stat rows in its current state (Hidden -> Suspense '? vs ?' -> Revealed!)
+            for ri, (ry, win_i, susp_spr, rev_spr) in enumerate(row_sprites):
+                ta = row_appear_times[ri]
+                tr = row_reveal_times[ri]
+                if t_s < ta:
+                    continue
+
+                if t_s < tr:
+                    # STAGE A: SUSPENSE PHASE ("Acaba hangisi?!")
+                    st_dt = t_s - ta
+                    p = min(1.0, st_dt / 0.24)
+                    e = 1.0 - (1.0 - p) ** 3
+                    y_off = int((1.0 - e) * 26)
+                    _blit_premul_alpha(frame, susp_spr, card_x - 4, ry + y_off - 4, mult=e)
+
+                    # Animated left <-> right golden spotlight weighing Left '?' vs Right '?'!
+                    if e >= 0.92:
+                        osc = math.sin(st_dt * 11.0)  # Alternates cleanly between left & right
+                        bx1 = (card_x + 12) if osc >= 0 else (cx + 132)
+                        bx2 = (cx - 132) if osc >= 0 else (card_x + card_w - 12)
+                        glow_a = 0.20 * abs(osc)
+                        roi_q = frame[ry + 12 : ry + row_h - 12, bx1:bx2].astype(np.float32)
+                        frame[ry + 12 : ry + row_h - 12, bx1:bx2] = np.clip(
+                            roi_q * (1.0 - glow_a) + np.array([42.0, 212.0, 255.0]) * glow_a, 0, 255
+                        ).astype(np.uint8)
+                else:
+                    # STAGE B: REVEAL SLAM + EMERALD WINNER IMPACT FLASH!
+                    rev_dt = t_s - tr
+                    _blit_premul_alpha(frame, rev_spr, card_x - 4, ry - 4, mult=1.0)
+                    if rev_dt < 0.30 and win_i in (0, 1):
+                        fl = ((1.0 - rev_dt / 0.30) ** 2) * 0.45
+                        wx1 = (card_x + 12) if win_i == 0 else (cx + 132)
+                        wx2 = (cx - 132) if win_i == 0 else (card_x + card_w - 12)
+                        roi_w = frame[ry + 12 : ry + row_h - 12, wx1:wx2].astype(np.float32)
+                        frame[ry + 12 : ry + row_h - 12, wx1:wx2] = np.clip(
+                            roi_w * (1.0 - fl) + np.array([175.0, 255.0, 190.0]) * fl, 0, 255
+                        ).astype(np.uint8)
+
+            # STAGE C: FINAL VERDICT SLAM + GOLDEN SHEEN + WINNING BADGE HALO!
             vt = t_s - verdict_t
             if vt > 0:
-                vp = min(1.0, vt / 0.24)
+                vp = min(1.0, vt / 0.26)
                 ve = 1.0 - (1.0 - vp) ** 3
-                vy_off = int((1.0 - ve) * 24)
+                vy_off = int((1.0 - ve) * 26)
                 _blit_premul_alpha(frame, verdict_spr, card_x - 4, verd_y + vy_off - 4, mult=ve)
+
+                # Pulsing golden champion halo around the winning side's top circular badge!
+                if winner_side in (0, 1):
+                    wcx = lx_c if winner_side == 0 else rx_c
+                    pulse = 0.5 + 0.5 * math.sin(vt * 8.0)
+                    r_halo = int(68 + 6 * pulse)
+                    cv2.circle(frame, (wcx, badge_cy), r_halo, yellow_bgr, 4, cv2.LINE_AA)
+                    cv2.circle(frame, (wcx, badge_cy), r_halo + 8, (140, 228, 255), 2, cv2.LINE_AA)
+
                 if ve >= 0.99:
-                    sweep_u = ((vt - 0.24) * 0.72) % 1.45
+                    sweep_u = ((vt - 0.26) * 0.78) % 1.45
                     if sweep_u <= 1.05:
                         sx_c = int(card_x + sweep_u * card_w)
-                        sx1 = max(card_x + 12, sx_c - 48)
-                        sx2 = min(card_x + card_w - 12, sx_c + 48)
+                        sx1 = max(card_x + 12, sx_c - 52)
+                        sx2 = min(card_x + card_w - 12, sx_c + 52)
                         if sx2 > sx1:
                             roi_s = frame[verd_y + 6 : verd_y + verd_h - 6, sx1:sx2].astype(np.float32)
-                            frame[verd_y + 6 : verd_y + verd_h - 6, sx1:sx2] = np.clip(roi_s * 0.80 + 255.0 * 0.20, 0, 255).astype(np.uint8)
+                            frame[verd_y + 6 : verd_y + verd_h - 6, sx1:sx2] = np.clip(roi_s * 0.78 + 255.0 * 0.22, 0, 255).astype(np.uint8)
 
             proc.stdin.write(frame.tobytes())
     finally:
@@ -509,7 +626,7 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    audio = synth_vs_beat(duration, row_times, verdict_t, idx)
+    audio = synth_vs_suspense_audio(duration, beat_sec, row_appear_times, row_reveal_times, verdict_t, idx)
     norm = np.clip(audio * 32767.0, -32768, 32767).astype(np.int16)
     wav_path = WORK_DIR / f"vs_{m['id']}_{theme}.wav"
     with wave.open(str(wav_path), "wb") as wf:
@@ -537,7 +654,7 @@ def main():
         json.dumps({"title": dyn_title, "caption": dyn_caption, "matchup": m["id"], "category": m.get("category", ""), "theme": theme}, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    print(f"[VS Card v2 | {m['id']} | {theme.upper()}] DONE ({duration:.2f}s) -> {out_mp4}")
+    print(f"[VS Duel v3 | {m['id']} | {theme.upper()}] DONE ({duration:.2f}s) -> {out_mp4}")
 
 
 if __name__ == "__main__":
