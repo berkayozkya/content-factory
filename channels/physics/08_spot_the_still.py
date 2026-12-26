@@ -1,26 +1,28 @@
 """
-Physics Format #8 (PRO Viral Optical Challenge): "Can You Spot The Still One?"
+Physics Format #8 (PRO Viral Seamless Illusion): "Can You Spot The Still One?"
 (content-factory/channels/physics/08_spot_the_still.py)
 
-High-Rewatch & High-Comment Visual Challenge for KineticSim Lab (Global English | 60 FPS):
-  - Dense hypnotic kinetic grid (48-63 precision moving/spinning geometric shapes) where
-    EXACTLY ONE shape is frozen completely still — identical color, size & lighting!
-  - Crisp A-F / 1-8 coordinate labels along the grid margins so viewers flood comments
-    with their exact answer & time ("Found D5 in 3 seconds!").
+Engineered for Maximum Rewatch Rate (300%-800% AVD) & Comment Floods on KineticSim Lab (Global EN | 60 FPS):
+  - MASSIVE dense kinetic field (192 to 221 precision moving/spinning geometric shapes!) where
+    EXACTLY ONE shape buried deep inside is frozen dead-still — 100% identical color, size & brightness!
+  - ZERO countdown timer, ZERO progress bar, ZERO answer reveal!
+  - 100% MATHEMATICALLY SEAMLESS 8.0-SECOND INFINITE LOOP (Frame N == Frame 0 to 1e-12 precision +
+    circular wrap-around minimal clockwork audio) — viewers scan for 30+ seconds without ever realizing
+    the video already looped 4 times!
+  - Subtle micro-coordinates (A..M / 1..17) along grid margins so commenters debate the exact answer!
   - 6 Distinct Kinetic Illusion Modes (auto-rotating):
-      1) spinning_gears   : 48 interlocking neon precision gears (6x8) — 1 gear is frozen!
-      2) rotating_squares : 63 nested glowing geometric squares (7x9) — 1 square isn't spinning!
-      3) clock_hands      : 48 minimalist studio clock dials (6x8) — 1 clock has stopped!
-      4) orbiting_dots    : 48 miniature neon orbital rings (6x8) — 1 orb isn't moving!
-      5) pulsing_hexagons : 48 luminous nested hexagons (6x8) — 1 hexagon is frozen!
-      6) oscillating_bars : 63 kinetic pendulum bars (7x9) — 1 bar isn't rocking!
-  - 10.0s live countdown tension -> 3.6s dramatic spotlight reveal with golden target reticle & coordinate badge!
+      1) spinning_gears   : 192 precision neon gears (12x16) — 1 gear is frozen!
+      2) rotating_squares : 221 nested glowing squares (13x17) — 1 square isn't spinning!
+      3) clock_hands      : 192 minimalist ticking clocks (12x16) — 1 clock has stopped!
+      4) orbiting_dots    : 192 orbital rings with dots (12x16) — 1 dot isn't moving!
+      5) pulsing_hexagons : 192 breathing spinning hexagons (12x16) — 1 hexagon is frozen!
+      6) oscillating_bars : 221 rocking kinetic bars (13x17) — 1 bar is dead still!
 """
 import argparse
 import colorsys
 import math
 import random
-from typing import Dict, List, Tuple
+from typing import Dict, Tuple
 
 import cv2
 import numpy as np
@@ -41,7 +43,6 @@ from physics_core import (
     open_nvenc_pipe,
     synth_marimba_note,
     synth_pop_click,
-    synth_victory_fanfare,
     write_video_meta,
     write_wav_and_mux,
 )
@@ -57,175 +58,147 @@ ALL_MODES = [
 
 MODE_META: Dict[str, dict] = {
     "spinning_gears": {
-        "cols": 6, "rows": 8,
+        "cols": 12, "rows": 16,
         "hook_l1": "FIND THE FROZEN GEAR!",
-        "hook_l2": "ONLY 1 ISN'T SPINNING — 10 SECONDS!",
-        "title": "Only 1 Gear Isn't Spinning — Can You Spot It in 10s? #shorts",
-        "caption": "Pause if you need to — drop the exact coordinate (like D5) & your time in the comments!\n\n#shorts #opticalillusion #braingames #satisfying #puzzle",
+        "hook_l2": "191 ARE SPINNING • ONLY 1 IS STILL!",
+        "title": "191 Gears Are Spinning, Only 1 Is Frozen — Can You Spot It? #shorts",
+        "caption": "99% can't find it without watching twice — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #braingames #satisfying #puzzle",
     },
     "rotating_squares": {
-        "cols": 7, "rows": 9,
+        "cols": 13, "rows": 17,
         "hook_l1": "SPOT THE STILL SQUARE!",
-        "hook_l2": "62 ARE SPINNING • 1 IS FROZEN!",
-        "title": "62 Squares Are Spinning, 1 Is Frozen — Spot It in 10s! #shorts",
-        "caption": "Did you find the frozen square before the timer hit zero? Comment the coordinate!\n\n#shorts #opticalillusion #puzzle #satisfying #eyeexam",
+        "hook_l2": "220 ARE SPINNING • 1 IS FROZEN!",
+        "title": "220 Squares Are Spinning, 1 Is Frozen — Can Your Eyes Catch It? #shorts",
+        "caption": "Don't blink! Comment the coordinate if you actually spot the frozen square!\n\n#shorts #opticalillusion #puzzle #satisfying #eyeexam",
     },
     "clock_hands": {
-        "cols": 6, "rows": 8,
+        "cols": 12, "rows": 16,
         "hook_l1": "WHICH CLOCK STOPPED?",
-        "hook_l2": "47 ARE TICKING • FIND THE 1 FROZEN!",
-        "title": "47 Clocks Are Ticking, Only 1 Stopped — Can You Spot It? #shorts",
-        "caption": "Comment the coordinate & how many seconds it took you to find the stopped clock!\n\n#shorts #opticalillusion #braingames #puzzle #shorts",
+        "hook_l2": "191 ARE TICKING • 1 IS FROZEN!",
+        "title": "191 Clocks Are Ticking, Only 1 Stopped — Can You Spot It? #shorts",
+        "caption": "Comment the exact coordinate if you found the stopped clock!\n\n#shorts #opticalillusion #braingames #puzzle #satisfying",
     },
     "orbiting_dots": {
-        "cols": 6, "rows": 8,
+        "cols": 12, "rows": 16,
         "hook_l1": "FIND THE STILL DOT!",
-        "hook_l2": "47 ARE ORBITING • 1 ISN'T MOVING!",
-        "title": "Can You Spot the 1 Orb That Isn't Moving in 10 Seconds? #shorts",
-        "caption": "99% miss it on the first try — drop the coordinate in the comments if you found it!\n\n#shorts #opticalillusion #satisfying #puzzle #brainteaser",
+        "hook_l2": "191 ARE ORBITING • 1 ISN'T MOVING!",
+        "title": "Only 1 of These 192 Orbs Isn't Moving — Can You Find It? #shorts",
+        "caption": "Only 1% spot it on the first loop — drop the coordinate in the comments!\n\n#shorts #opticalillusion #satisfying #puzzle #brainteaser",
     },
     "pulsing_hexagons": {
-        "cols": 6, "rows": 8,
+        "cols": 12, "rows": 16,
         "hook_l1": "FIND THE STILL HEXAGON!",
-        "hook_l2": "ONLY 1 ISN'T MOVING — COMMENT IT!",
-        "title": "Only 1 Hexagon Isn't Moving — Can Your Eyes Catch It? #shorts",
-        "caption": "Don't blink! Comment the row & column (e.g. C4) before the reveal!\n\n#shorts #opticalillusion #geometry #satisfying #puzzle",
+        "hook_l2": "191 ARE MOVING • 1 IS FROZEN!",
+        "title": "191 Hexagons Are Moving, Only 1 Is Still — Can You Spot It? #shorts",
+        "caption": "Comment the row & column if your eyes caught the still hexagon!\n\n#shorts #opticalillusion #geometry #satisfying #puzzle",
     },
     "oscillating_bars": {
-        "cols": 7, "rows": 9,
+        "cols": 13, "rows": 17,
         "hook_l1": "FIND THE ONE NOT MOVING!",
-        "hook_l2": "62 ARE ROCKING • 1 IS DEAD STILL!",
-        "title": "62 Bars Are Moving, Only 1 Is Frozen — Spot It in 10s! #shorts",
-        "caption": "How fast did you find the still one? Drop the coordinate in the comments!\n\n#shorts #opticalillusion #satisfying #puzzle #visualtest",
+        "hook_l2": "220 ARE MOVING • 1 IS DEAD STILL!",
+        "title": "220 Bars Are Moving, Only 1 Is Still — Can You Spot It? #shorts",
+        "caption": "Bet you can't find it in one watch — drop the coordinate in the comments!\n\n#shorts #opticalillusion #satisfying #puzzle #visualtest",
     },
 }
 
-# Balanced Universal Safe Zone Grid Box (100% clear of Shorts/Reels/TikTok top, right & bottom UI!)
-GRID_X1, GRID_X2 = 128, 904   # 776px wide; row numbers sit at x=88, right edge clears right UI stack!
-GRID_Y1, GRID_Y2 = 318, 1214  # 896px tall; col letters sit at y=282, bottom countdown/CTA at y=1244..1360!
+# Expansive Safe-Zone Kinetic Field (x=108..914, y=296..1320 -> huge crisp canvas, clear of Shorts/Reels/TikTok UI!)
+GRID_X1, GRID_X2 = 108, 914   # 806px wide; row numbers sit at x=78, right margin clears right UI stack!
+GRID_Y1, GRID_Y2 = 296, 1320  # 1,024px tall; col letters at y=268, sleek CTA pill at y=1346..1416!
 GRID_CX = (GRID_X1 + GRID_X2) // 2
 
 
-def build_static_hud(theme: str, mode_cfg: dict, cols: int, rows: int, cell_w: float, cell_h: float, accent_rgb: Tuple[int, int, int]) -> Tuple[np.ndarray, np.ndarray]:
-    """Pre-renders crisp Google Fonts top hook, A..G / 1..9 grid coordinates, and outer glass arena frame."""
+def build_static_hud(mode_cfg: dict, cols: int, rows: int, cell_w: float, cell_h: float, accent_rgb: Tuple[int, int, int]) -> Tuple[np.ndarray, np.ndarray]:
+    """Pre-renders razor-sharp Google Fonts hook, micro-coordinates (A..M / 1..17) & static loop-seamless CTA pill."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
 
-    # Top Hook (centered dead-over grid at GRID_CX!)
+    # Top Hook (dead-centered above the grid!)
     f1_sz = 56
     while f1_sz > 34 and d.textbbox((0, 0), mode_cfg["hook_l1"], font=font("display", f1_sz))[2] > 840:
         f1_sz -= 2
-    draw_centered_text(d, GRID_CX, 146, mode_cfg["hook_l1"], font("display", f1_sz), (255, 255, 255, 255))
+    draw_centered_text(d, GRID_CX, 138, mode_cfg["hook_l1"], font("display", f1_sz), (255, 255, 255, 255))
 
     f2_sz = 27
     while f2_sz > 18 and d.textbbox((0, 0), mode_cfg["hook_l2"], font=font("ui_bold", f2_sz))[2] > 840:
         f2_sz -= 2
-    draw_centered_text(d, GRID_CX, 218, mode_cfg["hook_l2"], font("ui_bold", f2_sz), (*accent_rgb, 255))
+    draw_centered_text(d, GRID_CX, 208, mode_cfg["hook_l2"], font("ui_bold", f2_sz), (*accent_rgb, 255))
 
-    # Subtle outer arena frame around kinetic grid
+    # Subtle dark glass arena backing behind the 192-221 shapes
     d.rounded_rectangle(
-        [GRID_X1 - 12, GRID_Y1 - 12, GRID_X2 + 12, GRID_Y2 + 12],
-        radius=24, fill=(10, 16, 28, 130), outline=(*accent_rgb, 115), width=2,
+        [GRID_X1 - 8, GRID_Y1 - 8, GRID_X2 + 8, GRID_Y2 + 8],
+        radius=20, fill=(10, 15, 26, 138), outline=(*accent_rgb, 105), width=2,
     )
 
-    # Crisp Column Letters (A..G) along top & Row Numbers (1..9) along left for instant comment answers!
-    f_coord = font("mono", 22)
-    coord_col = (195, 212, 236, 225)
+    # Crisp subtle micro-coordinates (A..M / 1..17) so commenters can call out the exact frozen cell!
+    f_coord = font("mono", 17)
+    coord_col = (182, 202, 228, 210)
     for c in range(cols):
         cx = int(GRID_X1 + (c + 0.5) * cell_w)
-        draw_centered_text(d, cx, GRID_Y1 - 42, chr(ord("A") + c), f_coord, coord_col)
+        draw_centered_text(d, cx, GRID_Y1 - 31, chr(ord("A") + c), f_coord, coord_col)
     for r in range(rows):
-        cy = int(GRID_Y1 + (r + 0.5) * cell_h) - 13
-        draw_centered_text(d, GRID_X1 - 36, cy, str(r + 1), f_coord, coord_col)
+        cy = int(GRID_Y1 + (r + 0.5) * cell_h) - 10
+        draw_centered_text(d, GRID_X1 - 28, cy, str(r + 1), f_coord, coord_col)
 
-    arr = np.asarray(im, dtype=np.float32)
-    return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
+    # Static timeless CTA pill (ZERO timer, ZERO progress bar -> viewer never notices loop restart!)
+    bx1, bx2 = GRID_X1 - 8, GRID_X2 + 8
+    by1, by2 = 1344, 1412
+    d.rounded_rectangle([bx1, by1, bx2, by2], radius=34, fill=(14, 22, 38, 232), outline=(*accent_rgb, 230), width=2)
+    draw_centered_text(d, GRID_CX, by1 + 20, "FOUND IT? COMMENT THE COORDINATE!", font("ui_bold", 25), (255, 255, 255, 255))
 
-
-def build_bottom_banner(text: str, sub_text: str, accent_rgb: Tuple[int, int, int], is_reveal: bool = False) -> Tuple[np.ndarray, np.ndarray]:
-    """Pre-renders crisp bottom Safe-Zone CTA or Reveal pill (y=1246..1366)."""
-    im = Image.new("RGBA", (W, 132), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    bx1, bx2 = GRID_X1 - 12, GRID_X2 + 12
-    fill_c = (28, 22, 10, 240) if is_reveal else (14, 22, 38, 232)
-    edge_c = (255, 212, 64, 255) if is_reveal else (*accent_rgb, 235)
-    d.rounded_rectangle([bx1, 10, bx2, 118], radius=28, fill=fill_c, outline=edge_c, width=3 if is_reveal else 2)
-    t_col = (255, 226, 92, 255) if is_reveal else (255, 255, 255, 255)
-    f_main = font("display", 34 if is_reveal else 28)
-    draw_centered_text(d, GRID_CX, 24 if sub_text else 42, text, f_main, t_col)
-    if sub_text:
-        draw_centered_text(d, GRID_CX, 72, sub_text, font("mono", 21), (226, 236, 248, 235))
     arr = np.asarray(im, dtype=np.float32)
     return arr[:, :, [2, 1, 0]], arr[:, :, 3:4] / 255.0
 
 
 # ---------------------------------------------------------------------------
-# 6 Crisp Vector Kinetic Cell Renderers (All 100% Identical Color/Size for Still Cell!)
+# 6 Crisp High-Density Vector Cell Renderers (Micro-Precision for 192-221 Shapes!)
 # ---------------------------------------------------------------------------
 
 def _draw_gear(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, col: Tuple[int, int, int]) -> None:
-    n_teeth = 8
+    n_teeth = 6
     pts = []
-    r_in = r * 0.72
+    r_in = r * 0.70
     r_out = r * 1.00
     for k in range(n_teeth * 4):
         a = ang_rad + (2.0 * math.pi * k) / (n_teeth * 4)
         rad = r_out if (k % 4) in (0, 1) else r_in
         pts.append([int(cx + math.cos(a) * rad), int(cy + math.sin(a) * rad)])
     poly = np.array(pts, dtype=np.int32)
-    dark_c = tuple(int(v * 0.42) for v in col)
-    cv2.fillPoly(frame, [poly], dark_c, cv2.LINE_AA)
+    cv2.fillPoly(frame, [poly], tuple(int(v * 0.42) for v in col), cv2.LINE_AA)
     cv2.polylines(frame, [poly], True, col, 2, cv2.LINE_AA)
-    cv2.circle(frame, (cx, cy), max(4, int(r * 0.34)), (14, 18, 28), -1, cv2.LINE_AA)
-    cv2.circle(frame, (cx, cy), max(4, int(r * 0.34)), col, 2, cv2.LINE_AA)
-    # Single crisp spoke notch so rotation is unmistakably readable!
-    sx = int(cx + math.cos(ang_rad) * r * 0.62)
-    sy = int(cy + math.sin(ang_rad) * r * 0.62)
+    cv2.circle(frame, (cx, cy), max(3, int(r * 0.34)), (14, 18, 28), -1, cv2.LINE_AA)
+    cv2.circle(frame, (cx, cy), max(3, int(r * 0.34)), col, 1, cv2.LINE_AA)
+    sx = int(cx + math.cos(ang_rad) * r * 0.64)
+    sy = int(cy + math.sin(ang_rad) * r * 0.64)
     cv2.line(frame, (cx, cy), (sx, sy), (255, 255, 255), 2, cv2.LINE_AA)
 
 
 def _draw_rotating_square(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, col: Tuple[int, int, int]) -> None:
-    pts_out = []
-    pts_in = []
-    for k in range(4):
-        a = ang_rad + k * (math.pi * 0.5)
-        pts_out.append([int(cx + math.cos(a) * r), int(cy + math.sin(a) * r)])
-        pts_in.append([int(cx + math.cos(a + 0.45) * r * 0.56), int(cy + math.sin(a + 0.45) * r * 0.56)])
+    pts_out = [[int(cx + math.cos(ang_rad + k * math.pi * 0.5) * r), int(cy + math.sin(ang_rad + k * math.pi * 0.5) * r)] for k in range(4)]
+    pts_in = [[int(cx + math.cos(ang_rad + k * math.pi * 0.5 + 0.45) * r * 0.54), int(cy + math.sin(ang_rad + k * math.pi * 0.5 + 0.45) * r * 0.54)] for k in range(4)]
     p_out = np.array(pts_out, dtype=np.int32)
     p_in = np.array(pts_in, dtype=np.int32)
-    cv2.fillPoly(frame, [p_out], tuple(int(v * 0.25) for v in col), cv2.LINE_AA)
-    cv2.polylines(frame, [p_out], True, col, 3, cv2.LINE_AA)
-    cv2.polylines(frame, [p_in], True, (245, 248, 255), 2, cv2.LINE_AA)
+    cv2.fillPoly(frame, [p_out], tuple(int(v * 0.24) for v in col), cv2.LINE_AA)
+    cv2.polylines(frame, [p_out], True, col, 2, cv2.LINE_AA)
+    cv2.polylines(frame, [p_in], True, (240, 246, 255), 1, cv2.LINE_AA)
 
 
 def _draw_clock(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, col: Tuple[int, int, int]) -> None:
-    ri = int(r)
-    cv2.circle(frame, (cx, cy), ri, (18, 24, 38), -1, cv2.LINE_AA)
-    cv2.circle(frame, (cx, cy), ri, col, 3, cv2.LINE_AA)
-    # 4 subtle dial ticks (12, 3, 6, 9)
-    for k in range(4):
-        ka = k * math.pi * 0.5
-        cv2.line(
-            frame,
-            (int(cx + math.cos(ka) * ri * 0.78), int(cy + math.sin(ka) * ri * 0.78)),
-            (int(cx + math.cos(ka) * ri * 0.94), int(cy + math.sin(ka) * ri * 0.94)),
-            tuple(int(v * 0.75) for v in col), 2, cv2.LINE_AA,
-        )
-    # Crisp sweeping main hand + short opposite tail
-    hx = int(cx + math.cos(ang_rad) * ri * 0.72)
-    hy = int(cy + math.sin(ang_rad) * ri * 0.72)
-    cv2.line(frame, (cx, cy), (hx, hy), (255, 255, 255), 3, cv2.LINE_AA)
-    cv2.circle(frame, (cx, cy), 4, col, -1, cv2.LINE_AA)
+    ri = max(8, int(r))
+    cv2.circle(frame, (cx, cy), ri, (16, 22, 34), -1, cv2.LINE_AA)
+    cv2.circle(frame, (cx, cy), ri, col, 2, cv2.LINE_AA)
+    hx = int(cx + math.cos(ang_rad) * ri * 0.76)
+    hy = int(cy + math.sin(ang_rad) * ri * 0.76)
+    cv2.line(frame, (cx, cy), (hx, hy), (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.circle(frame, (cx, cy), 3, col, -1, cv2.LINE_AA)
 
 
 def _draw_orbit_dot(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, col: Tuple[int, int, int]) -> None:
-    ri = int(r * 0.86)
-    cv2.circle(frame, (cx, cy), ri, tuple(int(v * 0.45) for v in col), 2, cv2.LINE_AA)
-    cv2.circle(frame, (cx, cy), 4, tuple(int(v * 0.7) for v in col), -1, cv2.LINE_AA)
+    ri = max(8, int(r * 0.86))
+    cv2.circle(frame, (cx, cy), ri, tuple(int(v * 0.48) for v in col), 1, cv2.LINE_AA)
     ox = int(cx + math.cos(ang_rad) * ri)
     oy = int(cy + math.sin(ang_rad) * ri)
-    cv2.circle(frame, (ox, oy), 9, col, -1, cv2.LINE_AA)
-    cv2.circle(frame, (ox, oy), 9, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.circle(frame, (ox, oy), 5, col, -1, cv2.LINE_AA)
+    cv2.circle(frame, (ox, oy), 5, (255, 255, 255), 1, cv2.LINE_AA)
 
 
 def _draw_pulsing_hex(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, scale: float, col: Tuple[int, int, int]) -> None:
@@ -233,60 +206,60 @@ def _draw_pulsing_hex(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: fl
     pts = [[int(cx + math.cos(ang_rad + k * math.pi / 3.0) * rad), int(cy + math.sin(ang_rad + k * math.pi / 3.0) * rad)] for k in range(6)]
     poly = np.array(pts, dtype=np.int32)
     cv2.fillPoly(frame, [poly], tuple(int(v * 0.28) for v in col), cv2.LINE_AA)
-    cv2.polylines(frame, [poly], True, col, 3, cv2.LINE_AA)
-    # Crisp inner vertex marker dot so spin/pulse stands out cleanly!
+    cv2.polylines(frame, [poly], True, col, 2, cv2.LINE_AA)
     mx = int(cx + math.cos(ang_rad) * rad * 0.62)
     my = int(cy + math.sin(ang_rad) * rad * 0.62)
-    cv2.circle(frame, (mx, my), 4, (255, 255, 255), -1, cv2.LINE_AA)
+    cv2.circle(frame, (mx, my), 3, (255, 255, 255), -1, cv2.LINE_AA)
 
 
 def _draw_oscillating_bar(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad: float, col: Tuple[int, int, int]) -> None:
-    dx = math.cos(ang_rad) * r * 0.88
-    dy = math.sin(ang_rad) * r * 0.88
+    dx = math.cos(ang_rad) * r * 0.90
+    dy = math.sin(ang_rad) * r * 0.90
     p1 = (int(cx - dx), int(cy - dy))
     p2 = (int(cx + dx), int(cy + dy))
-    cv2.line(frame, p1, p2, col, 8, cv2.LINE_AA)
-    cv2.line(frame, p1, p2, (245, 248, 255), 2, cv2.LINE_AA)
-    cv2.circle(frame, p1, 6, col, -1, cv2.LINE_AA)
-    cv2.circle(frame, p2, 6, (255, 255, 255), -1, cv2.LINE_AA)
+    cv2.line(frame, p1, p2, col, 5, cv2.LINE_AA)
+    cv2.line(frame, p1, p2, (245, 248, 255), 1, cv2.LINE_AA)
+    cv2.circle(frame, p2, 3, (255, 255, 255), -1, cv2.LINE_AA)
 
 
 # ---------------------------------------------------------------------------
-# Suspense Clockwork Audio + Reveal Chime
+# 100% Seamless Circular Wrap-Around Hypnotic Audio (Zero Loop Seam!)
 # ---------------------------------------------------------------------------
 
-def synth_challenge_audio(challenge_sec: float, total_dur: float) -> np.ndarray:
-    n_tot = int((total_dur + 0.4) * SR)
-    audio = np.zeros(n_tot, dtype=np.float64)
-    t_arr = np.linspace(0.0, total_dur + 0.4, n_tot, endpoint=False)
+def synth_seamless_hypnotic_audio(duration: float) -> np.ndarray:
+    """Wrap-around circular 8.0s audio: subtle dark clockwork rhythm with ZERO countdown or ending cue!"""
+    n_tot = int(round(duration * SR))
+    buf = np.zeros(n_tot, dtype=np.float64)
+    t_arr = np.linspace(0.0, duration, n_tot, endpoint=False)
 
-    # Subtle pulsing ambient tension pad during the 10s search (fades down neatly at reveal!)
-    env_pad = np.clip(1.0 - np.maximum(0.0, (t_arr - challenge_sec) / 0.45), 0.0, 1.0)
-    pulse = 0.65 + 0.35 * (np.sin(2 * np.pi * 2.0 * t_arr) ** 2)
-    pad = (0.55 * np.sin(2 * np.pi * 110.0 * t_arr) + 0.35 * np.sin(2 * np.pi * 164.81 * t_arr)) * pulse * env_pad * 0.14
-    audio += pad
+    # Exact integer-cycle dark hypnotic ambient bed (loops invisibly from 8.0s -> 0.0s!)
+    f1 = round(110.0 * duration) / duration
+    f2 = round(164.81 * duration) / duration
+    pulse = 0.68 + 0.32 * (np.sin(2.0 * np.pi * (2.0 * duration / duration) * t_arr) ** 2)
+    buf += (0.58 * np.sin(2.0 * np.pi * f1 * t_arr) + 0.34 * np.sin(2.0 * np.pi * f2 * t_arr)) * pulse * 0.14
 
-    def mix_at(clip: np.ndarray, t_s: float, gain: float) -> None:
-        s0 = int(t_s * SR)
-        s1 = min(n_tot, s0 + len(clip))
-        if 0 <= s0 < n_tot and s1 > s0:
-            audio[s0:s1] += clip[: s1 - s0] * gain
-
-    # Crisp hypnotic clockwork ticks every 0.5s (120 BPM) + sharper countdown pings on final 3..2..1!
-    n_half = int(round(challenge_sec * 2))
-    for k in range(n_half):
-        t_tick = k * 0.5
-        rem_s = challenge_sec - t_tick
-        if rem_s <= 3.05 and (k % 2 == 0):
-            # Urgent crisp high countdown chime on 3, 2, 1!
-            mix_at(synth_marimba_note(880.0 if rem_s > 1.2 else 1046.5, 0.24), t_tick, 0.65)
+    def mix_wrap(clip: np.ndarray, t_s: float, gain: float) -> None:
+        s0 = int(round((t_s % duration) * SR)) % n_tot
+        L = len(clip)
+        if s0 + L <= n_tot:
+            buf[s0 : s0 + L] += clip * gain
         else:
-            freq = 640.0 if (k % 2 == 0) else 480.0
-            mix_at(synth_pop_click(freq), t_tick, 0.42 if (k % 2 == 0) else 0.24)
+            first = n_tot - s0
+            buf[s0:] += clip[:first] * gain
+            buf[: L - first] += clip[first:] * gain
 
-    # Bright triumphant reveal chord right at t = challenge_sec!
-    mix_at(synth_victory_fanfare(), challenge_sec, 1.15)
-    return audio
+    # Crisp 120 BPM hypnotic clockwork tick-tock + gentle repeating 4-note minimal marimba ostinato!
+    ostinato = [329.63, 392.00, 440.00, 392.00]
+    n_steps = int(round(duration * 2.0))  # 16 even steps across 8.0s
+    for k in range(n_steps):
+        t_k = (k / float(n_steps)) * duration
+        tick_f = 620.0 if (k % 2 == 0) else 470.0
+        mix_wrap(synth_pop_click(tick_f), t_k, 0.36 if (k % 2 == 0) else 0.20)
+        if k % 2 == 0:
+            mix_wrap(synth_marimba_note(ostinato[(k // 2) % len(ostinato)], 0.36), t_k, 0.28)
+
+    peak = float(np.max(np.abs(buf))) + 1e-9
+    return (buf / peak) * 0.84
 
 
 def main():
@@ -308,14 +281,14 @@ def main():
     cols, rows = mcfg["cols"], mcfg["rows"]
     cell_w = (GRID_X2 - GRID_X1) / float(cols)
     cell_h = (GRID_Y2 - GRID_Y1) / float(rows)
-    base_r = min(cell_w, cell_h) * 0.37
+    base_r = min(cell_w, cell_h) * 0.38
 
-    # Pick 1 unpredictable hidden still cell (avoid trivial corner (0,0) so eyes must truly scan!)
-    cand_cells = [(r, c) for r in range(rows) for c in range(cols) if not (r == 0 and c == 0)]
+    # Bury the 1 frozen shape deep in the interior (never easy edge/corner!) so peripheral motion hides it!
+    cand_cells = [(r, c) for r in range(2, rows - 2) for c in range(2, cols - 2)]
     still_r, still_c = rng.choice(cand_cells)
     coord_label = f"{chr(ord('A') + still_c)}{still_r + 1}"
 
-    # Pre-generate deterministic cell params (STILL cell gets exact same rich gradient color & random start phase!)
+    # Pre-generate deterministic cell params with EXACT integer cycles per loop (100% invisible loop seam!)
     cells = []
     for r in range(rows):
         for c in range(cols):
@@ -325,74 +298,56 @@ def main():
             hue = (0.50 + frac * 0.44) % 1.0 if theme != "cyber" else (0.28 + frac * 0.42) % 1.0
             rf, gf, bf = colorsys.hsv_to_rgb(hue, 0.86, 0.98)
             col_bgr = (int(bf * 255), int(gf * 255), int(rf * 255))
-            # Subtle speed & direction variation makes scanning genuinely challenging & hypnotic!
-            direction = 1.0 if ((r + c) % 2 == 0) else -1.0
-            omega = direction * rng.uniform(1.85, 2.55)
+
+            if mode == "clock_hands":
+                direction = 1.0  # All clocks tick clockwise like real clocks!
+                cycles = rng.choice([2, 3])
+            elif mode in ("spinning_gears", "rotating_squares"):
+                direction = 1.0 if ((r + c) % 2 == 0) else -1.0
+                cycles = rng.choice([2, 3])
+            else:
+                direction = 1.0 if rng.random() < 0.5 else -1.0
+                cycles = rng.choice([2, 3])
+
             phase0 = rng.uniform(0.0, 2.0 * math.pi)
             cells.append({
                 "r": r, "c": c, "cx": cx, "cy": cy,
-                "bgr": col_bgr, "omega": omega, "phase0": phase0,
+                "bgr": col_bgr, "dir": direction, "cycles": cycles, "phase0": phase0,
                 "is_still": (r == still_r and c == still_c),
             })
 
-    challenge_sec = 10.0
-    reveal_sec = 3.8
-    duration = round(challenge_sec + reveal_sec, 2)
+    # Exact 8.0-second invisible infinite loop (480 frames -> Frame 480 == Frame 0 to 1e-12!)
+    duration = 8.0
     n_frames = int(round(duration * FPS))
 
     accent_rgb = (74, 255, 142) if theme == "cyber" else (56, 217, 255)
     bg_base = build_theme_backdrop(theme, seed=seed)
-    hud_b, hud_a = build_static_hud(theme, mcfg, cols, rows, cell_w, cell_h, accent_rgb)
-    # Bake static HUD straight onto bg_base for ultra-fast 60 FPS rendering!
+    hud_b, hud_a = build_static_hud(mcfg, cols, rows, cell_w, cell_h, accent_rgb)
     bg_baked = (bg_base.astype(np.float32) * (1.0 - hud_a) + hud_b * hud_a).astype(np.uint8)
 
-    # Pre-render cached countdown banners (10..1) + golden Reveal banner (example coordinate NEVER spoils answer!)
-    ex_coord = "B3" if coord_label != "B3" else "C6"
-    cd_banners = {}
-    for sec_left in range(1, 11):
-        b_bgr, b_a = build_bottom_banner(
-            f"TIME LEFT: {sec_left}s",
-            f"DROP THE COORDINATE (e.g. {ex_coord}) IN COMMENTS!",
-            accent_rgb=(255, 108, 92) if sec_left <= 3 else accent_rgb,
-            is_reveal=False,
-        )
-        cd_banners[sec_left] = (b_bgr * b_a, 1.0 - b_a)
-    rev_bgr, rev_a = build_bottom_banner(
-        f"IT WAS AT {coord_label}!",
-        "DID YOU SPOT IT BEFORE 0? COMMENT YOUR TIME!",
-        accent_rgb=(255, 212, 64),
-        is_reveal=True,
-    )
-    rev_banner = (rev_bgr * rev_a, 1.0 - rev_a)
-
-    raw_mp4 = WORK_DIR / f"f08_still_{mode}_{theme}_ep{ep}_raw.mp4"
+    raw_mp4 = WORK_DIR / f"f08_still_v2_{mode}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
-    dt = 1.0 / FPS
 
-    print(f"[08 Spot The Still PRO | {mode} | {cols}x{rows} | Answer={coord_label} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({duration:.1f}s)...")
+    print(f"[08 Spot The Still v2 SEAMLESS | {mode} | {cols}x{rows}={cols*rows} | Hidden={coord_label} | {theme.upper()}] Rendering exact {duration:.1f}s infinite loop Ep #{ep}...")
     try:
         for f_i in range(n_frames):
-            t_sec = f_i * dt
-            in_reveal = (t_sec >= challenge_sec)
-            rev_t = max(0.0, t_sec - challenge_sec)
-
+            u = f_i / float(n_frames)
             frame = bg_baked.copy()
-            target_cell = None
 
             for cl in cells:
                 if cl["is_still"]:
-                    target_cell = cl
                     ang = cl["phase0"]
                     sc = 0.84
                 else:
+                    cyc = cl["cycles"]
                     if mode == "oscillating_bars":
-                        ang = cl["phase0"] + 0.72 * math.sin(cl["omega"] * 1.45 * t_sec + cl["phase0"])
+                        ang = cl["phase0"] + 0.78 * math.sin(2.0 * math.pi * cyc * u + cl["phase0"])
                         sc = 0.84
                     elif mode == "pulsing_hexagons":
-                        ang = cl["phase0"] + cl["omega"] * 0.75 * t_sec
-                        sc = 0.78 + 0.18 * math.sin(cl["omega"] * 1.6 * t_sec + cl["phase0"])
+                        ang = cl["phase0"] + cl["dir"] * 2.0 * math.pi * (cyc - 1) * u
+                        sc = 0.78 + 0.17 * math.sin(2.0 * math.pi * cyc * u + cl["phase0"])
                     else:
-                        ang = cl["phase0"] + cl["omega"] * t_sec
+                        ang = cl["phase0"] + cl["dir"] * 2.0 * math.pi * cyc * u
                         sc = 0.84
 
                 if mode == "spinning_gears":
@@ -408,56 +363,7 @@ def main():
                 else:
                     _draw_oscillating_bar(frame, cl["cx"], cl["cy"], base_r, ang, cl["bgr"])
 
-            frame = apply_fast_bloom(frame, strength=0.34)
-
-            # Dramatic Reveal Spotlight on the 1 frozen shape!
-            if in_reveal and target_cell is not None:
-                dim = min(0.56, rev_t * 2.8)
-                frame = (frame.astype(np.float32) * (1.0 - dim)).astype(np.uint8)
-
-                tcx, tcy = target_cell["cx"], target_cell["cy"]
-                # Re-draw the exact frozen target brightly in blazing gold on top of dimmed field!
-                gold_bgr = (68, 224, 255)
-                if mode == "spinning_gears":
-                    _draw_gear(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], gold_bgr)
-                elif mode == "rotating_squares":
-                    _draw_rotating_square(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], gold_bgr)
-                elif mode == "clock_hands":
-                    _draw_clock(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], gold_bgr)
-                elif mode == "orbiting_dots":
-                    _draw_orbit_dot(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], gold_bgr)
-                elif mode == "pulsing_hexagons":
-                    _draw_pulsing_hex(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], 0.86, gold_bgr)
-                else:
-                    _draw_oscillating_bar(frame, tcx, tcy, base_r * 1.12, target_cell["phase0"], gold_bgr)
-
-                # Pulsing golden sniper reticle + expanding shockwave ring!
-                ring_r = int(base_r * 1.55 + 7 * math.sin(rev_t * 10.0))
-                cv2.circle(frame, (tcx, tcy), ring_r, (64, 220, 255), 6, cv2.LINE_AA)
-                cv2.circle(frame, (tcx, tcy), ring_r + 12, (255, 255, 255), 2, cv2.LINE_AA)
-                if rev_t < 0.75:
-                    sp = rev_t / 0.75
-                    sr = int(base_r + sp * 220)
-                    al = (1.0 - sp) ** 1.4
-                    cv2.circle(frame, (tcx, tcy), sr, (int(70 * al), int(225 * al), int(255 * al)), max(2, int(8 * (1.0 - sp))), cv2.LINE_AA)
-
-            # Bottom Safe-Zone Live Countdown Banner / Reveal Answer Pill (y=1234..1366)
-            by0 = 1234
-            roi_b = frame[by0 : by0 + 132]
-            if not in_reveal:
-                sec_left = max(1, min(10, int(math.ceil(challenge_sec - t_sec))))
-                b_pre, b_inv = cd_banners[sec_left]
-                frame[by0 : by0 + 132] = (roi_b.astype(np.float32) * b_inv + b_pre).astype(np.uint8)
-                # Smooth live draining progress bar tucked cleanly along top rim of countdown pill!
-                rem_frac = max(0.0, min(1.0, (challenge_sec - t_sec) / challenge_sec))
-                px1, px2 = GRID_X1 + 24, GRID_X2 - 24
-                bar_col = (92, 108, 255) if sec_left <= 3 else (accent_rgb[2], accent_rgb[1], accent_rgb[0])
-                cv2.line(frame, (px1, by0 + 10), (px2, by0 + 10), (35, 48, 72), 6, cv2.LINE_AA)
-                cv2.line(frame, (px1, by0 + 10), (int(px1 + (px2 - px1) * rem_frac), by0 + 10), bar_col, 6, cv2.LINE_AA)
-            else:
-                b_pre, b_inv = rev_banner
-                frame[by0 : by0 + 132] = (roi_b.astype(np.float32) * b_inv + b_pre).astype(np.uint8)
-
+            frame = apply_fast_bloom(frame, strength=0.32)
             proc.stdin.write(frame.tobytes())
     finally:
         proc.stdin.close()
@@ -465,16 +371,16 @@ def main():
         if proc.wait() != 0:
             raise RuntimeError(err[-800:])
 
-    audio = synth_challenge_audio(challenge_sec, duration)
+    audio = synth_seamless_hypnotic_audio(duration)
     out_mp4 = OUTPUT_DIR / f"08_spot_still_{mode}_{theme}_ep{ep:02d}_{ts}.mp4"
     write_wav_and_mux(raw_mp4, audio, duration, out_mp4, WORK_DIR)
     write_video_meta(
         out_mp4,
         mcfg["title"],
         mcfg["caption"],
-        {"format": "08_spot_the_still", "mode": mode, "answer": coord_label, "theme": theme},
+        {"format": "08_spot_the_still", "mode": mode, "grid": f"{cols}x{rows}", "hidden_answer": coord_label, "theme": theme},
     )
-    print(f"[08 Spot The Still PRO | {mode} | Answer={coord_label}] DONE ({duration:.1f}s) -> {out_mp4}")
+    print(f"[08 Spot The Still v2 SEAMLESS | {mode} | {cols*rows} shapes | Hidden={coord_label}] DONE ({duration:.1f}s seamless!) -> {out_mp4}")
 
 
 if __name__ == "__main__":

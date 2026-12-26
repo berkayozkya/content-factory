@@ -87,8 +87,8 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     ),
     (
         "08_spot_the_still.py",
-        "Only 1 Isn't Moving — Can You Spot It in 10 Seconds? #shorts",
-        "Drop the exact coordinate (e.g. D5) & your time in the comments before the reveal!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
+        "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
+        "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
     ),
 ]
 
