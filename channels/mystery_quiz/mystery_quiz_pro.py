@@ -46,6 +46,7 @@ if str(CHANNEL_DIR) not in sys.path:
 
 from vox_explainer import build_vox_story_specs, render_vox_stage
 from mystery_bank import MYSTERY_BANK
+from gemini_tts import has_gemini_tts, synthesize_gemini_wav
 from pro_ui import draw_centered_text, font, make_studio_canvas
 
 from vps_codec import get_vcodec_args as _get_ffmpeg_vcodec_args
@@ -135,6 +136,32 @@ async def _gen_tts_with_words(text: str, voice: str, mp3_out: Path, rate: str, p
 
 
 def ensure_tts_wav(text: str, voice_key: str) -> Tuple[Path, List[Tuple[str, float, float]]]:
+    # Priority 1: Gemini 3.8 Flash TTS (when GEMINI_API_KEY is configured — expressive native Turkish!)
+    if has_gemini_tts():
+        gh = hashlib.md5(f"gemini_tts_v1|{voice_key}|{text}".encode("utf-8")).hexdigest()[:12]
+        g_wav = TTS_CACHE / f"gem_{voice_key}_{gh}.wav"
+        if g_wav.exists() and g_wav.stat().st_size > 2000:
+            return g_wav, []
+        g_raw = TTS_CACHE / f"gem_{voice_key}_{gh}_raw.wav"
+        if synthesize_gemini_wav(text, g_raw, voice_key=voice_key) is not None:
+            af_g = (
+                "highpass=f=80,"
+                "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,"
+                "areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse"
+            )
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-nostdin", "-loglevel", "error",
+                    "-i", str(g_raw), "-af", af_g,
+                    "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le",
+                    str(g_wav),
+                ],
+                check=True,
+            )
+            g_raw.unlink(missing_ok=True)
+            return g_wav, []
+
+    # Priority 2 (Always-Available Unlimited Zero-Key Fallback): Native Turkish Edge-TTS with exact WordBoundary sync!
     v_name, rate, pitch = NATIVE_TR_VOICES.get(voice_key, NATIVE_TR_VOICES["emel"])
     h = hashlib.md5(f"tr_native_v5_wb|{v_name}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
     wav_p = TTS_CACHE / f"{voice_key}_{h}.wav"

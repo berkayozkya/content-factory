@@ -100,6 +100,7 @@ jobs:
           TELEGRAM_CHAT_INGILIZCE: ${{ secrets.TELEGRAM_CHAT_INGILIZCE }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FACTORY_WEBHOOK_URL: ${{ secrets.FACTORY_WEBHOOK_URL }}
         run: |
           CH="${{ inputs.channel || 'all' }}"

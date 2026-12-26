@@ -22,6 +22,7 @@ Every single beat combines:
 """
 import hashlib
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -59,7 +60,7 @@ HTTP_HEADERS = {
 # ---------------------------------------------------------------------------
 VERIFIED_WIKI_PAGES: Dict[str, Tuple[str, str]] = {
     "titanic_baker": ("RMS_Titanic", "Sinking_of_the_Titanic"),
-    "airplane_window_hole": ("Aircraft_cabin", "Airliner"),
+    "airplane_window_hole": ("Aircraft_cabin", "Cabin_pressurization"),
     "swiss_fake_houses": ("Chalet", "National_Redoubt_(Switzerland)"),
     "bull_red_color": ("Bullfighting", "Spanish_Fighting_Bull"),
     "ww2_bomber_bias": ("Boeing_B-17_Flying_Fortress", "Survivorship_bias"),
@@ -282,6 +283,81 @@ def _fetch_verified_wiki_photo(page_title: str) -> Optional[np.ndarray]:
     return None
 
 
+def _fetch_verified_wiki_gallery(page_title: str, max_photos: int = 5) -> List[np.ndarray]:
+    """
+    Fetches up to `max_photos` REAL verified high-res photographs directly from one exact
+    Wikipedia encyclopedia article (lead photo + curated article media-list photos, cached locally!).
+    Strictly filters out SVGs, icons, logos, maps & tiny thumbnails — zero random stock noise!
+    """
+    gal: List[np.ndarray] = []
+    lead = _fetch_verified_wiki_photo(page_title)
+    if lead is not None:
+        gal.append(lead)
+    if len(gal) >= max_photos:
+        return gal
+
+    safe_slug = re.sub(r"[^a-zA-Z0-9_]", "_", page_title)[:28]
+    # Check already-cached gallery slots first
+    for slot in range(1, max_photos):
+        cp = PHOTO_CACHE / f"gal_{safe_slug}_{slot:02d}.jpg"
+        if cp.exists():
+            im = cv2.imread(str(cp))
+            if im is not None and im.shape[1] >= 480:
+                gal.append(im)
+    if len(gal) >= max_photos:
+        return gal[:max_photos]
+
+    try:
+        mr = requests.get(
+            f"https://en.wikipedia.org/api/rest_v1/page/media-list/{page_title}",
+            headers=HTTP_HEADERS,
+            timeout=10,
+        )
+        if mr.status_code != 200:
+            return gal
+        seen_hashes = {hashlib.md5(g[::8, ::8].tobytes()).hexdigest() for g in gal}
+        slot_idx = 1
+        for it in mr.json().get("items", []):
+            if len(gal) >= max_photos:
+                break
+            if it.get("type") != "image":
+                continue
+            tl = (it.get("title") or "").lower()
+            if not any(tl.endswith(ext) for ext in (".jpg", ".jpeg")):
+                continue
+            if any(b in tl for b in ("icon", "logo", "flag_of", "coat_of_arms", "commons-", "symbol", "map", "diagram", "chart", "signature")):
+                continue
+            srcset = it.get("srcset") or []
+            src = srcset[-1].get("src", "") if srcset else ""
+            if src.startswith("//"):
+                src = "https:" + src
+            if not src:
+                continue
+            try:
+                ir = requests.get(src, headers=HTTP_HEADERS, timeout=12)
+                if ir.status_code != 200 or len(ir.content) < 12000:
+                    continue
+                img = cv2.imdecode(np.frombuffer(ir.content, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if img is None:
+                    continue
+                ih, iw = img.shape[:2]
+                if iw < 500 or ih < 300 or (iw / float(ih)) < 0.78 or (iw / float(ih)) > 2.6:
+                    continue
+                sig = hashlib.md5(img[::8, ::8].tobytes()).hexdigest()
+                if sig in seen_hashes:
+                    continue
+                seen_hashes.add(sig)
+                cp = PHOTO_CACHE / f"gal_{safe_slug}_{slot_idx:02d}.jpg"
+                cv2.imwrite(str(cp), img, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+                slot_idx += 1
+                gal.append(img)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return gal
+
+
 def _fit_cover(img: np.ndarray, sw: int, sh: int, overscan: float = 1.14) -> np.ndarray:
     ow, oh = int(round(sw * overscan)), int(round(sh * overscan))
     ih, iw = img.shape[:2]
@@ -372,35 +448,28 @@ def _colors(is_light: bool, phase: int):
 
 
 def _auto_plan_for_beat(idx: int, seg: dict, story: dict) -> dict:
-    """Automatic high-craft Vox infographic planner for any story without a manual storyboard."""
+    """Automatic clean documentary planner: real verified Wikipedia photos + numeric odometers (ZERO mid-word sliced text cards!)."""
     kind = seg["kind"]
     if kind == "hook":
-        return {"type": "photo_hero", "use": "p1", "caption": f"{story['category']}  •  {story['title'][:26]}"}
+        return {"type": "photo_hero", "use": "p1", "photo_idx": 0}
     if kind == "question":
         return {"type": "question_sonar"}
     if kind == "reveal":
-        return {"type": "reveal_proof", "use": "p2", "caption": story["part2"]["reveal_tag"]}
+        return {"type": "reveal_proof", "use": "p2", "photo_idx": 0}
 
     body = seg.get("body", "")
     hl = seg.get("headline", "")
     tag = seg.get("tag", "")
-    # Extract clean integer if present for count_up_stat
+    # Use animated Vox count-up odometer ONLY when a real meaningful numeric stat appears in beat 3 or 7!
     m_num = re.search(r"\b(\d{1,3}(?:\.\d{3})+|\d{2,4})\b", f"{hl} {body}")
     if m_num and idx in (3, 7):
         raw_s = m_num.group(1)
         val = int(raw_s.replace(".", ""))
         if 10 <= val <= 999999 and not (1850 <= val <= 2035):
-            return {"type": "count_up_stat", "target": val, "suffix": "+", "title": _tr_upper(tag), "subtitle": _tr_upper(hl)[:28]}
+            return {"type": "count_up_stat", "target": val, "suffix": "+", "title": _tr_upper(tag), "subtitle": _tr_upper(hl)}
 
-    # Split body into 3 concise bullet facts for Vox checklist_reveal or flow_steps!
-    chunks = [c.strip(" .!?;:") for c in re.split(r"[;,.]+", body) if len(c.strip()) >= 10][:3]
-    if idx in (1, 6) and len(chunks) >= 2:
-        items = [(f"0{i + 1}", f"DETAY 0{i + 1}", ch[:34], "accent" if seg["phase"] == 1 else "ok") for i, ch in enumerate(chunks)]
-        return {"type": "checklist_reveal", "title": _tr_upper(hl)[:30], "items": items}
-    if idx in (2, 8) and len(chunks) >= 2:
-        steps = [(f"ADIM {i + 1}", ch[:20]) for i, ch in enumerate(chunks[:3])]
-        return {"type": "flow_steps", "title": _tr_upper(hl)[:30], "steps": steps}
-    return {"type": "photo_hero", "use": "p1" if seg["phase"] == 1 else "p2", "caption": f"{_tr_upper(tag)}  •  {_tr_upper(hl)[:22]}"}
+    # Otherwise show a distinct real verified documentary photograph with smooth Ken Burns cinema movement!
+    return {"type": "photo_hero", "use": "p1" if seg["phase"] == 1 else "p2", "photo_idx": idx}
 
 
 def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, is_light: bool) -> List[dict]:
@@ -409,10 +478,10 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
     Fetches at most 2 EXACT verified Wikipedia encyclopedia photos (p1 + p2) — ZERO random images!
     """
     sid = story["id"]
-    # Priority 0: Bespoke 3D illustrations in assets/story_art/<story_id>/
-    # If not yet cached AND Cloudflare Free Workers AI credentials exist, auto-generate 8 bespoke FLUX.1 3D scenes!
+    # Priority 0: Bespoke local art in assets/story_art/<story_id>/ ONLY if pre-curated (or ENABLE_CF_AI_ART=1).
+    # Blind auto-FLUX is OFF by default so all 50 stories use verified real photos + sentence-synced Vox infographics!
     art_dir = STORY_ART_ROOT / sid
-    if not (art_dir / "beat_00.jpg").exists():
+    if os.environ.get("ENABLE_CF_AI_ART", "0").strip() == "1" and not (art_dir / "beat_00.jpg").exists():
         try:
             from cf_ai_artist import generate_story_art, has_cf_creds
             if has_cf_creds():
@@ -432,12 +501,14 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
                         break
 
     p1_title, p2_title = VERIFIED_WIKI_PAGES.get(sid, ("Earth", "Earth"))
-    p1_raw = custom_art.get(0) if 0 in custom_art else _fetch_verified_wiki_photo(p1_title)
-    p2_raw = custom_art.get(5) if 5 in custom_art else (_fetch_verified_wiki_photo(p2_title) if p2_title != p1_title else p1_raw)
-    if p2_raw is None:
-        p2_raw = p1_raw
-    if p1_raw is None:
-        p1_raw = p2_raw
+    p1_gal = [custom_art[0]] if 0 in custom_art else _fetch_verified_wiki_gallery(p1_title, max_photos=5)
+    p2_gal = [custom_art[5]] if 5 in custom_art else (_fetch_verified_wiki_gallery(p2_title, max_photos=5) if p2_title != p1_title else list(p1_gal))
+    if not p2_gal:
+        p2_gal = list(p1_gal)
+    if not p1_gal:
+        p1_gal = list(p2_gal)
+    p1_raw = p1_gal[0] if p1_gal else None
+    p2_raw = p2_gal[0] if p2_gal else None
 
     plan_map = STORY_VIZ_PLANS.get(sid, {})
     specs: List[dict] = []
@@ -463,10 +534,13 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
             })
             continue
 
-        viz = plan_map.get(idx) or _auto_plan_for_beat(idx, seg, story)
+        viz = dict(plan_map.get(idx) or _auto_plan_for_beat(idx, seg, story))
+        viz.setdefault("cam", art_cams[idx % len(art_cams)])
         vtype = viz["type"]
 
-        base_photo = p1_raw if (viz.get("use", "p1" if phase == 1 else "p2") == "p1") else p2_raw
+        use_gal = p1_gal if (viz.get("use", "p1" if phase == 1 else "p2") == "p1") else p2_gal
+        p_idx = int(viz.get("photo_idx", idx)) % max(1, len(use_gal))
+        base_photo = use_gal[p_idx] if use_gal else (p1_raw if phase == 1 else p2_raw)
         bg_infog = _make_blurred_backdrop(base_photo, sw, sh, is_light, phase)
 
         spec: dict = {"type": vtype, "viz": viz, "bg": bg_infog, "is_light": is_light, "phase": phase, "colors": c}
@@ -477,11 +551,11 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
                 spec["hero"] = _grade_hero_photo(cov, is_light, phase)
             else:
                 spec["hero"] = _fit_cover(bg_infog, sw, sh, overscan=1.16)
-            # Pre-render sleek bottom documentary caption strip + top-left badge
-            im = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-            d = ImageDraw.Draw(im)
+            # Only draw corner caption for curated storyboards with explicit caption (never duplicate auto-card!)
             cap = viz.get("caption", "")[:38]
-            if cap:
+            if cap and idx in plan_map:
+                im = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+                d = ImageDraw.Draw(im)
                 f_c = font("mono", 20)
                 cb = d.textbbox((0, 0), cap, font=f_c)
                 cw = (cb[2] - cb[0]) + 44
@@ -489,7 +563,7 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
                 d.rounded_rectangle([px, py, px + cw, py + 40], radius=10, fill=(14, 18, 28, 215), outline=(*c["accent"], 220), width=2)
                 d.ellipse([px + 14, py + 14, px + 26, py + 26], fill=(*c["accent"], 255))
                 d.text((px + 34, py + 9), cap, font=f_c, fill=(248, 250, 255, 255))
-            spec["hud"] = _rgba_to_masked(im)
+                spec["hud"] = _rgba_to_masked(im)
 
         elif vtype == "question_sonar":
             if p1_raw is not None:
@@ -509,7 +583,9 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
 
             item_layers = []
             items = viz["items"][:3]
-            y0, ch, gap = 82, 112, 20
+            y0 = 92
+            ch = min(132, (sh - y0 - 44 - (max(1, len(items)) - 1) * 20) // max(1, len(items)))
+            gap = 20
             for ii, (sym, head, sub, tone) in enumerate(items):
                 im_i = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
                 di = ImageDraw.Draw(im_i)
@@ -619,7 +695,7 @@ def build_vox_story_specs(story: dict, segments: List[dict], sw: int, sh: int, i
             positions = []
             for ci, (lbl, sub, tone, active) in enumerate(cores):
                 cx_i = 44 + ci * (cw + 24) + cw // 2
-                cy_i = 215
+                cy_i = int(sh * 0.44)
                 tcol = c["danger"] if tone == "danger" else (c["ok"] if tone == "ok" else c["accent"])
                 dh.rounded_rectangle([cx_i - cw // 2, 78, cx_i + cw // 2, sh - 36], radius=22, fill=(*c["card"], 236), outline=(*tcol, 215), width=3)
                 draw_centered_text(dh, cx_i, sh - 134, lbl, font("display", 26), (*c["ink"], 255))
