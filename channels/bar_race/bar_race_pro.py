@@ -447,11 +447,11 @@ def build_static_backdrop_bgr(theme: str, ds_key: str, meta: dict, y_start: int,
         f_ts = fit_font("mono", 19, sub_up, SAFE_W - 12, min_size=14)
         d.text((SAFE_L, 272), sub_up, font=f_ts, fill=(*amber, 235))
 
-        # Dynamic lane tracks perfectly matched to top_k (zero empty gap on 6-club Süper Lig!)
+        # Subtle guide slots behind moving Terminal lane cards (each entity glides as its own solid card!)
         lane_h = int(row_pitch - 12)
         for slot_i in range(top_k):
             sy1 = int(CHART_Y0 + slot_i * row_pitch)
-            d.rounded_rectangle([SAFE_L, sy1, SAFE_R, sy1 + lane_h], radius=12, fill=(9, 22, 42, 185), outline=(56, 217, 255, 58), width=1)
+            d.rounded_rectangle([SAFE_L, sy1, SAFE_R, sy1 + lane_h], radius=12, fill=(7, 17, 34, 130), outline=(56, 217, 255, 28), width=1)
 
         # Safe-Zone Leader Card (y=1178..1310)
         d.rounded_rectangle([SAFE_L, LDR_Y1, SAFE_R, LDR_Y2], radius=16, fill=(8, 24, 46, 228), outline=(*amber, 195), width=2)
@@ -636,26 +636,9 @@ def pick_balanced_combo(region_arg: str) -> Tuple[str, str]:
     return random.choice(least_used)
 
 
-def resolve_smooth_slots(vis_order: List[int], row_pos: Dict[int, float], top_k: int) -> Dict[int, float]:
-    """
-    Two-pass collision-free vertical relaxation:
-    Sorts visible entities by actual animated Y position, guarantees >= 0.90 separation (ZERO overlapping rows!),
-    and clamps strictly within [0 .. top_k - 1] (ZERO vertical gaps or cutoffs!).
-    """
-    ordered_by_y = sorted(vis_order, key=lambda ci: (row_pos[ci], vis_order.index(ci)))
-    min_gap = 0.90
-    s_vals = [max(0.0, min(float(top_k - 1), row_pos[ci])) for ci in ordered_by_y]
-    # Forward pass: prevent overlap from top down
-    for i in range(1, len(s_vals)):
-        if s_vals[i] < s_vals[i - 1] + min_gap:
-            s_vals[i] = s_vals[i - 1] + min_gap
-    # Backward pass: keep bottom inside [0 .. top_k - 1]
-    if s_vals and s_vals[-1] > float(top_k - 1):
-        s_vals[-1] = float(top_k - 1)
-        for i in range(len(s_vals) - 2, -1, -1):
-            if s_vals[i] > s_vals[i + 1] - min_gap:
-                s_vals[i] = max(0.0, s_vals[i + 1] - min_gap)
-    return {ci: s for ci, s in zip(ordered_by_y, s_vals)}
+def _unused_resolve_smooth_slots_placeholder():
+    """Kept intentionally empty — true Flourish-style smooth vertical gliding uses direct spring row_pos with Z-ordered opaque cards!"""
+    pass
 
 
 def main():
@@ -829,13 +812,30 @@ def main():
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-    # Active ROI coordinates for lightweight per-frame dynamic text strip
-    # Covers chart ticks + right values + leader card text cleanly (1/3 of full 1080x1920 area!)
-    TXT_X0, TXT_Y0 = SAFE_L, 316
-    TXT_W, TXT_H = SAFE_W + 40, (LDR_Y2 - TXT_Y0) + 8
+    # Lightweight LRU-style caches for per-row numeric value & delta text sprites (blazing fast + exact Z-order!)
+    dyn_txt_cache: Dict[Tuple[str, str, Tuple[int, int, int, int]], Tuple[Tuple[np.ndarray, np.ndarray], int, int]] = {}
+
+    def get_dyn_sprite(text: str, fnt, fkey: str, col_rgba: Tuple[int, int, int, int]):
+        k = (fkey, text, col_rgba)
+        spr = dyn_txt_cache.get(k)
+        if spr is None:
+            if len(dyn_txt_cache) > 4000:
+                dyn_txt_cache.clear()
+            spr = make_text_sprite(text, fnt, col_rgba)
+            dyn_txt_cache[k] = spr
+        return spr
+
+    # Compact header-tick & leader-card ROI only (row values blit per-row in exact Z-order!)
+    LDR_BOX_X0, LDR_BOX_Y0 = SAFE_L + 104, LDR_Y1
+    LDR_BOX_W, LDR_BOX_H = (SAFE_R - LDR_BOX_X0) + 4, (LDR_Y2 - LDR_Y1) + 4
+    TICK_X0, TICK_Y0 = SAFE_L, 314
+    TICK_W, TICK_H = SAFE_W + 40, 28
 
     left_x = 240 if theme == "vox" else 234
     max_w = 486 if theme == "vox" else 472
+
+    # Track smooth vertical velocity for subtle silky spring glide (Flourish / DataIsBeautiful feel!)
+    row_vel = {ci: 0.0 for ci in range(len(iso3_list))}
 
     print(f"[Bar Race PRO v2 TR | {ds_key} | {theme.upper()}] Rendering 60 FPS Ep #{ep} ({years[0]}-{years[-1]}, {duration:.1f}s)...")
     try:
@@ -864,42 +864,53 @@ def main():
                 prev_leader = leader_ci
                 sound_events.append((t_sec, "overtake", 659.25))
 
+            # Critically-damped spring vertical interpolation -> silky, unmistakable ~0.45s rank glides!
+            # (Zero min_gap teleportation — crossing bars glide smoothly past one another in exact Z-order!)
+            dt_f = 1.0 / float(FPS)
+            omega = 10.5  # Natural spring frequency (~0.45s smooth settle with zero overshoot)
             for rk, ci in enumerate(order):
-                target_r = float(rk) if rk < top_k else float(top_k)
-                row_pos[int(ci)] += (target_r - row_pos[int(ci)]) * 0.24
+                ci_i = int(ci)
+                target_r = float(rk) if rk < top_k else float(top_k + 0.18)
+                err_r = target_r - row_pos[ci_i]
+                acc_r = (omega * omega) * err_r - (2.0 * omega) * row_vel[ci_i]
+                row_vel[ci_i] += acc_r * dt_f
+                row_pos[ci_i] += row_vel[ci_i] * dt_f
+                if rk >= top_k and row_pos[ci_i] > top_k + 0.22:
+                    row_pos[ci_i] = float(top_k + 0.22)
+                    row_vel[ci_i] = 0.0
 
+            # Include both current top_k AND any exiting bar still visibly gliding out below slot top_k-1
             vis_order = [int(ci) for ci in order[:top_k]]
-            disp_slot = resolve_smooth_slots(vis_order, row_pos, top_k)
+            exiting = [int(ci) for ci in order[top_k:] if row_pos[int(ci)] < float(top_k - 0.05)]
+            draw_order = exiting + list(reversed(vis_order))  # Falling/lower ranks drawn first; rising/higher ranks glide cleanly ON TOP!
 
             target_scale = max(1e-6, float(vals[leader_ci]) * 1.05)
             smooth_scale += (target_scale - smooth_scale) * 0.14
 
             frame = bg_bgr.copy()
 
-            # 1) Unobscured Top-Right Live Year Pill + Subtle Watermark (drawn BEFORE bars so ZERO cutoffs!)
+            # 1) Unobscured Top-Right Live Year Pill + Subtle Watermark + Vox Gridlines
             if theme == "vox":
                 _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 158, 158)
                 _blit_premul(frame, yr_wm_cache[cur_yr], SAFE_R - 308, CHART_Y0 + CHART_H - 168)
-                # Subtle vertical reference gridlines
+                tick_ov = Image.new("RGBA", (TICK_W, TICK_H), (0, 0, 0, 0))
+                tkd = ImageDraw.Draw(tick_ov)
                 for frac_g in (0.0, 0.5, 1.0):
                     gx = int(left_x + max_w * frac_g)
                     cv2.line(frame, (gx, CHART_Y0), (gx, CHART_Y0 + CHART_H - 6), (222, 218, 210), 2)
+                    draw_centered_text(tkd, gx - TICK_X0, 2, fmt_tick(smooth_scale * frac_g, meta), f_tick, (108, 104, 98, 255))
+                _blit_sparse_rgba(frame, tick_ov, TICK_X0, TICK_Y0)
             else:
                 _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 184, 135)
 
-            # 2) Crisp Anti-Aliased OpenCV Bars + Pre-Cached Static Labels & Circular Badges!
-            txt_ov = Image.new("RGBA", (TXT_W, TXT_H), (0, 0, 0, 0))
-            td = ImageDraw.Draw(txt_ov)
-
-            if theme == "vox":
-                for frac_g in (0.0, 0.5, 1.0):
-                    gx = int(left_x + max_w * frac_g) - TXT_X0
-                    draw_centered_text(td, gx, 4, fmt_tick(smooth_scale * frac_g, meta), f_tick, (108, 104, 98, 255))
-
             tot_top8 = float(np.sum(vals[order[:top_k]])) + 1e-6
 
-            for ci in reversed(vis_order):
-                slot = disp_slot[ci]
+            # 2) Z-Ordered Smoothly Gliding Rows (each row glides as a clean self-contained card!)
+            chart_clip_bottom = LDR_Y1 - 6
+            for ci in draw_order:
+                slot = row_pos[ci]
+                if slot > float(top_k + 0.05):
+                    continue
                 val = float(vals[ci])
                 pval = float(prev_vals[ci])
                 iso3 = iso3_list[ci]
@@ -910,17 +921,28 @@ def main():
                 bspr = row_badges[cinfo["iso2"]]
                 bh_s, bw_s = bspr[0].shape[:2]
                 bw = max(bw_s + 16, int(max_w * min(1.0, val / smooth_scale)))
+                val_str = fmt_val(val, meta)
 
                 if theme == "vox":
-                    y1 = int(CHART_Y0 + 6 + slot * row_pitch)
+                    y1 = int(round(CHART_Y0 + 6 + slot * row_pitch))
                     y2 = y1 + bar_h
+                    if y2 > chart_clip_bottom:
+                        continue
                     yc = (y1 + y2) // 2
-                    # Draw bar cleanly (NO opaque cream wipe!)
+
+                    val_col = (212, 34, 44, 255) if is_tr else (20, 22, 28, 255)
+                    vspr, vw, vh = get_dyn_sprite(val_str, f_val_vox, "vox_v", val_col)
+                    lspr, lw, lh = label_sprites[ci]
+
+                    # Tight cream backing card ONLY wrapping this row's label + bar + value (never erases right-hand watermark!)
+                    card_x1 = max(SAFE_L - 4, left_x - 24 - lw)
+                    card_x2 = min(SAFE_R, left_x + bw + 24 + vw)
+                    draw_rounded_bar_bgr(frame, card_x1, y1 - 4, card_x2, y2 + 4, 14, (235, 243, 247), (218, 224, 230), 1)
+
                     outline_c = (48, 198, 255) if (is_leader_bar and in_hold) else ((52, 206, 255) if is_tr else None)
                     outline_w = 4 if (is_leader_bar and in_hold) else (3 if is_tr else 0)
                     draw_rounded_bar_bgr(frame, left_x, y1, left_x + bw, y2, 12, bgr_c, outline_c, outline_w)
 
-                    # Champion golden shimmer sweep on #1 bar during final hold!
                     if is_leader_bar and in_hold:
                         sweep_x = int(left_x + ((hold_t * 1.15) % 1.35) * bw)
                         sx1, sx2 = max(left_x + 4, sweep_x - 36), min(left_x + bw - 4, sweep_x + 36)
@@ -928,27 +950,23 @@ def main():
                             roi_s = frame[y1 + 2 : y2 - 2, sx1:sx2].astype(np.float32)
                             frame[y1 + 2 : y2 - 2, sx1:sx2] = np.clip(roi_s * 0.72 + np.array([150.0, 230.0, 255.0]) * 0.28, 0, 255).astype(np.uint8)
 
-                    # Blit pre-cached left label (right-aligned to left_x - 16)
-                    lspr, lw, lh = label_sprites[ci]
                     _blit_premul(frame, lspr, left_x - 16 - lw, yc - lh // 2)
-                    # Blit circular badge strictly INSIDE bar right tip (zero overlap with value digits!)
                     _blit_premul(frame, bspr, left_x + bw - bw_s - 6, yc - bh_s // 2)
-                    # Value text cleanly to the right of bar with generous air gap
-                    val_col = (212, 34, 44, 255) if is_tr else (20, 22, 28, 255)
-                    td.text((left_x + bw + 16 - TXT_X0, yc - f_val_vox.size // 2 - 2 - TXT_Y0), fmt_val(val, meta), font=f_val_vox, fill=val_col)
+                    _blit_premul(frame, vspr, left_x + bw + 14, yc - vh // 2)
 
                 else:
-                    y1 = int(CHART_Y0 + slot * row_pitch)
+                    y1 = int(round(CHART_Y0 + slot * row_pitch))
                     y2 = y1 + lane_h
+                    if y2 > chart_clip_bottom:
+                        continue
                     yc = (y1 + y2) // 2
                     by1 = yc - bar_h // 2
                     by2 = by1 + bar_h
 
-                    # Highlight border for Turkey or final champion lane
-                    if is_leader_bar and in_hold:
-                        cv2.rectangle(frame, (SAFE_L, y1), (SAFE_R, y2), (72, 212, 255), 3, cv2.LINE_AA)
-                    elif is_tr:
-                        cv2.rectangle(frame, (SAFE_L, y1), (SAFE_R, y2), (118, 92, 255), 2, cv2.LINE_AA)
+                    # Opaque sliding Terminal card per moving row -> crossing bars glide smoothly IN FRONT OF each other!
+                    lane_border = (72, 212, 255) if (is_leader_bar and in_hold) else ((118, 92, 255) if is_tr else (110, 88, 36))
+                    lane_bw = 3 if (is_leader_bar and in_hold) else (2 if is_tr else 1)
+                    draw_rounded_bar_bgr(frame, SAFE_L, y1, SAFE_R, y2, 12, (42, 22, 9), lane_border, lane_bw)
 
                     out_b = (86, 224, 255) if (is_leader_bar and in_hold) else ((240, 248, 255) if is_tr else (180, 200, 225))
                     draw_rounded_bar_bgr(frame, left_x, by1, left_x + bw, by2, 8, bgr_c, out_b, 2)
@@ -960,13 +978,10 @@ def main():
                             roi_s = frame[by1 + 2 : by2 - 2, sx1:sx2].astype(np.float32)
                             frame[by1 + 2 : by2 - 2, sx1:sx2] = np.clip(roi_s * 0.70 + np.array([150.0, 232.0, 255.0]) * 0.30, 0, 255).astype(np.uint8)
 
-                    # Blit pre-cached entity name inside left lane
                     lspr, lw, lh = label_sprites[ci]
                     _blit_premul(frame, lspr, SAFE_L + 14, yc - lh // 2)
-                    # Blit circular badge strictly INSIDE bar right tip (zero overlap with value digits!)
                     _blit_premul(frame, bspr, left_x + bw - bw_s - 6, yc - bh_s // 2)
 
-                    # Smart Delta (Trophy counts -> '+1 KUPA' or share '%36 PAY'; Continuous -> YoY '%')
                     if is_discrete:
                         gain_i = int(round(val)) - int(round(pval))
                         if gain_i > 0:
@@ -982,9 +997,10 @@ def main():
                         dlt_s = f"{pct_yoy:+.1f}%"
                         dlt_c = (46, 229, 157, 255) if pct_yoy >= 0 else (255, 92, 118, 255)
 
-                    vx_t = left_x + bw + 16 - TXT_X0
-                    td.text((vx_t, yc - 24 - TXT_Y0), fmt_val(val, meta), font=f_val_term, fill=(255, 255, 255, 255))
-                    td.text((vx_t, yc + 6 - TXT_Y0), dlt_s, font=f_dlt_term, fill=dlt_c)
+                    vspr, vw, vh = get_dyn_sprite(val_str, f_val_term, "term_v", (255, 255, 255, 255))
+                    dspr, dw, dh = get_dyn_sprite(dlt_s, f_dlt_term, "term_d", dlt_c)
+                    _blit_premul(frame, vspr, left_x + bw + 14, yc - vh - 1)
+                    _blit_premul(frame, dspr, left_x + bw + 14, yc + 3)
 
             # 3) Safe-Zone Leader Card (y=1178..1310) + Live #1 Badge + Champion Hold Celebration!
             l_info = countries[iso3_list[leader_ci]]
@@ -992,7 +1008,6 @@ def main():
             dom_pct = 100.0 * float(vals[leader_ci]) / tot_top8
 
             if in_hold:
-                # Glowing golden border & subtle sparkles on Champion Hold!
                 pulse_g = 0.65 + 0.35 * math.sin(hold_t * 7.0)
                 g_bgr = (int(52 * pulse_g + 24), int(196 * pulse_g + 30), 255)
                 cv2.rectangle(frame, (SAFE_L, LDR_Y1), (SAFE_R, LDR_Y2), g_bgr, 4, cv2.LINE_AA)
@@ -1002,30 +1017,30 @@ def main():
                         rr = max(1, int(rad_p * twk))
                         cv2.circle(frame, (int(sx_p), int(sy_p)), rr, (80, 224, 255), -1, cv2.LINE_AA)
 
-            # Blit #1 Leader's circular crest/flag inside Leader Card!
             lbspr = ldr_badges[l_info["iso2"]]
             lbh, lbw = lbspr[0].shape[:2]
             _blit_premul(frame, lbspr, SAFE_L + 30, (LDR_Y1 + LDR_Y2) // 2 - lbh // 2)
 
-            ldr_x_txt = SAFE_L + 114 - TXT_X0
+            ldr_ov = Image.new("RGBA", (LDR_BOX_W, LDR_BOX_H), (0, 0, 0, 0))
+            ld = ImageDraw.Draw(ldr_ov)
+            ldr_x_txt = 10
             if theme == "vox":
                 eyebrow = f"#1 FİNAL ŞAMPİYONU ({years[-1]})" if in_hold else "ZİRVE LİDERİ"
                 ey_col = (204, 134, 18, 255) if in_hold else (212, 46, 46, 255)
-                td.text((ldr_x_txt, LDR_Y1 + 18 - TXT_Y0), eyebrow, font=f_ldr_eyebrow, fill=ey_col)
-                td.text((ldr_x_txt, LDR_Y1 + 52 - TXT_Y0), l_info["full"][:16], font=f_ldr_name, fill=(20, 22, 28, 255))
-                vbb = td.textbbox((0, 0), l_val_s, font=f_ldr_val)
-                td.text((SAFE_R - 28 - TXT_X0 - (vbb[2] - vbb[0]), LDR_Y1 + 48 - TXT_Y0), l_val_s, font=f_ldr_val, fill=(20, 22, 28, 255))
+                ld.text((ldr_x_txt, 18), eyebrow, font=f_ldr_eyebrow, fill=ey_col)
+                ld.text((ldr_x_txt, 52), l_info["full"][:16], font=f_ldr_name, fill=(20, 22, 28, 255))
+                vbb = ld.textbbox((0, 0), l_val_s, font=f_ldr_val)
+                ld.text((LDR_BOX_W - 32 - (vbb[2] - vbb[0]), 48), l_val_s, font=f_ldr_val, fill=(20, 22, 28, 255))
             else:
                 share_lbl = "ŞAMPİYONLUK PAYI" if is_discrete else "İLK-8 PAYI"
                 eyebrow = f"#1 FİNAL ŞAMPİYONU ({years[-1]})  //  {share_lbl} %{dom_pct:.1f}" if in_hold else f"ZİRVE LİDERİ  //  {share_lbl} %{dom_pct:.1f}"
-                td.text((ldr_x_txt, LDR_Y1 + 18 - TXT_Y0), eyebrow, font=f_ldr_eyebrow, fill=(255, 206, 72, 255))
-                td.text((ldr_x_txt, LDR_Y1 + 54 - TXT_Y0), tr_upper(l_info["full"])[:16], font=f_ldr_name, fill=(255, 255, 255, 255))
-                vbb = td.textbbox((0, 0), l_val_s, font=f_ldr_val)
+                ld.text((ldr_x_txt, 18), eyebrow, font=f_ldr_eyebrow, fill=(255, 206, 72, 255))
+                ld.text((ldr_x_txt, 54), tr_upper(l_info["full"])[:16], font=f_ldr_name, fill=(255, 255, 255, 255))
+                vbb = ld.textbbox((0, 0), l_val_s, font=f_ldr_val)
                 v_col = (255, 212, 74, 255) if in_hold else (56, 217, 255, 255)
-                td.text((SAFE_R - 28 - TXT_X0 - (vbb[2] - vbb[0]), LDR_Y1 + 50 - TXT_Y0), l_val_s, font=f_ldr_val, fill=v_col)
+                ld.text((LDR_BOX_W - 32 - (vbb[2] - vbb[0]), 50), l_val_s, font=f_ldr_val, fill=v_col)
 
-            # Fast sparse ROI alpha blend (blends ONLY non-zero text pixels!)
-            _blit_sparse_rgba(frame, txt_ov, TXT_X0, TXT_Y0)
+            _blit_sparse_rgba(frame, ldr_ov, LDR_BOX_X0, LDR_BOX_Y0)
 
             # 4) Live Turkey Rank Badge / Viral CTA Pill (cached sprite — near-zero cost!)
             tur_rank = (int(np.where(order == tur_ci)[0][0]) + 1) if tur_ci >= 0 else 0
