@@ -4,5 +4,6 @@
   "military_spend": 1,
   "reserves_gold": 2,
   "gdp_nominal_europe": 1,
-  "electricity_pc_global": 1
+  "electricity_pc_global": 1,
+  "air_freight_global": 1
 }
