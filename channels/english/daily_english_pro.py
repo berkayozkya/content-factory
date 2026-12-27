@@ -140,9 +140,9 @@ async def _gen_edge_tts(text: str, voice: str, mp3_out: Path, rate: str, pitch: 
 
 
 def ensure_tts_wav(text: str, voice: str, is_tr: bool = False) -> Path:
-    rate = ("+13%" if "Emel" in voice else "+12%") if is_tr else "+4%"
+    rate = "+0%"
     pitch = ("-1Hz" if "Emel" in voice else "-2Hz") if is_tr else ""
-    h = hashlib.md5(f"v4_dual_native|{voice}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
+    h = hashlib.md5(f"v5_natural_0pct|{voice}|{rate}|{pitch}|{text}".encode("utf-8")).hexdigest()[:12]
     wav_p = TTS_CACHE / f"v4_{voice}_{h}.wav"
     if wav_p.exists() and wav_p.stat().st_size > 2000:
         return wav_p

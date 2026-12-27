@@ -1,0 +1,43 @@
+name: Check All Platform APIs (Read-Only Health Ping)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check-apis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Install Minimal API Deps
+        run: pip install -q requests google-api-python-client google-auth-oauthlib google-auth-httplib2
+
+      - name: Hydrate YouTube Tokens
+        env:
+          YT_TOKEN_FIZIK: ${{ secrets.YT_TOKEN_FIZIK }}
+          YT_TOKEN_BILGI: ${{ secrets.YT_TOKEN_BILGI }}
+          YT_TOKEN_INGILIZCE: ${{ secrets.YT_TOKEN_INGILIZCE }}
+        run: |
+          mkdir -p tokens
+          if [ -n "$YT_TOKEN_FIZIK" ]; then printf '%s' "$YT_TOKEN_FIZIK" > tokens/youtube_kanal_1_fizik.json; fi
+          if [ -n "$YT_TOKEN_BILGI" ]; then printf '%s' "$YT_TOKEN_BILGI" > tokens/youtube_kanal_2_bilgi_soru.json; fi
+          if [ -n "$YT_TOKEN_INGILIZCE" ]; then printf '%s' "$YT_TOKEN_INGILIZCE" > tokens/youtube_kanal_3_ingilizce.json; fi
+
+      - name: Run Non-Destructive Live API Ping (YouTube + Instagram + TikTok + Telegram)
+        env:
+          IG_TOKEN_FIZIK: ${{ secrets.IG_TOKEN_FIZIK }}
+          IG_TOKEN_BILGI: ${{ secrets.IG_TOKEN_BILGI }}
+          IG_TOKEN_INGILIZCE: ${{ secrets.IG_TOKEN_INGILIZCE }}
+          TIKTOK_TOKEN_FIZIK: ${{ secrets.TIKTOK_TOKEN_FIZIK }}
+          MEDIA_STAGE_PAT: ${{ secrets.MEDIA_STAGE_PAT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python -u publisher/check_apis.py

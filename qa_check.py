@@ -104,8 +104,8 @@ def inspect_video(mp4: Path, generator: str = "", check_meta: bool = True) -> Tu
         issues.append(f"Incompatible pixel format: {pix_fmt} (expected yuv420p)")
     if fps < 29.0:
         issues.append(f"Low FPS: {fps:.1f}")
-    if v_dur < 5.0 or v_dur > 75.0:
-        issues.append(f"Duration out of viral Shorts bounds (5..75s): {v_dur:.1f}s")
+    if v_dur < 5.0 or v_dur > 175.0:
+        issues.append(f"Duration out of Shorts/Reels bounds (5..175s): {v_dur:.1f}s")
 
     # 2. Audio health
     if not a_streams:

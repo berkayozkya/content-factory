@@ -68,10 +68,10 @@ CARD_CX = CARD_X + CARD_W // 2
 STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 560
 CARD_Y, CARD_H = 794, 492
 
-# Locked 100% Native Istanbul Turkish Neural Voices (Emel + Ahmet — zero API keys, zero accent glitches!)
+# Locked 100% Native Istanbul Turkish Neural Voices (Emel + Ahmet — natural +0% human speed, zero speedup!)
 NATIVE_TR_VOICES = {
-    "emel": ("tr-TR-EmelNeural", "+15%", "-1Hz"),
-    "ahmet": ("tr-TR-AhmetNeural", "+14%", "-2Hz"),
+    "emel": ("tr-TR-EmelNeural", "+0%", "-1Hz"),
+    "ahmet": ("tr-TR-AhmetNeural", "+0%", "-2Hz"),
 }
 
 
@@ -398,7 +398,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "headline": story["title"],
         "body": p1["hook"],
         "tts": p1.get("tts_hook", p1["hook"]),
-        "pad_after": 0.05,
+        "pad_after": 0.18,
     })
     for b in p1["beats"]:
         segs.append({
@@ -408,7 +408,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"],
             "tts": b["tts"],
-            "pad_after": 0.05,
+            "pad_after": 0.18,
         })
 
     # QUESTION + INTERACTIVE 3-2-1 COMMENT PAUSE!
@@ -422,7 +422,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "mode": story["mode"],
         "tts": p1["tts_question"],
         "countdown_sec": 2.4,   # Natural 3... 2... 1... comment pause AFTER voice finishes asking!
-        "pad_after": 0.05,
+        "pad_after": 0.15,
     })
 
     # PHASE 2: "YAZDIYSAN CEVABI VERİYORUM!" -> BÜYÜK CEVAP + HİKAYENİN KALANI
@@ -435,7 +435,7 @@ def build_full_segments(story: dict) -> List[dict]:
         "options": p1.get("options", []) if story["mode"] == "abc" else [],
         "correct_opt": p1.get("correct_opt", ""),
         "tts": "Yazdıysan, cevabı veriyorum! " + p2["tts_reveal"],
-        "pad_after": 0.08,
+        "pad_after": 0.22,
     })
 
     for idx, b in enumerate(p2["beats"]):
@@ -448,7 +448,7 @@ def build_full_segments(story: dict) -> List[dict]:
             "headline": b["headline"],
             "body": b["body"] + outro,
             "tts": b["tts"] + outro,
-            "pad_after": 0.42 if is_last else 0.05,
+            "pad_after": 0.50 if is_last else 0.18,
         })
 
     return segs
@@ -735,7 +735,8 @@ def main():
     reveal_t = 30.0
     for idx, sg in enumerate(segs):
         wav_p, word_bounds = ensure_tts_wav(sg["tts"], voice_key)
-        aud, word_bounds = trim_dead_pauses_with_wb(read_wav_float(wav_p), word_bounds, max_gap=0.19)
+        # Keep 100% natural TTS speech cadence & pauses intact (NEVER speed up or truncate pauses!)
+        aud = read_wav_float(wav_p)
         d_aud = len(aud) / float(SR)
         cd_sec = float(sg.get("countdown_sec", 0.0))
         seg_dur = 0.08 + d_aud + cd_sec + float(sg["pad_after"])
