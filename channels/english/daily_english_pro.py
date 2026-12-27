@@ -122,12 +122,12 @@ def make_soft_card_sprite(w: int, h: int, radius=30, fill=(255, 254, 250), borde
     return im
 
 
-# Dual-Native Bilingual Host Pairs (Native US English + 100% Native Istanbul Turkish — ZERO foreign accent!)
+# Dual-Native Bilingual Host Pairs (Pure Native US English + Pure Native Istanbul Turkish — ZERO language-switch glitches!)
 HOST_VOICE_PAIRS: Dict[str, Tuple[str, str]] = {
-    "brian":  ("en-US-BrianMultilingualNeural", "tr-TR-AhmetNeural"),
-    "ava":    ("en-US-AvaMultilingualNeural",   "tr-TR-EmelNeural"),
-    "andrew": ("en-US-AndrewMultilingualNeural","tr-TR-AhmetNeural"),
-    "emma":   ("en-US-EmmaMultilingualNeural",  "tr-TR-EmelNeural"),
+    "brian":  ("en-US-BrianNeural",  "tr-TR-AhmetNeural"),
+    "ava":    ("en-US-AvaNeural",    "tr-TR-EmelNeural"),
+    "andrew": ("en-US-AndrewNeural", "tr-TR-AhmetNeural"),
+    "emma":   ("en-US-EmmaNeural",   "tr-TR-EmelNeural"),
 }
 
 
@@ -151,7 +151,7 @@ def ensure_tts_wav(text: str, voice: str, is_tr: bool = False) -> Path:
     if is_tr:
         candidates = [voice, "tr-TR-EmelNeural", "tr-TR-AhmetNeural"]
     else:
-        candidates = [voice, "en-US-BrianMultilingualNeural", "en-US-AvaMultilingualNeural", "en-US-GuyNeural"]
+        candidates = [voice, "en-US-BrianNeural", "en-US-AvaNeural", "en-US-GuyNeural"]
     seen = set()
     candidates = [c for c in candidates if not (c in seen or seen.add(c))]
 
