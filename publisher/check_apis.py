@@ -96,6 +96,28 @@ def check_instagram(ch_key: str, ig_cfg: dict) -> bool:
 
 
 def check_tiktok(ch_key: str, tt_cfg: dict) -> bool:
+    z_key = os.environ.get(tt_cfg.get("zernio_api_key_env", "ZERNIO_API_KEY"), "").strip()
+    if z_key:
+        try:
+            r = requests.get(
+                "https://zernio.com/api/v1/accounts",
+                headers={"Authorization": f"Bearer {z_key}"},
+                timeout=20,
+            )
+            d = r.json()
+            accs = d.get("accounts") if isinstance(d, dict) else d
+            for acc in accs or []:
+                if str(acc.get("platform", "")).lower() == "tiktok" and acc.get("isActive", True):
+                    uname = acc.get("username") or acc.get("displayName") or "connected"
+                    aid = acc.get("_id") or acc.get("id") or "?"
+                    print(f"  [TIKTOK DIRECT OK] {ch_key}: @{uname} via Zernio (accountId={aid})")
+                    return True
+            print(f"  [TIKTOK DIRECT FAIL] {ch_key}: no active TikTok account found in Zernio")
+            return False
+        except Exception as ex:
+            print(f"  [TIKTOK DIRECT FAIL] {ch_key}: {ex}")
+            return False
+
     raw = os.environ.get(tt_cfg["access_token_env"], "").strip()
     if not raw:
         print(f"  [TIKTOK FAIL]    {ch_key}: env {tt_cfg['access_token_env']} is empty")

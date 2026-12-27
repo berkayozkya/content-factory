@@ -84,7 +84,8 @@ def run_dry_audit(cfg: dict) -> int:
         tt = cdef.get("tiktok")
         if tt:
             tt_tok = bool(os.environ.get(tt["access_token_env"], ""))
-            print(f"  - TikTok    : enabled={tt['enabled']} | mode={tt['mode']} | env({tt['access_token_env']})={'SET' if tt_tok else 'EMPTY'}")
+            z_tok = bool(os.environ.get(tt.get("zernio_api_key_env", "ZERNIO_API_KEY"), ""))
+            print(f"  - TikTok    : enabled={tt['enabled']} | mode={tt['mode']} | zernio={'SET' if z_tok else 'EMPTY'} | fallback_inbox={'SET' if tt_tok else 'EMPTY'}")
         else:
             print("  - TikTok    : (kapalı — yalnızca kanal_1_fizik paylaşır)")
         tg = cdef["telegram"]
@@ -190,24 +191,44 @@ def main() -> None:
                 except Exception as ex:
                     print(f"[INSTAGRAM ERROR] {ch_key}: {ex}")
 
-        # 3) Official TikTok Content Posting API v2 (Inbox / Draft Mode — 0% Shadowban!)
+        # 3) Official TikTok Publishing (Direct Public via Zernio audited API -> automatic Inbox Draft fallback!)
         tt_cfg = cdef.get("tiktok") or {}
         if tt_cfg.get("enabled"):
             hkey = f"tiktok::{video_path.name}"
             if hkey in hist:
-                print(f"[SKIP DUPLICATE] Already sent to TikTok Inbox: {video_path.name}")
+                print(f"[SKIP DUPLICATE] Already published to TikTok: {video_path.name}")
             else:
-                try:
-                    from upload_tiktok import upload_to_tiktok_inbox
-                    res = upload_to_tiktok_inbox(
-                        video_path=video_path,
-                        access_token=os.environ.get(tt_cfg["access_token_env"], ""),
-                    )
-                    hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
-                    _save_history(hist)
-                    print(f"[TIKTOK INBOX OK] {ch_key} -> publish_id={res.get('publish_id')}")
-                except Exception as ex:
-                    print(f"[TIKTOK ERROR] {ch_key}: {ex}")
+                z_key = os.environ.get(tt_cfg.get("zernio_api_key_env", "ZERNIO_API_KEY"), "").strip()
+                z_acc = str(tt_cfg.get("zernio_account_id", "")).strip()
+                tt_done = False
+                if z_key:
+                    try:
+                        from upload_tiktok import upload_to_tiktok_zernio_direct
+                        res = upload_to_tiktok_zernio_direct(
+                            video_path=video_path,
+                            api_key=z_key,
+                            account_id=z_acc,
+                            title=title,
+                            caption=caption,
+                        )
+                        hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
+                        _save_history(hist)
+                        print(f"[TIKTOK DIRECT OK] {ch_key} -> post_id={res.get('post_id')} status={res.get('status')}")
+                        tt_done = True
+                    except Exception as ex:
+                        print(f"[TIKTOK ZERNIO ERROR] {ch_key}: {ex} — trying Inbox Draft fallback...")
+                if not tt_done:
+                    try:
+                        from upload_tiktok import upload_to_tiktok_inbox
+                        res = upload_to_tiktok_inbox(
+                            video_path=video_path,
+                            access_token=os.environ.get(tt_cfg["access_token_env"], ""),
+                        )
+                        hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
+                        _save_history(hist)
+                        print(f"[TIKTOK INBOX OK] {ch_key} -> publish_id={res.get('publish_id')}")
+                    except Exception as ex:
+                        print(f"[TIKTOK ERROR] {ch_key}: {ex}")
 
         # 4) Optional Official Telegram Bot Delivery (Mobile handoff per channel!)
         tg_cfg = cdef["telegram"]

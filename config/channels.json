@@ -26,7 +26,9 @@
       "tiktok": {
         "enabled": true,
         "access_token_env": "TIKTOK_TOKEN_FIZIK",
-        "mode": "inbox_draft"
+        "zernio_api_key_env": "ZERNIO_API_KEY",
+        "zernio_account_id": "6b31978ebd1d0d441d73ffe5",
+        "mode": "direct_public"
       },
       "telegram": {
         "enabled": false,

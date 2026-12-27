@@ -58,7 +58,9 @@ def main() -> None:
 
     hdr = "🚀 <b>Otomatik Paylaşım Tamamlandı!</b>" if args.channel == "all" else f"🚀 <b>{html.escape(args.channel)}</b> paylaşım sonucu:"
     msg = f"{hdr}\n\n{html.escape(summary)}"
-    if "[TIKTOK INBOX OK]" in log_txt:
+    if "[TIKTOK DIRECT OK]" in log_txt:
+        msg += "\n\n🎬 <b>TikTok (@kineticsimlab) doğrudan PUBLIC olarak otomatik yayınlandı!</b>"
+    elif "[TIKTOK INBOX OK]" in log_txt:
         tt_copy = _extract_tiktok_caption(args.manifest, args.channel)
         if tt_copy:
             msg += (

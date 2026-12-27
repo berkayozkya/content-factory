@@ -21,8 +21,112 @@ import requests
 
 TIKTOK_INBOX_INIT = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
 TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
+ZERNIO_API_BASE = "https://zernio.com/api/v1"
 FACTORY_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_TOKEN_FILE = FACTORY_DIR / "tokens" / "tiktok_kanal_1_fizik.json"
+
+
+def _resolve_zernio_tiktok_account_id(api_key: str, preferred_id: str = "") -> str:
+    if preferred_id.strip():
+        return preferred_id.strip()
+    r = requests.get(
+        f"{ZERNIO_API_BASE}/accounts",
+        headers={"Authorization": f"Bearer {api_key}"},
+        timeout=20,
+    )
+    if r.status_code != 200:
+        raise RuntimeError(f"Zernio accounts lookup failed (HTTP {r.status_code}): {r.text[:250]}")
+    data = r.json()
+    accs = data.get("accounts") if isinstance(data, dict) else data
+    for acc in accs or []:
+        if str(acc.get("platform", "")).lower() == "tiktok" and acc.get("isActive", True):
+            aid = str(acc.get("_id") or acc.get("id") or "").strip()
+            if aid:
+                return aid
+    raise RuntimeError("No active TikTok account found in Zernio workspace.")
+
+
+def upload_to_tiktok_zernio_direct(
+    video_path: Path,
+    api_key: str,
+    account_id: str = "",
+    title: str = "",
+    caption: str = "",
+) -> Dict[str, str]:
+    """
+    Publishes MP4 directly as PUBLIC on TikTok via Zernio's official TikTok-audited Content Posting API!
+    Uses 2-step presigned cloud upload (supports up to 5 GB MP4) -> POST /api/v1/posts (publishNow=true).
+    """
+    key = api_key.strip()
+    if not key:
+        raise ValueError("Missing ZERNIO_API_KEY.")
+    if not video_path.exists():
+        raise FileNotFoundError(f"Video not found: {video_path}")
+
+    target_acc = _resolve_zernio_tiktok_account_id(key, account_id)
+    hdr = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+    # 1) Request presigned upload slot (bypasses 4.5 MB multipart limit!)
+    pr = requests.post(
+        f"{ZERNIO_API_BASE}/media/presign",
+        headers=hdr,
+        json={"filename": video_path.name, "contentType": "video/mp4"},
+        timeout=30,
+    )
+    if pr.status_code not in (200, 201):
+        raise RuntimeError(f"Zernio media presign failed (HTTP {pr.status_code}): {pr.text[:300]}")
+    pdata = pr.json()
+    upload_url = pdata.get("uploadUrl", "")
+    public_url = pdata.get("publicUrl") or pdata.get("url") or ""
+    if not upload_url or not public_url:
+        raise RuntimeError(f"Zernio presign missing uploadUrl/publicUrl: {pdata}")
+
+    # 2) Direct PUT binary upload to presigned storage (NO Authorization header on signed storage URL!)
+    mp4_bytes = video_path.read_bytes()
+    ur = requests.put(
+        upload_url,
+        headers={"Content-Type": "video/mp4", "Content-Length": str(len(mp4_bytes))},
+        data=mp4_bytes,
+        timeout=240,
+    )
+    if ur.status_code not in (200, 201, 204):
+        raise RuntimeError(f"Zernio binary PUT failed (HTTP {ur.status_code}): {ur.text[:300]}")
+
+    # 3) Create & publish TikTok post immediately as PUBLIC_TO_EVERYONE
+    parts = [s.strip() for s in (title, caption) if s and s.strip()]
+    content_text = "\n\n".join(parts)[:2150]
+    post_payload = {
+        "content": content_text,
+        "mediaItems": [{"type": "video", "url": public_url}],
+        "platforms": [{"platform": "tiktok", "accountId": target_acc}],
+        "tiktokSettings": {
+            "privacy_level": "PUBLIC_TO_EVERYONE",
+            "allow_comment": True,
+            "allow_duet": True,
+            "allow_stitch": True,
+            "content_preview_confirmed": True,
+            "express_consent_given": True,
+        },
+        "publishNow": True,
+    }
+    cr = requests.post(f"{ZERNIO_API_BASE}/posts", headers=hdr, json=post_payload, timeout=90)
+    try:
+        cdata = cr.json()
+    except Exception:
+        cdata = {"raw": cr.text[:300]}
+    if cr.status_code not in (200, 201):
+        raise RuntimeError(f"Zernio TikTok post failed (HTTP {cr.status_code}): {cdata}")
+
+    post_obj = cdata.get("post") if isinstance(cdata, dict) and isinstance(cdata.get("post"), dict) else cdata
+    post_id = str(post_obj.get("_id") or post_obj.get("id") or "")
+    status = str(post_obj.get("status") or "published")
+    return {
+        "platform": "tiktok",
+        "mode": "direct_public_zernio",
+        "post_id": post_id,
+        "status": status,
+        "account_id": target_acc,
+    }
 
 
 def _persist_rotated_token(obj: dict, secret_name: str = "TIKTOK_TOKEN_FIZIK") -> None:
