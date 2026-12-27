@@ -65,5 +65,29 @@
     "platform": "instagram",
     "media_id": "18080076113771895",
     "creation_id": "17871982530696380"
+  },
+  "youtube::kanal_1_fizik_physics_01_br_zodiac_signs_escape_gap_cyber_ep04_20261227_164517.mp4": {
+    "at": "2026-12-27T16:49:52.121903",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "jiyk5804t2g",
+    "url": "https://youtube.com/shorts/jiyk5804t2g",
+    "privacy": "public"
+  },
+  "youtube::kanal_2_bilgi_soru_mystery_quiz_mystery_02_airplane_window_hole_dossier_ahmet_20261227_164653.mp4": {
+    "at": "2026-12-27T16:51:32.085876",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "SypeuXyXKNM",
+    "url": "https://youtube.com/shorts/SypeuXyXKNM",
+    "privacy": "public"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_imessage_daily_06_ava_ep10_20261227_164918.mp4": {
+    "at": "2026-12-27T16:54:03.274832",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "5l4vt2hIiVE",
+    "url": "https://youtube.com/shorts/5l4vt2hIiVE",
+    "privacy": "public"
   }
 }
