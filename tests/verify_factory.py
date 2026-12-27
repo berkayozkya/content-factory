@@ -231,6 +231,7 @@ def check_physics_packs_and_simulations() -> None:
         fs = pdata["fighters"]
         total_fighters += len(fs)
         seen_fids = set()
+        inner_shapes = []
         for fspec in fs:
             fid, name, abbr, c1, c2, url = fspec
             if fid in seen_fids:
@@ -257,6 +258,33 @@ def check_physics_packs_and_simulations() -> None:
             sp_bgr, sp_m = bp.make_fighter_sprite(pk, fspec, radius=40)
             if sp_m.sum() < 100 or float(sp_bgr.std()) < 5.0:
                 err("PHYSICS", f"Pack '{pk}/{fid}': rendered sprite is blank!")
+            # Collect inner disc to catch identical tofu/fallback icons!
+            # Flags can share tricolor geometry with different colors -> compare full disc RGB (preserves left/right vertical stripes);
+            # Icon/logo packs -> strip colored outer rim and compare normalized grayscale shape (catches identical tofu boxes!).
+            if kind == "flag":
+                full_rgb = sp_bgr[4:-4, 4:-4]
+                if float(full_rgb.std()) < 5.0:
+                    err("PHYSICS", f"Pack '{pk}/{fid}': flag sprite has almost zero detail!")
+                inner_shapes.append((fid, full_rgb / 255.0))
+            else:
+                inner_rgb = sp_bgr[14:-14, 14:-14]
+                inner_gray = inner_rgb.mean(axis=2)
+                inner_std = float(inner_gray.std())
+                if inner_std < 3.0:
+                    err("PHYSICS", f"Pack '{pk}/{fid}': inner icon area has almost zero detail (std={inner_std:.2f})!")
+                inner_norm = (inner_gray - inner_gray.mean()) / max(inner_std, 1e-3)
+                inner_shapes.append((fid, inner_norm))
+
+        # Pairwise inner-icon uniqueness guard: catches OS missing-glyph tofu boxes or duplicate icons across EVERY pack!
+        # (Vertical tricolors like FR/IT or NG/IE share 2/3 stripes + circular mask corners -> MAE ~0.028; true duplicates have MAE < 0.010.)
+        mae_thresh = 0.015 if kind == "flag" else 0.22
+        for i_a in range(len(inner_shapes)):
+            fid_a, arr_a = inner_shapes[i_a]
+            for i_b in range(i_a + 1, len(inner_shapes)):
+                fid_b, arr_b = inner_shapes[i_b]
+                mae = float(np.abs(arr_a - arr_b).mean())
+                if mae < mae_thresh:
+                    err("PHYSICS", f"Pack '{pk}': fighters '{fid_a}' and '{fid_b}' rendered nearly IDENTICAL inner icons (MAE={mae:.3f}) — tofu/duplicate asset detected!")
 
         # Check pack titles & CTA width inside Safe Zone
         for fld, max_w, sz in [("title_l1", 880, 66), ("cta", 840, 26)]:

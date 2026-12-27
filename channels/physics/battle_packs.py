@@ -239,7 +239,7 @@ PACKS: Dict[str, dict] = {
         "title_l2": "{DATE_UPPER}  •  WHO WINS TODAY?",
         "cta": "CLAIM YOUR SIGN FOR {DATE_UPPER} IN COMMENTS!",
         "win_eyebrow": "{DATE_UPPER} LUCKIEST ZODIAC",
-        "kind": "zodiac",
+        "kind": "logo_white_bg",
         "fighters": [
             ("aries", "ARIES",       "ARI", (245, 68, 78),   (255, 196, 86),  None),
             ("taur",  "TAURUS",      "TAU", (36, 198, 118),  (255, 215, 112), None),
@@ -418,10 +418,9 @@ def make_fighter_sprite(pack_key: str, fighter: tuple, radius: int) -> Tuple[np.
             except Exception:
                 loaded = False
         if not loaded:
-            # High-craft dual-tone club/brand shield monogram fallback
-            d.ellipse([2, 2, size - 3, size - 3], fill=(*c1, 255), outline=(255, 255, 255, 245), width=max(3, radius // 12))
-            f_sz = int(radius * 0.68) if len(abbr) <= 3 else int(radius * 0.56)
-            draw_centered_text(d, c, c - int(f_sz * 0.58), abbr, font("display", f_sz), (14, 18, 28, 255))
+            raise FileNotFoundError(
+                f"STRICT ASSET ERROR: Missing or unreadable logo PNG '{p}' for '{name}' ({fid}) — silent fallback disabled!"
+            )
 
     else:
         # Studio glowing emblem medallion (Zodiac Signs & World Food)
