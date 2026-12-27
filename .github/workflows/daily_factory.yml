@@ -117,15 +117,15 @@ jobs:
           fi
           python -u daily_factory.py --cpu --move --keep-days 7 --channel $CH $EXTRA
 
-      - name: Upload Downloadable Daily Video Pack (7-Day Retention)
-        if: always()
+      - name: Upload Downloadable Preview Video Pack (Manual Approval Only — 1-Day Retention)
+        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true }}
         uses: actions/upload-artifact@v4
         with:
           name: daily-videos-${{ github.run_id }}
           path: |
             output/daily_ready/
             output/logs/
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: warn
 
       - name: Send Preview Videos to Telegram with 1-Tap Approve/Reject Buttons
