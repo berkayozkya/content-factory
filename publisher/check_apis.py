@@ -68,7 +68,24 @@ def check_instagram(ch_key: str, ig_cfg: dict) -> bool:
         )
         d = r.json()
         if r.status_code == 200 and (d.get("username") or d.get("id")):
-            print(f"  [INSTAGRAM OK]   {ch_key}: @{d.get('username', '?')} (id={d.get('user_id') or d.get('id')})")
+            exp_info = ""
+            if "graph.facebook.com" in base:
+                try:
+                    dt = requests.get(
+                        f"{base}/debug_token",
+                        params={"input_token": tok, "access_token": tok},
+                        timeout=10,
+                    ).json().get("data") or {}
+                    ea = int(dt.get("expires_at") or 0)
+                    da = int(dt.get("data_access_expires_at") or 0)
+                    ttype = dt.get("type", "?")
+                    import datetime as _dt
+                    ea_s = "NEVER" if ea == 0 else _dt.datetime.fromtimestamp(ea, _dt.timezone.utc).strftime("%Y-%m-%d")
+                    da_s = "NEVER" if da == 0 else _dt.datetime.fromtimestamp(da, _dt.timezone.utc).strftime("%Y-%m-%d")
+                    exp_info = f" | type={ttype} expires={ea_s} data_access={da_s}"
+                except Exception:
+                    pass
+            print(f"  [INSTAGRAM OK]   {ch_key}: @{d.get('username', '?')} (id={d.get('user_id') or d.get('id')}){exp_info}")
             return True
         err = d.get("error") or d
         print(f"  [INSTAGRAM FAIL] {ch_key}: HTTP {r.status_code} -> {err}")
@@ -134,6 +151,25 @@ def main() -> None:
                 ok_all = False
         except Exception as ex:
             print(f"\n[TELEGRAM FAIL]  {ex}")
+            ok_all = False
+
+    # Verify MEDIA_STAGE_PAT can actually update TIKTOK_TOKEN_FIZIK secret on this repo!
+    pat = os.environ.get("MEDIA_STAGE_PAT", "").strip()
+    gh_repo = os.environ.get("GITHUB_REPOSITORY", "berkayozkya/content-factory").strip()
+    if pat:
+        try:
+            rs = requests.get(
+                f"https://api.github.com/repos/{gh_repo}/actions/secrets/public-key",
+                headers={"Authorization": f"Bearer {pat}", "Accept": "application/vnd.github+json"},
+                timeout=15,
+            )
+            if rs.status_code == 200:
+                print(f"[SECRET ROTATION OK] MEDIA_STAGE_PAT has Actions Secrets access on {gh_repo}!")
+            else:
+                print(f"[SECRET ROTATION FAIL] MEDIA_STAGE_PAT HTTP {rs.status_code} on {gh_repo}/actions/secrets/public-key (TikTok rotated refresh_token CANNOT be saved!)")
+                ok_all = False
+        except Exception as ex:
+            print(f"[SECRET ROTATION FAIL] {ex}")
             ok_all = False
 
     print("\n=== SUMMARY:", "ALL APIS GREEN (100% READY)!" if ok_all else "SOME APIS NEED ATTENTION ===")
