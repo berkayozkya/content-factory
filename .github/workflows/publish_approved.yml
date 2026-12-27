@@ -83,6 +83,7 @@ jobs:
           IG_TOKEN_BILGI: ${{ secrets.IG_TOKEN_BILGI }}
           IG_TOKEN_INGILIZCE: ${{ secrets.IG_TOKEN_INGILIZCE }}
           TIKTOK_TOKEN_FIZIK: ${{ secrets.TIKTOK_TOKEN_FIZIK }}
+          ACTIONS_SECRETS_PAT: ${{ secrets.ACTIONS_SECRETS_PAT }}
           MEDIA_STAGE_REPO: berkayozkya/media-stage
           MEDIA_STAGE_PAT: ${{ secrets.MEDIA_STAGE_PAT }}
         run: |

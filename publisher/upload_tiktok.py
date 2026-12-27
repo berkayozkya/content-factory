@@ -43,7 +43,12 @@ def _persist_rotated_token(obj: dict, secret_name: str = "TIKTOK_TOKEN_FIZIK") -
 
     # 2) GitHub Actions Secret persistence (critical because TikTok invalidates old refresh_tokens!)
     gh_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    gh_pat = (os.environ.get("MEDIA_STAGE_PAT") or os.environ.get("GH_TOKEN") or "").strip()
+    gh_pat = (
+        os.environ.get("ACTIONS_SECRETS_PAT")
+        or os.environ.get("MEDIA_STAGE_PAT")
+        or os.environ.get("GH_TOKEN")
+        or ""
+    ).strip()
     if gh_repo and gh_pat and shutil.which("gh"):
         try:
             env = dict(os.environ)

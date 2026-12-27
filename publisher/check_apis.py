@@ -153,8 +153,9 @@ def main() -> None:
             print(f"\n[TELEGRAM FAIL]  {ex}")
             ok_all = False
 
-    # Verify MEDIA_STAGE_PAT can actually update TIKTOK_TOKEN_FIZIK secret on this repo!
-    pat = os.environ.get("MEDIA_STAGE_PAT", "").strip()
+    # Verify ACTIONS_SECRETS_PAT (or MEDIA_STAGE_PAT) can actually update TIKTOK_TOKEN_FIZIK secret on this repo!
+    pat = (os.environ.get("ACTIONS_SECRETS_PAT") or os.environ.get("MEDIA_STAGE_PAT") or "").strip()
+    pat_lbl = "ACTIONS_SECRETS_PAT" if os.environ.get("ACTIONS_SECRETS_PAT", "").strip() else "MEDIA_STAGE_PAT"
     gh_repo = os.environ.get("GITHUB_REPOSITORY", "berkayozkya/content-factory").strip()
     if pat:
         try:
@@ -164,9 +165,9 @@ def main() -> None:
                 timeout=15,
             )
             if rs.status_code == 200:
-                print(f"[SECRET ROTATION OK] MEDIA_STAGE_PAT has Actions Secrets access on {gh_repo}!")
+                print(f"[SECRET ROTATION OK] {pat_lbl} has Actions Secrets access on {gh_repo}!")
             else:
-                print(f"[SECRET ROTATION FAIL] MEDIA_STAGE_PAT HTTP {rs.status_code} on {gh_repo}/actions/secrets/public-key (TikTok rotated refresh_token CANNOT be saved!)")
+                print(f"[SECRET ROTATION FAIL] {pat_lbl} HTTP {rs.status_code} on {gh_repo}/actions/secrets/public-key (TikTok rotated refresh_token CANNOT be saved!)")
                 ok_all = False
         except Exception as ex:
             print(f"[SECRET ROTATION FAIL] {ex}")
