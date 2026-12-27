@@ -91,6 +91,14 @@ def _sync_secret_to_github(payload_str: str, secret_name: str = "TIKTOK_TOKEN_FI
         print(f"WARN: GitHub Secret upload failed (HTTP {r.status_code}): {r.text[:200]}")
 
 
+def _serve_until_done(srv: http.server.BaseHTTPRequestHandler, captured: dict) -> None:
+    while not captured.get("done"):
+        try:
+            srv.handle_request()
+        except OSError:
+            break
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Link KineticSim Lab TikTok account via Official OAuth")
     p.add_argument("--client-key", default="")
@@ -119,6 +127,9 @@ def main() -> None:
     auth_url = "https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode(params, safe=",")
     captured = {}
 
+    import socket
+    import threading
+
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             parsed = urllib.parse.urlparse(self.path)
@@ -138,12 +149,29 @@ def main() -> None:
         def log_message(self, *a):
             pass
 
-    srv = http.server.HTTPServer(("127.0.0.1", 8765), Handler)
-    print(f"\nOpening TikTok Official Authorization URL in Chrome...\n", flush=True)
+    class _ServerV4(http.server.ThreadingHTTPServer):
+        allow_reuse_address = True
+
+    class _ServerV6(http.server.ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+        allow_reuse_address = True
+
+    servers = [_ServerV4(("127.0.0.1", 8765), Handler)]
+    try:
+        servers.append(_ServerV6(("::1", 8765), Handler))
+    except OSError:
+        pass
+
+    for s in servers:
+        s.timeout = 0.5
+        threading.Thread(target=lambda srv=s: _serve_until_done(srv, captured), daemon=True).start()
+
+    print(f"\nOpening TikTok Official Authorization URL in Chrome (listening on IPv4+IPv6 localhost:8765)...\n", flush=True)
     _open_in_chrome(auth_url)
     while not captured.get("done"):
-        srv.handle_request()
-    srv.server_close()
+        time.sleep(0.25)
+    for s in servers:
+        s.server_close()
 
     if captured.get("error") or not captured.get("code"):
         raise RuntimeError(f"TikTok authorization failed: {captured}")
