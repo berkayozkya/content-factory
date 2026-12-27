@@ -57,10 +57,13 @@ def check_instagram(ch_key: str, ig_cfg: dict) -> bool:
         print(f"  [INSTAGRAM FAIL] {ch_key}: env {ig_cfg['access_token_env']} is empty")
         return False
     base = "https://graph.instagram.com/v21.0" if tok.startswith("IG") else "https://graph.facebook.com/v21.0"
+    ig_uid = str(ig_cfg.get("ig_user_id") or "").strip()
+    endpoint = f"{base}/{ig_uid}" if (ig_uid and "graph.facebook.com" in base) else f"{base}/me"
+    fields = "id,username" if "graph.facebook.com" in base else "user_id,id,username"
     try:
         r = requests.get(
-            f"{base}/me",
-            params={"fields": "user_id,id,username", "access_token": tok},
+            endpoint,
+            params={"fields": fields, "access_token": tok},
             timeout=15,
         )
         d = r.json()
@@ -89,7 +92,7 @@ def check_tiktok(ch_key: str, tt_cfg: dict) -> bool:
             return False
         r = requests.get(
             "https://open.tiktokapis.com/v2/user/info/",
-            params={"fields": "open_id,display_name,username"},
+            params={"fields": "open_id,display_name"},
             headers={"Authorization": f"Bearer {bearer}"},
             timeout=20,
         )
