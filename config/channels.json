@@ -41,7 +41,7 @@
       "daily_mode": "alternate",
       "default_privacy": "public",
       "youtube": {
-        "enabled": false,
+        "enabled": true,
         "client_secrets_file": "secrets/google_client_secret.json",
         "token_file": "tokens/youtube_kanal_2_bilgi_soru.json",
         "category_id": "27",
@@ -67,7 +67,7 @@
       "daily_mode": "single",
       "default_privacy": "public",
       "youtube": {
-        "enabled": false,
+        "enabled": true,
         "client_secrets_file": "secrets/google_client_secret.json",
         "token_file": "tokens/youtube_kanal_3_ingilizce.json",
         "category_id": "27",

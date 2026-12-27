@@ -45,7 +45,15 @@ def main() -> None:
     print("IMPORTANT: In the browser popup, pick the EXACT Brand Channel for this slot!\n")
 
     flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), SCOPES)
-    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
+    import webbrowser, shutil
+    chrome_cands = [
+        Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+        Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+    ]
+    chrome_exe = next((str(p) for p in chrome_cands if p.exists()), None)
+    if chrome_exe:
+        webbrowser.register("chrome_direct", None, webbrowser.BackgroundBrowser(chrome_exe), preferred=True)
+    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent", open_browser=True)
 
     token_path.parent.mkdir(parents=True, exist_ok=True)
     token_path.write_text(creds.to_json(), encoding="utf-8")
