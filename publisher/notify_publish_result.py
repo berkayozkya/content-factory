@@ -15,8 +15,9 @@ def _extract_tiktok_caption(manifest_path: str, channel: str) -> str:
         return ""
     try:
         data = json.loads(mp.read_text(encoding="utf-8"))
+        target_ch = "kanal_1_fizik" if channel == "all" else channel
         for item in data.get("outputs", []):
-            if item.get("brand_channel") == channel:
+            if item.get("brand_channel") == target_ch:
                 title = (item.get("title") or "").strip()
                 caption = (item.get("caption") or "").strip()
                 parts = [p for p in (title, caption) if p]
@@ -55,12 +56,14 @@ def main() -> None:
             timeout=15,
         )
 
-    msg = f"🚀 <b>{html.escape(args.channel)}</b> paylaşım sonucu:\n\n{html.escape(summary)}"
+    hdr = "🚀 <b>Otomatik Paylaşım Tamamlandı!</b>" if args.channel == "all" else f"🚀 <b>{html.escape(args.channel)}</b> paylaşım sonucu:"
+    msg = f"{hdr}\n\n{html.escape(summary)}"
     if "[TIKTOK INBOX OK]" in log_txt:
         tt_copy = _extract_tiktok_caption(args.manifest, args.channel)
         if tt_copy:
             msg += (
-                "\n\n📋 <b>TikTok Açıklama + Hashtag (tek dokunuşla kopyala):</b>\n"
+                "\n\n📱 <b>TikTok taslağın bildirim kutuna düştü!</b>\n"
+                "📋 <b>Açıklama + Hashtag (tek dokunuşla kopyala):</b>\n"
                 f"<pre>{html.escape(tt_copy)}</pre>"
             )
 

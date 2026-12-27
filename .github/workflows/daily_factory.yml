@@ -2,8 +2,10 @@ name: Daily 3-Channel Content Factory (Free Cloud Runner)
 
 on:
   schedule:
-    # Runs automatically every morning at 05:00 UTC (08:00 Turkey Time / TRT)
-    - cron: "0 5 * * *"
+    # Twice daily auto-publish (3 channels x 2 = 6 videos/day):
+    #   12:00 Turkey Time (09:00 UTC) & 19:30 Turkey Time (16:30 UTC)
+    - cron: "0 9 * * *"
+    - cron: "30 16 * * *"
   workflow_dispatch:
     inputs:
       channel:
@@ -108,10 +110,9 @@ jobs:
           if [ "${{ inputs.both_kanal2 }}" = "true" ]; then
             EXTRA="$EXTRA --both-kanal2"
           fi
-          # If Telegram approval bot is configured, hold publishing until owner taps ✅ inside Telegram!
-          if [ "${{ inputs.run_publish }}" = "true" ]; then
-            EXTRA="$EXTRA --publish"
-          elif [ "${{ github.event_name }}" = "schedule" ] && [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+          # Scheduled runs auto-publish directly (YouTube + IG live, TikTok Inbox Draft + Telegram copy-paste alert!)
+          # Manual /uret workflow_dispatch defaults to Telegram preview unless run_publish=true.
+          if [ "${{ inputs.run_publish }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
             EXTRA="$EXTRA --publish"
           fi
           python -u daily_factory.py --cpu --move --keep-days 7 --channel $CH $EXTRA
@@ -128,7 +129,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Send Preview Videos to Telegram with 1-Tap Approve/Reject Buttons
-        if: ${{ inputs.run_publish != true }}
+        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_OWNER_CHAT_ID: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}

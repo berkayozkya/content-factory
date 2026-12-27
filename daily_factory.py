@@ -53,7 +53,7 @@ if str(DESIGN_DIR) not in sys.path:
 from vps_codec import encoder_label, has_nvenc
 import qa_check
 
-# Channel 1 locked formats (6 viral physics formats incl. 7s Perfect Loop ASMR!)
+# Channel 1 locked formats in balanced sequential rotation (7 formats -> zero back-to-back repeats!)
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     (
         "01_flag_battle_royale.py",
@@ -66,9 +66,14 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
         "Sword (+DMG) vs Dagger (+SPD) vs Spear (+Reach) vs Mace — comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
     ),
     (
-        "03_marble_race.py",
-        "Pick Your Marble Before Drop — 8-Marble Race! #shorts",
-        "Did your marble survive the gauntlet to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
+        "06_rotating_rings_pro.py",
+        "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
+        "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
+    ),
+    (
+        "08_spot_the_still.py",
+        "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
+        "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
     ),
     (
         "04_block_breaker_multiply.py",
@@ -76,21 +81,39 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
         "Watch the balls squeeze through the narrow tunnel and shatter the fortress!\n\n#shorts #satisfying #brickbreaker #asmr #oddlysatisfying",
     ),
     (
-        "06_rotating_rings_pro.py",
-        "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
-        "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
+        "03_marble_race.py",
+        "Pick Your Marble Before Drop — 8-Marble Race! #shorts",
+        "Did your marble survive the gauntlet to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
     ),
     (
         "07_perfect_loop_asmr.py",
         "Oddly Satisfying Meditative Perfect Physics Loop #shorts",
         "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
     ),
-    (
-        "08_spot_the_still.py",
-        "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
-        "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
-    ),
 ]
+
+BILGI_ROTATION = ["mystery_quiz", "bar_race", "vs_card"]
+ENGLISH_ROTATION = ["imessage", "quiz", "cheatsheet"]
+ROTATION_STATE_FILE = WORK_DIR / "factory_rotation.json"
+
+
+def _load_rotation_state() -> dict:
+    if ROTATION_STATE_FILE.exists():
+        try:
+            return json.loads(ROTATION_STATE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"physics_idx": 0, "bilgi_idx": 0, "english_idx": 0}
+
+
+def _next_rotation_index(key: str, modulus: int, commit: bool = True) -> int:
+    st = _load_rotation_state()
+    idx = int(st.get(key, 0)) % modulus
+    if commit:
+        st[key] = (idx + 1) % modulus
+        ROTATION_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        ROTATION_STATE_FILE.write_text(json.dumps(st, indent=2), encoding="utf-8")
+    return idx
 
 
 def _log(msg: str, log_file: Path) -> None:
@@ -233,7 +256,8 @@ def _stage_daily_pack(
 def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, log_file: Path, move_output: bool) -> dict:
     t0 = time.time()
     if generator == "physics":
-        script, title, caption = random.choice(PHYSICS_FORMATS)
+        p_idx = _next_rotation_index("physics_idx", len(PHYSICS_FORMATS), commit=True)
+        script, title, caption = PHYSICS_FORMATS[p_idx]
         if script == "02c_weapon_ball_fight.py":
             theme = random.choice(["earclacks", "obsidian", "cyber"])
             cmd = [sys.executable, "-u", script, "--theme", theme]
@@ -252,21 +276,20 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
             {"format": script, "theme": theme, "language": "en"}, move_output,
         )
 
-    if generator == "bar_race":
-        # Rotate seamlessly between Turkish Bar Chart Race (incl. Süper Lig!) and 7s Viral VS Comparison Card!
-        if random.random() < 0.35:
-            vs_theme = random.choice(["cream", "neon"])
-            _run_with_retry([sys.executable, "-u", "vs_card_pro.py", "--matchup", "auto", "--theme", vs_theme], CHANNELS_DIR / "bar_race", env, log_file)
-            mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
-            if not mp4:
-                raise FileNotFoundError("VS Card generator produced no MP4.")
-            title = "2026 Güç Karşılaştırması — Hangisi Daha Güçlü? #shorts"
-            caption = "Sence hangi taraf önde? Yorumlara yaz ve arkadaşına gönder!\n\n#shorts #karşılaştırma #türkiye #istatistik #bilgi"
-            return _stage_daily_pack(
-                day_dir, brand_channel, generator, mp4, title, caption,
-                {"format": "vs_card_pro.py", "theme": vs_theme, "language": "tr"}, move_output,
-            )
+    if generator == "vs_card":
+        vs_theme = random.choice(["cream", "neon"])
+        _run_with_retry([sys.executable, "-u", "vs_card_pro.py", "--matchup", "auto", "--theme", vs_theme], CHANNELS_DIR / "bar_race", env, log_file)
+        mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
+        if not mp4:
+            raise FileNotFoundError("VS Card generator produced no MP4.")
+        title = "2026 Güç Karşılaştırması — Hangisi Daha Güçlü? #shorts"
+        caption = "Sence hangi taraf önde? Yorumlara yaz ve arkadaşına gönder!\n\n#shorts #karşılaştırma #türkiye #istatistik #bilgi"
+        return _stage_daily_pack(
+            day_dir, brand_channel, "bar_race", mp4, title, caption,
+            {"format": "vs_card_pro.py", "theme": vs_theme, "language": "tr"}, move_output,
+        )
 
+    if generator == "bar_race":
         theme = random.choice(["vox", "terminal"])
         _run_with_retry([sys.executable, "-u", "bar_race_pro.py", "--dataset", "random", "--theme", theme], CHANNELS_DIR / "bar_race", env, log_file)
         mp4 = _newest_mp4(OUTPUT_DIR / "bar_race_pro", t0)
@@ -292,8 +315,9 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
         )
 
     if generator == "english":
-        # Rotate cleanly across all 3 proven viral Turkish English modes (Quiz + iMessage Bubbles + 6s Notebook Cheat-Sheet!)
-        eng_mode = random.choice(["quiz", "imessage", "cheatsheet"])
+        # Strict sequential 3-format rotation: iMessage -> 3s Quiz -> 6s Spiral Cheat-Sheet!
+        e_idx = _next_rotation_index("english_idx", len(ENGLISH_ROTATION), commit=True)
+        eng_mode = ENGLISH_ROTATION[e_idx]
         if eng_mode == "quiz":
             theme = random.choice(["magazine", "cinema"])
             _run_with_retry([sys.executable, "-u", "daily_english_pro.py", "--theme", theme], CHANNELS_DIR / "english", env, log_file)
@@ -313,10 +337,9 @@ def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, 
     raise ValueError(f"Unknown generator: {generator}")
 
 
-def _resolve_plan(selected_channels: List[str], both_kanal2: bool) -> List[Tuple[str, str]]:
+def _resolve_plan(selected_channels: List[str], both_kanal2: bool, commit_rotation: bool = True) -> List[Tuple[str, str]]:
     cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     ch_map: Dict[str, dict] = cfg["channels"]
-    day_ordinal = datetime.date.today().toordinal()
 
     # Friendly aliases
     alias = {
@@ -347,8 +370,9 @@ def _resolve_plan(selected_channels: List[str], both_kanal2: bool) -> List[Tuple
             for g in gens:
                 plan.append((ch_key, g))
         else:
-            # Alternate cleanly day-by-day (odd day: mystery_quiz, even day: bar_race)
-            plan.append((ch_key, gens[day_ordinal % len(gens)]))
+            # Strict sequential 3-format rotation for Kanal 2 (Mystery Quiz -> Bar Race -> VS Duel!)
+            b_idx = _next_rotation_index("bilgi_idx", len(BILGI_ROTATION), commit=commit_rotation)
+            plan.append((ch_key, BILGI_ROTATION[b_idx]))
     return plan
 
 
@@ -374,7 +398,7 @@ def run_dry_check(selected: List[str], both_kanal2: bool) -> int:
     print(f"Bundled Fonts: {len(fonts)} TTF files")
     print(f"World Bank DB: {len(wb)} cached JSON datasets | {len(flags)} flags")
     print(f"Channel Cfg  : {'OK' if CONFIG_FILE.exists() else 'MISSING'} ({CONFIG_FILE.name})")
-    plan = _resolve_plan(selected, both_kanal2)
+    plan = _resolve_plan(selected, both_kanal2, commit_rotation=False)
     print("Today's Plan :")
     for ch_k, gen in plan:
         print(f"   - {ch_k:22s} -> {gen}")
@@ -481,7 +505,35 @@ def main() -> None:
         pub_script = FACTORY_DIR / "publisher" / "publish_daily.py"
         if pub_script.exists():
             _log("Launching ban-safe official multi-channel publisher...", log_file)
-            subprocess.run([sys.executable, "-u", str(pub_script), "--date", today], cwd=str(FACTORY_DIR), env=env)
+            pub_log_path = LOG_DIR / f"publish_last_{today}.log"
+            pub_res = subprocess.run(
+                [sys.executable, "-u", str(pub_script), "--date", today],
+                cwd=str(FACTORY_DIR),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            pub_out = pub_res.stdout or ""
+            print(pub_out, flush=True)
+            pub_log_path.write_text(pub_out, encoding="utf-8")
+
+            # Send crisp Telegram summary + ready-to-copy TikTok caption right after auto-publish!
+            tg_tok = env.get("TELEGRAM_BOT_TOKEN", "").strip()
+            tg_owner = env.get("TELEGRAM_OWNER_CHAT_ID", "").strip()
+            notify_script = FACTORY_DIR / "publisher" / "notify_publish_result.py"
+            if tg_tok and tg_owner and notify_script.exists():
+                subprocess.run(
+                    [
+                        sys.executable, "-u", str(notify_script),
+                        "--channel", "all",
+                        "--log-file", str(pub_log_path),
+                        "--manifest", str(manifest_path),
+                        "--chat-id", tg_owner,
+                    ],
+                    cwd=str(FACTORY_DIR),
+                    env=env,
+                )
 
     if errors and not results:
         sys.exit(1)

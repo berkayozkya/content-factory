@@ -20,6 +20,7 @@ STATE_DIR.mkdir(parents=True, exist_ok=True)
 
 # (repo_state_filename, live_runtime_relative_path)
 STATE_FILES = [
+    ("factory_rotation.json", "work/factory_rotation.json"),
     ("physics_pro_history.json", "work/physics_pro/physics_pro_history.json"),
     ("bar_race_history.json", "work/bar_race_pro/bar_race_history.json"),
     ("vs_card_history.json", "work/bar_race_pro/vs_card_history.json"),
