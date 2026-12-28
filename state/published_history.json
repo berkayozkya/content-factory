@@ -141,5 +141,59 @@
     "platform": "instagram",
     "media_id": "17973095910238551",
     "creation_id": "18171636169492419"
+  },
+  "youtube::kanal_1_fizik_physics_06_rings_1500_spiral_tight_cyber_ep07_20261228_094847.mp4": {
+    "at": "2026-12-28T09:49:52.042471",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "Ns6vLrklBqw",
+    "url": "https://youtube.com/shorts/Ns6vLrklBqw",
+    "privacy": "public"
+  },
+  "instagram::kanal_1_fizik_physics_06_rings_1500_spiral_tight_cyber_ep07_20261228_094847.mp4": {
+    "at": "2026-12-28T09:50:47.277971",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "18384857530300618",
+    "creation_id": "17872833321696380"
+  },
+  "tiktok::kanal_1_fizik_physics_06_rings_1500_spiral_tight_cyber_ep07_20261228_094847.mp4": {
+    "at": "2026-12-28T09:50:54.371145",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b3230fa70a6923256efb192",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_jp_cream_20261228_094928.mp4": {
+    "at": "2026-12-28T09:52:18.309120",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "MQDwF3Ee7Jc",
+    "url": "https://youtube.com/shorts/MQDwF3Ee7Jc",
+    "privacy": "public"
+  },
+  "instagram::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_jp_cream_20261228_094928.mp4": {
+    "at": "2026-12-28T09:53:01.065054",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18096275561245569",
+    "creation_id": "18090090917366608"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_cheatsheet_tricky_words_ep12_20261228_094945.mp4": {
+    "at": "2026-12-28T09:55:50.096531",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "QMfiqAxOIDk",
+    "url": "https://youtube.com/shorts/QMfiqAxOIDk",
+    "privacy": "public"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_cheatsheet_tricky_words_ep12_20261228_094945.mp4": {
+    "at": "2026-12-28T09:56:43.435138",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "17948005896385080",
+    "creation_id": "18171683128492419"
   }
 }
