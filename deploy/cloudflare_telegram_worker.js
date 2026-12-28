@@ -176,8 +176,10 @@ export default {
   async scheduled(event, env, ctx) {
     // Exact-to-the-second Cloudflare Cron Trigger (0 9 * * * = 12:00 TRT, 30 16 * * * = 19:30 TRT)
     const ghRes = await triggerDailyFactory(env, "all", true);
+    console.log(JSON.stringify({ event: "cron_trigger", cron: event.cron, repo: env.GITHUB_REPO, gh_status: ghRes.status }));
     if (!ghRes.ok) {
       const errTxt = await ghRes.text();
+      console.error(JSON.stringify({ event: "cron_error", cron: event.cron, gh_status: ghRes.status, err: errTxt.slice(0, 300) }));
       if (env.TELEGRAM_BOT_TOKEN && env.ALLOWED_CHAT_ID) {
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
           chat_id: String(env.ALLOWED_CHAT_ID),
