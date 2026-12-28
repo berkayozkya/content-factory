@@ -183,9 +183,9 @@ export default {
 
   async scheduled(event, env, ctx) {
     // Exact-to-the-second Cloudflare Cron Triggers:
-    //   - 0 9 * * *   (12:00 TRT) & 30 16 * * * (19:30 TRT) -> Daily 3-channel auto-publish
-    //   - 0 18 * * 0  (Sun 21:00 TRT)                       -> Weekly Telegram growth report
-    const isWeekly = event.cron === "0 18 * * 0";
+    //   - 0 9 * * *    (12:00 TRT) & 30 16 * * * (19:30 TRT) -> Daily 3-channel auto-publish
+    //   - 0 18 * * SUN (Sun 21:00 TRT)                       -> Weekly Telegram growth report
+    const isWeekly = event.cron === "0 18 * * SUN";
     const ghRes = isWeekly
       ? await triggerWorkflow(env, "weekly_report.yml", { days: "7" })
       : await triggerDailyFactory(env, "all", true);
