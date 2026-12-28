@@ -1,12 +1,9 @@
 name: Daily 3-Channel Content Factory (Free Cloud Runner)
 
 on:
-  schedule:
-    # Twice daily auto-publish (3 channels x 2 = 6 videos/day), off-peak minutes on Public runner:
-    #   11:43 Turkey Time (08:43 UTC) -> publishes ~11:50-12:00 TRT
-    #   19:13 Turkey Time (16:13 UTC) -> publishes ~19:20-19:30 TRT
-    - cron: "43 8 * * *"
-    - cron: "13 16 * * *"
+  # Exact twice-daily schedule (12:00 & 19:30 TRT -> 0 9 * * * & 30 16 * * * UTC) is driven
+  # by Cloudflare Worker `content-factory-telegram` Cron Triggers via workflow_dispatch (run_publish=true).
+  # GitHub's native `on.schedule` was removed due to 6+ hour queue delays and silent drops on free public repos.
   workflow_dispatch:
     inputs:
       channel:
@@ -121,7 +118,7 @@ jobs:
           python -u daily_factory.py --cpu --move --keep-days 7 --channel $CH $EXTRA
 
       - name: Upload Downloadable Preview Video Pack (Manual Approval Only — 1-Day Retention)
-        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true }}
+        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true && inputs.run_publish != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: daily-videos-${{ github.run_id }}
@@ -132,7 +129,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Send Preview Videos to Telegram with 1-Tap Approve/Reject Buttons
-        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true }}
+        if: ${{ github.event_name != 'schedule' && inputs.run_publish != true && inputs.run_publish != 'true' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_OWNER_CHAT_ID: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}

@@ -47,13 +47,22 @@ export default {
       if (env.ALLOWED_CHAT_ID && mChatId !== String(env.ALLOWED_CHAT_ID)) {
         return new Response("OK", { status: 200 });
       }
+      const cmd = txt.split(/\s+/)[0];
+      if (cmd === "/yayinla") {
+        const ghRes = await triggerDailyFactory(env, "all", true);
+        const msg = ghRes.ok
+          ? "🚀 3 kanal için anlık otomatik üretim + direkt paylaşım başlatıldı! (~5-8 dk içinde tüm platformlarda yayında.)"
+          : `⚠️ Yayın tetiklenemedi (GitHub HTTP ${ghRes.status}): ${(await ghRes.text()).slice(0, 200)}`;
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: mChatId, text: msg });
+        return new Response("OK", { status: 200 });
+      }
       const cmdMap = {
         "/uret": "all",
         "/fizik": "kanal_1_fizik",
         "/bilgi": "kanal_2_bilgi_soru",
         "/ingilizce": "kanal_3_ingilizce",
       };
-      const targetCh = cmdMap[txt.split(/\s+/)[0]];
+      const targetCh = cmdMap[cmd];
       if (targetCh) {
         await triggerDailyFactory(env, targetCh);
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
@@ -163,9 +172,24 @@ export default {
 
     return new Response("OK", { status: 200 });
   },
+
+  async scheduled(event, env, ctx) {
+    // Exact-to-the-second Cloudflare Cron Trigger (0 9 * * * = 12:00 TRT, 30 16 * * * = 19:30 TRT)
+    const ghRes = await triggerDailyFactory(env, "all", true);
+    if (!ghRes.ok) {
+      const errTxt = await ghRes.text();
+      if (env.TELEGRAM_BOT_TOKEN && env.ALLOWED_CHAT_ID) {
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+          chat_id: String(env.ALLOWED_CHAT_ID),
+          text: `⚠️ Otomatik yayın tetiklenemedi (Cloudflare Cron ${event.cron} -> GitHub HTTP ${ghRes.status}): ${errTxt.slice(0, 220)}`,
+        });
+      }
+      throw new Error(`GitHub dispatch failed: HTTP ${ghRes.status} ${errTxt.slice(0, 200)}`);
+    }
+  },
 };
 
-async function triggerDailyFactory(env, channel) {
+async function triggerDailyFactory(env, channel, runPublish = false) {
   return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/daily_factory.yml/dispatches`, {
     method: "POST",
     headers: {
@@ -176,7 +200,7 @@ async function triggerDailyFactory(env, channel) {
     },
     body: JSON.stringify({
       ref: "main",
-      inputs: { channel: channel, both_kanal2: false, run_publish: false },
+      inputs: { channel: channel, both_kanal2: "false", run_publish: runPublish ? "true" : "false" },
     }),
   });
 }
