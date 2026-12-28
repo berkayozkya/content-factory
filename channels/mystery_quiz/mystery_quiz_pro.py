@@ -343,39 +343,41 @@ def synth_reveal_boom(dur: float = 0.95) -> np.ndarray:
 
 
 def synth_story_bed(duration: float, reveal_t: float, seed: int) -> np.ndarray:
-    """Smooth documentary bed: tense suspense minor BEFORE reveal_t -> triumphant warm resolve AFTER reveal_t!"""
+    """Clean airy documentary plucked bed (>= 220 Hz, ZERO sub-bass hum!): mysterious minor pluck -> warm major resolve!"""
     n = int((duration + 0.5) * SR)
-    t = np.linspace(0, duration + 0.5, n, endpoint=False)
     chords_pre = [
-        (73.42, 146.83, 174.61, 220.00),
-        (65.41, 130.81, 164.81, 196.00),
-        (58.27, 116.54, 146.83, 174.61),
-        (55.00, 110.00, 130.81, 164.81),
+        (293.66, 349.23, 440.00, 523.25),  # Dm7
+        (261.63, 329.63, 392.00, 493.88),  # Cmaj7
+        (233.08, 293.66, 349.23, 440.00),  # Bbmaj7
+        (220.00, 261.63, 329.63, 392.00),  # Am7
     ]
     chords_post = [
-        (65.41, 130.81, 164.81, 196.00),
-        (98.00, 146.83, 196.00, 246.94),
-        (87.31, 130.81, 174.61, 220.00),
-        (110.00, 164.81, 220.00, 261.63),
+        (261.63, 329.63, 392.00, 523.25),  # C
+        (293.66, 392.00, 493.88, 587.33),  # G/D
+        (261.63, 349.23, 440.00, 523.25),  # F/C
+        (220.00, 329.63, 440.00, 523.25),  # Am
     ]
     out = np.zeros(n, dtype=np.float64)
-    pulse = 0.72 + 0.28 * np.sin(2 * np.pi * 1.35 * t) ** 2
-    seg_len = 4.2
-    for ci in range(int(math.ceil(duration / seg_len))):
-        s0 = int(ci * seg_len * SR)
-        s1 = min(n, int((ci + 1) * seg_len * SR))
+    step = 0.65
+    bar_len = 4.2
+    note_dur = 0.58
+    mn = int(note_dur * SR)
+    tm = np.linspace(0, note_dur, mn, endpoint=False)
+    env = (1.0 - np.exp(-tm * 180.0)) * np.exp(-tm * 5.8)
+
+    for si in range(int(duration / step)):
+        t0 = si * step
+        s0 = int(t0 * SR)
         if s0 >= n:
             break
-        ts = t[s0:s1]
-        is_post = (ci * seg_len) >= reveal_t
+        is_post = t0 >= reveal_t
         ch_set = chords_post if is_post else chords_pre
-        ch = ch_set[(ci + seed) % len(ch_set)]
-        seg = sum(w * np.sin(2 * np.pi * f * ts) for w, f in zip((0.40, 0.25, 0.20, 0.14), ch))
-        fade = np.ones(s1 - s0)
-        fl = min(int(0.18 * SR), (s1 - s0) // 4)
-        fade[:fl] = np.linspace(0, 1, fl)
-        fade[-fl:] = np.linspace(1, 0, fl)
-        out[s0:s1] += seg * pulse[s0:s1] * fade * 0.082
+        ch = ch_set[(int(t0 // bar_len) + seed) % len(ch_set)]
+        f_note = ch[si % len(ch)]
+        vel = 0.044 if (si % 2 == 0) else 0.028
+        clip = (0.78 * np.sin(2 * np.pi * f_note * tm) + 0.22 * np.sin(2 * np.pi * (f_note * 2.0) * tm) * np.exp(-tm * 10.0)) * env * vel
+        s1 = min(n, s0 + mn)
+        out[s0:s1] += clip[: s1 - s0]
     return out
 
 

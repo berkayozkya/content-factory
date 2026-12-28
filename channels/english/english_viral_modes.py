@@ -117,12 +117,12 @@ def synth_lofi_study_loop(duration: float, seed: int, vocal_duck: bool = False) 
     rng = np.random.default_rng(seed + 41)
 
     beat_sec = 0.60  # 100 BPM cozy study groove (6.0s = 10 exact beats!)
-    # Warm Jazzy Lo-Fi progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj9
+    # Warm airy Jazzy Lo-Fi progression voiced cleanly >= 220 Hz (ZERO sub-bass hum!):
     chords = [
-        (174.61, 220.00, 261.63, 329.63),
-        (164.81, 196.00, 246.94, 293.66),
-        (146.83, 174.61, 220.00, 261.63),
-        (130.81, 196.00, 246.94, 293.66),
+        (261.63, 329.63, 349.23, 440.00),  # Fmaj7
+        (246.94, 293.66, 329.63, 392.00),  # Em7
+        (220.00, 261.63, 293.66, 349.23),  # Dm7
+        (261.63, 293.66, 329.63, 392.00),  # Cmaj9
     ]
     bar_len = beat_sec * 2.5 if duration <= 6.5 else beat_sec * 4.0
 
@@ -147,12 +147,10 @@ def synth_lofi_study_loop(duration: float, seed: int, vocal_duck: bool = False) 
             body = 0.76 * np.sin(2 * np.pi * nf * td)
             env = (1.0 - np.exp(-td * 110.0)) * np.exp(-td * 0.85)
             chord_sig += np.where(m, (body + tine) * env * 0.22, 0.0)
-        # Warm root sub-bass note
-        bass = np.sin(2 * np.pi * (ch[0] * 0.5) * ts) * (1.0 - np.exp(-ts * 70.0)) * np.exp(-ts * 0.9) * 0.24
         fade = np.ones(seg_n)
         fl = min(int(0.06 * SR), seg_n // 5)
         fade[-fl:] = np.linspace(1.0, 0.0, fl)
-        out[s0 : s0 + seg_n] += (chord_sig + bass) * trem[s0 : s0 + seg_n] * fade
+        out[s0 : s0 + seg_n] += chord_sig * trem[s0 : s0 + seg_n] * fade
 
     # 2) Delicate Lo-Fi top pluck melody (Pentatonic C major / A minor ear-candy!)
     mel_notes = [523.25, 659.25, 587.33, 440.00, 523.25, 783.99, 659.25, 587.33]
@@ -177,10 +175,11 @@ def synth_lofi_study_loop(duration: float, seed: int, vocal_duck: bool = False) 
             break
         step4 = k % 4
         if step4 == 0:
-            kn = min(n - s0, int(0.13 * SR))
+            # Crisp light wooden rim pulse (clean mid frequency, ZERO 46Hz rumble!)
+            kn = min(n - s0, int(0.048 * SR))
             tk = np.linspace(0, kn / SR, kn, endpoint=False)
-            fk = 108.0 * np.exp(-tk * 32.0) + 46.0
-            out[s0 : s0 + kn] += np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 20.0) * (0.14 if vocal_duck else 0.30)
+            fk = 240.0 * np.exp(-tk * 52.0) + 165.0
+            out[s0 : s0 + kn] += np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 55.0) * (0.08 if vocal_duck else 0.16)
         elif step4 == 2:
             sn = min(n - s0, int(0.085 * SR))
             ts = np.linspace(0, sn / SR, sn, endpoint=False)

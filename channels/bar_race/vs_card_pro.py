@@ -190,20 +190,19 @@ def synth_vs_suspense_audio(
     rng = np.random.default_rng(seed + 19)
     step_16 = beat_sec * 0.25
 
-    # 1) Deep saturating 808 bassline (Dm Phonk progression across 20.45s!)
-    bass_seq = [36.71, 43.65, 41.20, 32.70, 29.14, 27.50, 36.71, 27.50]
+    # 1) Clean punchy rhythmic synth-bass pluck (>= 146 Hz, crisp decay, ZERO murky sub-bass drone!)
+    bass_seq = [146.83, 174.61, 164.81, 130.81, 146.83, 164.81, 174.61, 146.83]
     for bi in range(int(duration / (beat_sec * 2.0)) + 1):
         bt = bi * beat_sec * 2.0
         s0 = int(bt * SR)
-        bn = min(n - s0, int(beat_sec * 1.92 * SR))
+        bn = min(n - s0, int(0.45 * SR))
         if bn <= 0:
             break
         tb = np.linspace(0, bn / SR, bn, endpoint=False)
         bf = bass_seq[bi % len(bass_seq)]
-        f_inst = bf * (1.0 + 0.42 * np.exp(-tb * 42.0))
-        b_raw = np.sin(2 * np.pi * np.cumsum(f_inst) / SR) + 0.30 * np.sin(2 * np.pi * bf * 2.0 * tb)
-        b_env = (1.0 - np.exp(-tb * 180.0)) * np.exp(-tb * 1.65)
-        out[s0 : s0 + bn] += np.tanh(b_raw * 1.8) * b_env * 0.30
+        b_raw = 0.72 * np.sin(2 * np.pi * bf * tb) + 0.28 * np.sin(2 * np.pi * bf * 2.0 * tb) * np.exp(-tb * 9.0)
+        b_env = (1.0 - np.exp(-tb * 240.0)) * np.exp(-tb * 6.5)
+        out[s0 : s0 + bn] += b_raw * b_env * 0.16
 
     # 2) Crisp Phonk Cowbell / Pluck lead hook (gentle energy so ticks & reveals cut cleanly through!)
     cow_pattern = [
@@ -232,10 +231,10 @@ def synth_vs_suspense_audio(
             break
         beat_pos = k % 16
         if beat_pos in (0, 6, 8, 10):
-            kn = min(n - s0, int(0.14 * SR))
+            kn = min(n - s0, int(0.055 * SR))
             tk = np.linspace(0, kn / SR, kn, endpoint=False)
-            fk = 152.0 * np.exp(-tk * 34.0) + 46.0
-            out[s0 : s0 + kn] += np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 17.5) * 0.38
+            fk = 240.0 * np.exp(-tk * 48.0) + 155.0
+            out[s0 : s0 + kn] += np.sin(2 * np.pi * np.cumsum(fk) / SR) * np.exp(-tk * 46.0) * 0.18
         if beat_pos in (4, 12):
             sn = min(n - s0, int(0.10 * SR))
             ts = np.linspace(0, sn / SR, sn, endpoint=False)
@@ -274,7 +273,7 @@ def synth_vs_suspense_audio(
         if rn > 0:
             t_r = np.linspace(0, rn / SR, rn, endpoint=False)
             nf = reveal_notes[ri % len(reveal_notes)]
-            punch = np.sin(2 * np.pi * (125.0 * np.exp(-t_r * 16.0) + 52.0) * t_r) * np.exp(-t_r * 13.0) * 0.34
+            punch = np.sin(2 * np.pi * (240.0 * np.exp(-t_r * 28.0) + 160.0) * t_r) * np.exp(-t_r * 24.0) * 0.22
             bell = (
                 0.55 * np.sin(2 * np.pi * nf * t_r)
                 + 0.28 * np.sin(2 * np.pi * nf * 1.5 * t_r)
@@ -287,7 +286,7 @@ def synth_vs_suspense_audio(
     vn = min(n - s_v, int(1.10 * SR))
     if vn > 0:
         tv = np.linspace(0, vn / SR, vn, endpoint=False)
-        sub_v = np.sin(2 * np.pi * (115.0 * np.exp(-tv * 5.0) + 42.0) * tv) * np.exp(-tv * 3.8) * 0.48
+        sub_v = np.sin(2 * np.pi * (220.0 * np.exp(-tv * 10.0) + 150.0) * tv) * np.exp(-tv * 7.5) * 0.24
         env = (1.0 - np.exp(-tv * 220.0)) * np.exp(-tv * 2.8)
         chord = (
             0.36 * np.sin(2 * np.pi * 293.66 * tv)

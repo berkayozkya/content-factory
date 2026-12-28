@@ -227,16 +227,9 @@ def _draw_oscillating_bar(frame: np.ndarray, cx: int, cy: int, r: float, ang_rad
 # ---------------------------------------------------------------------------
 
 def synth_seamless_hypnotic_audio(duration: float) -> np.ndarray:
-    """Wrap-around circular 8.0s audio: subtle dark clockwork rhythm with ZERO countdown or ending cue!"""
+    """Wrap-around circular 8.0s audio: crisp clockwork tick-tock + minimal marimba ostinato (ZERO continuous bass drone!)."""
     n_tot = int(round(duration * SR))
     buf = np.zeros(n_tot, dtype=np.float64)
-    t_arr = np.linspace(0.0, duration, n_tot, endpoint=False)
-
-    # Exact integer-cycle dark hypnotic ambient bed (loops invisibly from 8.0s -> 0.0s!)
-    f1 = round(110.0 * duration) / duration
-    f2 = round(164.81 * duration) / duration
-    pulse = 0.68 + 0.32 * (np.sin(2.0 * np.pi * (2.0 * duration / duration) * t_arr) ** 2)
-    buf += (0.58 * np.sin(2.0 * np.pi * f1 * t_arr) + 0.34 * np.sin(2.0 * np.pi * f2 * t_arr)) * pulse * 0.14
 
     def mix_wrap(clip: np.ndarray, t_s: float, gain: float) -> None:
         s0 = int(round((t_s % duration) * SR)) % n_tot

@@ -500,44 +500,40 @@ def synth_champion_fanfare(dur: float = 2.6) -> np.ndarray:
 
 
 def synth_documentary_bed(duration: float, race_dur: float, seed: int) -> np.ndarray:
-    """Rhythmic 120 BPM documentary data-race soundtrack: warm sub-bass + muted marimba arpeggio + gentle pulse."""
+    """Airy 120 BPM documentary data-race soundtrack: crisp marimba arpeggio + light upper-mid pluck chords (ZERO sub-bass hum!)."""
     n = int((duration + 0.6) * SR)
-    t = np.linspace(0, duration + 0.6, n, endpoint=False)
     chords = [
-        (73.42, 146.83, 220.00, 261.63, 329.63),  # Dm9
-        (58.27, 116.54, 174.61, 220.00, 293.66),  # Bbmaj7
-        (65.41, 130.81, 196.00, 246.94, 329.63),  # Cmaj7
-        (55.00, 110.00, 164.81, 220.00, 261.63),  # Am7
+        (293.66, 349.23, 440.00, 523.25),  # Dm7 (mid-high airy voicing >= 293 Hz!)
+        (233.08, 293.66, 349.23, 440.00),  # Bbmaj7
+        (261.63, 329.63, 392.00, 493.88),  # Cmaj7
+        (220.00, 261.63, 329.63, 392.00),  # Am7
     ]
     out = np.zeros(n, dtype=np.float64)
     rng = np.random.default_rng(seed + 19)
-
-    # 1) Warm sidechained chord pad + sub-bass
     seg_len = 4.0
-    pulse_env = 0.58 + 0.42 * (np.sin(2 * np.pi * 2.0 * t - math.pi / 2) ** 2)
+
+    # 1) Soft plucked upper-register Rhodes chord accents on bar starts (ZERO continuous sine drone!)
     for ci in range(int(math.ceil(duration / seg_len))):
-        s0 = int(ci * seg_len * SR)
-        s1 = min(n, int((ci + 1) * seg_len * SR))
-        if s0 >= n:
+        t0 = ci * seg_len
+        s0 = int(t0 * SR)
+        cn = min(n - s0, int(1.8 * SR))
+        if cn <= 0:
             break
-        ts = t[s0:s1]
+        ts = np.linspace(0, cn / SR, cn, endpoint=False)
         ch = chords[(ci + seed) % len(chords)]
-        seg = (
-            0.34 * np.sin(2 * np.pi * ch[0] * ts)
-            + 0.22 * np.sin(2 * np.pi * ch[1] * ts)
-            + 0.16 * np.sin(2 * np.pi * ch[2] * ts)
-            + 0.12 * np.sin(2 * np.pi * ch[3] * ts)
-        )
-        fade = np.ones(s1 - s0)
-        fl = min(int(0.10 * SR), (s1 - s0) // 4)
-        fade[:fl] = np.linspace(0, 1, fl)
-        fade[-fl:] = np.linspace(1, 0, fl)
-        out[s0:s1] += seg * pulse_env[s0:s1] * fade * 0.22
+        seg = np.zeros(cn, dtype=np.float64)
+        for ni, nf in enumerate(ch):
+            d_off = ni * 0.025
+            td = np.maximum(0.0, ts - d_off)
+            m = ts >= d_off
+            env = (1.0 - np.exp(-td * 120.0)) * np.exp(-td * 2.1)
+            seg += np.where(m, (0.80 * np.sin(2 * np.pi * nf * td) + 0.20 * np.sin(2 * np.pi * nf * 2.0 * td) * np.exp(-td * 9.0)) * env * 0.055, 0.0)
+        out[s0 : s0 + cn] += seg
 
     # 2) Crisp muted marimba 8th-note data-race arpeggio (0.25s grid = 120 BPM!)
     step = 0.25
     n_steps = int(race_dur / step)
-    arp_idx = [1, 2, 3, 4, 3, 2, 4, 2]
+    arp_idx = [0, 1, 2, 3, 2, 1, 3, 1]
     for si in range(n_steps):
         t0 = si * step
         ch = chords[(int(t0 // seg_len) + seed) % len(chords)]
@@ -546,18 +542,18 @@ def synth_documentary_bed(duration: float, race_dur: float, seed: int) -> np.nda
         mn = int(m_dur * SR)
         tm = np.linspace(0, m_dur, mn, endpoint=False)
         menv = (1.0 - np.exp(-tm * 320.0)) * np.exp(-tm * 18.0)
-        vel = 0.11 if (si % 2 == 0) else 0.068
+        vel = 0.125 if (si % 2 == 0) else 0.075
         clip = (0.78 * np.sin(2 * np.pi * f_note * tm) + 0.22 * np.sin(2 * np.pi * f_note * 2.0 * tm)) * menv * vel
         s0 = int(t0 * SR)
         s1 = min(n, s0 + mn)
         if s0 < n:
             out[s0:s1] += clip[: s1 - s0]
 
-        # Subtle soft kick on beats 0, 2, 4, 6
+        # Crisp light wood-rim pulse on beats 0, 2, 4, 6 (clean mid-frequency, zero low-end rumble!)
         if si % 2 == 0:
-            kn = int(0.11 * SR)
-            tk = np.linspace(0, 0.11, kn, endpoint=False)
-            k_sig = np.sin(2 * np.pi * (120.0 * np.exp(-tk * 38.0) + 46.0) * tk) * np.exp(-tk * 26.0) * 0.18
+            kn = int(0.045 * SR)
+            tk = np.linspace(0, 0.045, kn, endpoint=False)
+            k_sig = np.sin(2 * np.pi * (260.0 * np.exp(-tk * 55.0) + 165.0) * tk) * np.exp(-tk * 58.0) * 0.095
             ks1 = min(n, s0 + kn)
             if s0 < n:
                 out[s0:ks1] += k_sig[: ks1 - s0]
@@ -565,7 +561,7 @@ def synth_documentary_bed(duration: float, race_dur: float, seed: int) -> np.nda
             # Tiny brushed shaker click on off-beats
             hn = int(0.032 * SR)
             th = np.linspace(0, 0.032, hn, endpoint=False)
-            h_sig = rng.normal(0.0, 1.0, hn) * np.exp(-th * 120.0) * 0.032
+            h_sig = rng.normal(0.0, 1.0, hn) * np.exp(-th * 120.0) * 0.034
             hs1 = min(n, s0 + hn)
             if s0 < n:
                 out[s0:hs1] += h_sig[: hs1 - s0]

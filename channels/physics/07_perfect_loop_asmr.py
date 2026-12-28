@@ -140,14 +140,9 @@ def synth_asmr_note(inst: str, freq: float) -> np.ndarray:
 
 
 def mix_seamless_audio(duration: float, inst: str, events: List[Tuple[float, float]]) -> np.ndarray:
-    """Wrap-around circular audio buffer so reverb tails at t=duration seamlessly loop into t=0.0!"""
+    """Wrap-around circular audio buffer so reverb tails seamlessly loop with ZERO continuous bass drone!"""
     n_tot = int(round(duration * SR))
     buf = np.zeros(n_tot, dtype=np.float64)
-    t_arr = np.linspace(0.0, duration, n_tot, endpoint=False)
-    base_f = round(130.81 * duration) / duration
-    fifth_f = round(196.00 * duration) / duration
-    pad_gain = 0.042 if inst != "wood_metal" else 0.022
-    buf += (0.65 * np.sin(2 * np.pi * base_f * t_arr) + 0.35 * np.sin(2 * np.pi * fifth_f * t_arr)) * pad_gain
 
     clip_cache = {}
     for ev_t, freq in events:

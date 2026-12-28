@@ -223,28 +223,34 @@ def synth_reveal_chime() -> np.ndarray:
 
 
 def synth_warm_bed(duration: float, seed: int) -> np.ndarray:
+    """Crisp airy upper-register Rhodes chime bed (>= 220 Hz, ZERO continuous bass hum!)"""
     n = int((duration + 0.5) * SR)
-    t = np.linspace(0, duration + 0.5, n, endpoint=False)
     chords = [
-        (130.81, 196.00, 261.63, 329.63),
-        (110.00, 164.81, 220.00, 261.63),
-        (87.31,  130.81, 174.61, 220.00),
-        (98.00,  146.83, 196.00, 246.94),
+        (261.63, 329.63, 392.00, 493.88),  # Cmaj7
+        (220.00, 261.63, 329.63, 392.00),  # Am7
+        (261.63, 349.23, 440.00, 523.25),  # Fmaj7
+        (246.94, 293.66, 392.00, 493.88),  # G6
     ]
     out = np.zeros(n, dtype=np.float64)
-    for ci in range(int(math.ceil(duration / 4.5))):
-        s0 = int(ci * 4.5 * SR)
-        s1 = min(n, int((ci + 1) * 4.5 * SR))
-        if s0 >= n:
+    bar_len = 2.4
+    for ci in range(int(math.ceil(duration / bar_len))):
+        t0 = ci * bar_len
+        s0 = int(t0 * SR)
+        cn = min(n - s0, int(2.2 * SR))
+        if cn <= 0:
             break
-        ts = t[s0:s1]
+        ts = np.linspace(0, cn / SR, cn, endpoint=False)
         ch = chords[(ci + seed) % len(chords)]
-        seg = sum(w * np.sin(2 * np.pi * f * ts) for w, f in zip((0.36, 0.24, 0.20, 0.14), ch))
-        fade = np.ones(s1 - s0)
-        fl = min(int(0.15 * SR), (s1 - s0) // 4)
-        fade[:fl] = np.linspace(0, 1, fl)
-        fade[-fl:] = np.linspace(1, 0, fl)
-        out[s0:s1] += seg * fade * 0.082
+        seg = np.zeros(cn, dtype=np.float64)
+        for ni, nf in enumerate(ch):
+            d_off = ni * 0.030
+            td = np.maximum(0.0, ts - d_off)
+            m = ts >= d_off
+            tine = 0.22 * np.sin(2 * np.pi * (nf * 2.0) * td) * np.exp(-td * 9.0)
+            body = 0.78 * np.sin(2 * np.pi * nf * td)
+            env = (1.0 - np.exp(-td * 120.0)) * np.exp(-td * 1.85)
+            seg += np.where(m, (body + tine) * env * 0.022, 0.0)
+        out[s0 : s0 + cn] += seg
     return out
 
 
