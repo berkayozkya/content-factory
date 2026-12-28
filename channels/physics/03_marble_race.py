@@ -110,7 +110,7 @@ RACE_PACKS = {
     },
 }
 
-TRACK_L, TRACK_R = 88.0, W - 88.0
+TRACK_L, TRACK_R = 102.0, W - 102.0
 MARBLE_R = 27.0
 FINISH_Y = 21200.0
 
@@ -590,8 +590,9 @@ def main():
         m["rank"] = None
         m["finish_t"] = None
 
-    view_top, view_bot = 300, 1170
-    cam_y, cam_vy = 0.0, 0.0
+    view_top, view_bot = 394, 1274
+    min_cam = -94.0
+    cam_y, cam_vy = min_cam, 0.0
     finished_order = []
     sound_events = []
     sparks = []
@@ -601,7 +602,7 @@ def main():
     podium_cache = None
     podium_key = None
     prev_leader_id = None
-    pill_x, pill_y = (W - 860) // 2, 1190
+    pill_x, pill_y = (W - 860) // 2, 1296
 
     hold_gate = 2.0   # 2.0s locked starting gate hook ("PICK YOUR MARBLE! 3..2..1")!
     gate_frames = int(hold_gate * FPS)
@@ -643,20 +644,20 @@ def main():
                             if m["rank"] == 1:
                                 win_sprite = m["win_fn"]()
                                 win_t = t_sec
-                                celebration = VictoryCelebration(W // 2, 680, seed=ep * 431 + 19)
+                                celebration = VictoryCelebration(W // 2, 775, seed=ep * 431 + 19)
                                 sound_events.append((t_sec, "win", 523.25))
 
-            # Responsive Safe-Zone camera (view_top=300..view_bot=1170): ALWAYS keeps lead marble inside frame!
+            # Responsive Safe-Zone camera (view_top=394..view_bot=1274): ALWAYS keeps lead marble inside frame!
             ys_sorted = sorted((m["y"] for m in marbles), reverse=True)
             lead_y = ys_sorted[0]
             second_y = ys_sorted[1] if len(ys_sorted) > 1 else lead_y
-            max_cam = max(0.0, finish_y - (view_bot - 150.0))  # Keeps finish line cleanly at y=1020 (zero empty void below!)
+            max_cam = max(min_cam, finish_y - (view_bot - 150.0))  # Keeps finish line cleanly at y=1124 (zero empty void below!)
             if finished_order:
                 target_cam = max_cam
             else:
-                # Follow leader tightly (88% weight) centered at screen y=680 so obstacles below & pack above stay visible!
+                # Follow leader tightly (88% weight) centered at screen y=774 so obstacles below & pack above stay visible!
                 focus_y = lead_y * 0.88 + second_y * 0.12
-                target_cam = max(0.0, min(max_cam, focus_y - 680.0))
+                target_cam = max(min_cam, min(max_cam, focus_y - 774.0))
             stiff, damp = 48.0, 14.0
             cam_ay = stiff * (target_cam - cam_y) - damp * cam_vy
             cam_vy += cam_ay * dt
@@ -671,7 +672,7 @@ def main():
                 elif cam_y > max_cam_for_lead:
                     cam_y = max_cam_for_lead
                     cam_vy = min(cam_vy, 0.0)
-            cam_y = max(0.0, min(max_cam, cam_y))
+            cam_y = max(min_cam, min(max_cam, cam_y))
 
             frame = bg_base.copy()
             play = frame.copy()
@@ -754,8 +755,8 @@ def main():
             cv2.line(frame, (int(TRACK_L), view_top), (int(TRACK_R), view_top), tuple(int(c * 0.45) for c in wall_bgr), 2)
             cv2.line(frame, (int(TRACK_L), view_bot), (int(TRACK_R), view_bot), tuple(int(c * 0.45) for c in wall_bgr), 2)
 
-            # Live Vertical Mini-Map Race Progress Bar on left edge (x=48, y=330..1130 -> 100% clear of right UI!)
-            mm_x, mm_y1, mm_y2 = 46, 336, 1132
+            # Live Vertical Mini-Map Race Progress Bar on left edge (x=52, y=424..1244 -> symmetrically centered in left margin!)
+            mm_x, mm_y1, mm_y2 = 52, 424, 1244
             cv2.line(frame, (mm_x, mm_y1), (mm_x, mm_y2), (54, 68, 96), 6, cv2.LINE_AA)
             # Checkered finish tick at bottom of mini-map
             cv2.rectangle(frame, (mm_x - 10, mm_y2 - 3), (mm_x + 10, mm_y2 + 5), (255, 255, 255), -1)
@@ -796,7 +797,7 @@ def main():
                 cv2.line(comp, (int(TRACK_L), gate_y), (int(TRACK_R), gate_y), (68, 80, 255), 14, cv2.LINE_AA)
                 cv2.line(comp, (int(TRACK_L), gate_y), (int(TRACK_R), gate_y), (255, 255, 255), 4, cv2.LINE_AA)
                 cd_num = "3" if t_sec < 0.70 else ("2" if t_sec < 1.35 else "1")
-                stamp_center_banner(comp, theme, "PICK YOUR MARBLE NOW!", f"DROP IN  {cd_num}", (255, 215, 70), cy=735)
+                stamp_center_banner(comp, theme, "PICK YOUR MARBLE NOW!", f"DROP IN  {cd_num}", (255, 215, 70), cy=830)
 
             if finished_order and win_sprite is not None and celebration is not None:
                 w0 = finished_order[0]
@@ -810,8 +811,8 @@ def main():
                     winner_name=w0["name"],
                     accent_rgb=w0["rgb"],
                     ring_bgr=w0["bgr"],
-                    spot_y=680,
-                    banner_y=945,
+                    spot_y=775,
+                    banner_y=1040,
                 )
 
             proc.stdin.write(comp.tobytes())

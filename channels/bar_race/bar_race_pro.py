@@ -47,12 +47,12 @@ for _d in (OUTPUT_DIR, WORK_DIR):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-# Universal Shorts/Reels Safe-Zone (x=54..946, y=130..1422 -> clear of right buttons & bottom captions!)
-SAFE_L, SAFE_R = 54, 946
+# Symmetrically Centered Optical-Balance Safe-Zone (x=104..976 -> cx=540 exact, y=220..1504, clears right icons!)
+SAFE_L, SAFE_R = 104, 976
 SAFE_W = SAFE_R - SAFE_L
-CHART_Y0, CHART_H = 342, 816
-LDR_Y1, LDR_Y2 = 1178, 1310
-CTA_Y1, CTA_Y2 = 1332, 1414
+CHART_Y0, CHART_H = 432, 816
+LDR_Y1, LDR_Y2 = 1268, 1400
+CTA_Y1, CTA_Y2 = 1422, 1504
 
 
 def tr_upper(s: str) -> str:
@@ -408,15 +408,15 @@ def build_static_backdrop_bgr(theme: str, ds_key: str, meta: dict, y_start: int,
 
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        d.rectangle([SAFE_L, 130, SAFE_L + 84, 144], fill=(*crimson, 255))
-        d.line([(SAFE_L, 154), (SAFE_R, 154)], fill=(*ink, 235), width=3)
-        d.text((SAFE_L, 166), f"VERİ ARENASI  //  {src_lbl}", font=font("mono", 20), fill=(*crimson, 255))
+        d.rectangle([SAFE_L, 220, SAFE_L + 84, 234], fill=(*crimson, 255))
+        d.line([(SAFE_L, 244), (SAFE_R, 244)], fill=(*ink, 235), width=3)
+        d.text((SAFE_L, 256), f"VERİ ARENASI  //  {src_lbl}", font=font("mono", 20), fill=(*crimson, 255))
         f_title = fit_font("serif", 58, meta["title"], SAFE_W - 18, min_size=34)
-        d.text((SAFE_L, 200), meta["title"], font=f_title, fill=(*ink, 255))
+        d.text((SAFE_L, 290), meta["title"], font=f_title, fill=(*ink, 255))
         sub_txt = f"{meta['subtitle']}  •  {y_start}–{y_end}"
         f_sub = fit_font("ui_semi", 24, sub_txt, SAFE_W - 18, min_size=17)
-        d.text((SAFE_L, 274), sub_txt, font=f_sub, fill=(*muted, 255))
-        d.line([(SAFE_L, 312), (SAFE_R, 312)], fill=(*ink, 45), width=2)
+        d.text((SAFE_L, 364), sub_txt, font=f_sub, fill=(*muted, 255))
+        d.line([(SAFE_L, 402), (SAFE_R, 402)], fill=(*ink, 45), width=2)
         c.alpha_composite(ov)
 
         # Safe-Zone Leader Card (y=1178..1310)
@@ -437,15 +437,15 @@ def build_static_backdrop_bgr(theme: str, ds_key: str, meta: dict, y_start: int,
         for gy in range(0, H, 60):
             d.line([(0, gy), (W, gy)], fill=(56, 217, 255, 14), width=1)
 
-        d.rectangle([SAFE_L, 130, SAFE_R, 180], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
-        d.text((SAFE_L + 20, 142), f"VERİ TERMİNALİ // {src_lbl}", font=font("mono", 19), fill=(*cyan, 255))
+        d.rectangle([SAFE_L, 220, SAFE_R, 270], fill=(10, 28, 52, 225), outline=(*cyan, 160), width=2)
+        d.text((SAFE_L + 20, 232), f"VERİ TERMİNALİ // {src_lbl}", font=font("mono", 19), fill=(*cyan, 255))
 
         t_up = tr_upper(meta["title"])
         f_tt = fit_font("display", 56, t_up, SAFE_W - 12, min_size=32)
-        d.text((SAFE_L, 194), t_up, font=f_tt, fill=(255, 255, 255, 255))
+        d.text((SAFE_L, 284), t_up, font=f_tt, fill=(255, 255, 255, 255))
         sub_up = f"{tr_upper(meta['subtitle'])}  |  {y_start}–{y_end}"
         f_ts = fit_font("mono", 19, sub_up, SAFE_W - 12, min_size=14)
-        d.text((SAFE_L, 272), sub_up, font=f_ts, fill=(*amber, 235))
+        d.text((SAFE_L, 362), sub_up, font=f_ts, fill=(*amber, 235))
 
         # Subtle guide slots behind moving Terminal lane cards (each entity glides as its own solid card!)
         lane_h = int(row_pitch - 12)
@@ -824,11 +824,11 @@ def main():
     # Compact header-tick & leader-card ROI only (row values blit per-row in exact Z-order!)
     LDR_BOX_X0, LDR_BOX_Y0 = SAFE_L + 104, LDR_Y1
     LDR_BOX_W, LDR_BOX_H = (SAFE_R - LDR_BOX_X0) + 4, (LDR_Y2 - LDR_Y1) + 4
-    TICK_X0, TICK_Y0 = SAFE_L, 314
+    TICK_X0, TICK_Y0 = SAFE_L, 404
     TICK_W, TICK_H = SAFE_W + 40, 28
 
-    left_x = 240 if theme == "vox" else 234
-    max_w = 486 if theme == "vox" else 472
+    left_x = 290 if theme == "vox" else 284
+    max_w = 468 if theme == "vox" else 454
 
     # Track smooth vertical velocity for subtle silky spring glide (Flourish / DataIsBeautiful feel!)
     row_vel = {ci: 0.0 for ci in range(len(iso3_list))}
@@ -887,7 +887,7 @@ def main():
 
             # 1) Unobscured Top-Right Live Year Pill + Subtle Watermark + Vox Gridlines
             if theme == "vox":
-                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 158, 158)
+                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 158, 248)
                 _blit_premul(frame, yr_wm_cache[cur_yr], SAFE_R - 308, CHART_Y0 + CHART_H - 168)
                 tick_ov = Image.new("RGBA", (TICK_W, TICK_H), (0, 0, 0, 0))
                 tkd = ImageDraw.Draw(tick_ov)
@@ -897,7 +897,7 @@ def main():
                     draw_centered_text(tkd, gx - TICK_X0, 2, fmt_tick(smooth_scale * frac_g, meta), f_tick, (108, 104, 98, 255))
                 _blit_sparse_rgba(frame, tick_ov, TICK_X0, TICK_Y0)
             else:
-                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 184, 135)
+                _blit_premul(frame, yr_pill_cache[cur_yr], SAFE_R - 184, 225)
 
             tot_top8 = float(np.sum(vals[order[:top_k]])) + 1e-6
 
@@ -930,8 +930,8 @@ def main():
                     vspr, vw, vh = get_dyn_sprite(val_str, f_val_vox, "vox_v", val_col)
                     lspr, lw, lh = label_sprites[ci]
 
-                    # Tight cream backing card ONLY wrapping this row's label + bar + value (never erases right-hand watermark!)
-                    card_x1 = max(SAFE_L - 4, left_x - 24 - lw)
+                    # Crisp cream backing card anchored at SAFE_L so overtaking rows cleanly mask labels sliding behind!
+                    card_x1 = SAFE_L
                     card_x2 = min(SAFE_R, left_x + bw + 24 + vw)
                     draw_rounded_bar_bgr(frame, card_x1, y1 - 4, card_x2, y2 + 4, 14, (235, 243, 247), (218, 224, 230), 1)
 

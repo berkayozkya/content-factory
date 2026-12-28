@@ -44,9 +44,9 @@ from physics_core import (
     write_wav_and_mux,
 )
 
-CX, CY = W // 2, 775
+CX, CY = W // 2, 855
 R_INNER = 96.0
-R_OUTER = 446.0
+R_OUTER = 434.0
 RING_GAP = 4.6
 BALL_R = 13.0
 GRAVITY = 1040.0
@@ -305,13 +305,13 @@ def simulate_step(
                             sp = vfx_rng.uniform(140, 420)
                             sparks.append([ix, iy, math.cos(a_s) * sp, math.sin(a_s) * sp, 0.30, 0.30, col_b])
     else:
-        # Escaped all rings -> bounce freely inside Safe-Zone screen walls during victory hold!
-        if ball["x"] < 75 or ball["x"] > W - 75:
+        # Escaped all rings -> bounce freely inside symmetric Safe-Zone walls during victory hold!
+        if ball["x"] < 102 or ball["x"] > W - 102:
             ball["vx"] = -ball["vx"]
-            ball["x"] = max(75.0, min(W - 75.0, ball["x"]))
-        if ball["y"] < 340 or ball["y"] > 1340:
+            ball["x"] = max(102.0, min(W - 102.0, ball["x"]))
+        if ball["y"] < 410 or ball["y"] > 1380:
             ball["vy"] = -ball["vy"]
-            ball["y"] = max(340.0, min(1340.0, ball["y"]))
+            ball["y"] = max(410.0, min(1380.0, ball["y"]))
 
 
 def dry_run_escape_stats(seed: int, n_rings: int, pattern: str, theme: str, max_sec: float = 55.0) -> Tuple[Optional[float], int]:
@@ -435,7 +435,7 @@ def main():
                 simulate_step(ball, vortex, t_sec, sub_dt, rng, sound_events, sparks, shockwaves, vfx_rng, stats)
                 if escape_t is None and stats["broken"] >= n_rings:
                     escape_t = t_sec
-                    celebration = VictoryCelebration(CX, 720, seed=ep * 613 + 7)
+                    celebration = VictoryCelebration(CX, 800, seed=ep * 613 + 7)
                     win_sprite = make_escape_trophy_sprite(n_rings, escape_t, accent_rgb, radius=114)
                     stats["shake"] = 18.0
 
@@ -557,7 +557,7 @@ def main():
                     pill_cache = (pb * pa, 1.0 - pa)
                 ph_i, pw_i = pill_cache[0].shape[:2]
                 px0 = CX - pw_i // 2
-                py0 = 1208
+                py0 = 1310
                 roi_p = frame[py0 : py0 + ph_i, px0 : px0 + pw_i]
                 frame[py0 : py0 + ph_i, px0 : px0 + pw_i] = (roi_p.astype(np.float32) * pill_cache[1] + pill_cache[0]).astype(np.uint8)
             elif celebration is not None and win_sprite is not None:
@@ -571,8 +571,8 @@ def main():
                     winner_name="ESCAPED",
                     accent_rgb=accent_rgb,
                     ring_bgr=ring_bgr,
-                    spot_y=690,
-                    banner_y=975,
+                    spot_y=790,
+                    banner_y=1075,
                     eyebrow_prefix="",
                     headline_override=f"ESCAPED IN {escape_t:.1f}s!",
                 )

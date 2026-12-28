@@ -101,9 +101,9 @@ MODE_META: Dict[str, dict] = {
     },
 }
 
-# Expansive Safe-Zone Kinetic Field (x=108..914, y=296..1320 -> huge crisp canvas, clear of Shorts/Reels/TikTok UI!)
-GRID_X1, GRID_X2 = 108, 914   # 806px wide; row numbers sit at x=78, right margin clears right UI stack!
-GRID_Y1, GRID_Y2 = 296, 1320  # 1,024px tall; col letters at y=268, sleek CTA pill at y=1346..1416!
+# Symmetrically Centered Kinetic Field (x=137..943 -> GRID_CX=540 exact, y=392..1416 -> optically centered!)
+GRID_X1, GRID_X2 = 137, 943   # 806px wide; row numbers at x=109, right border x=951 clears right UI stack!
+GRID_Y1, GRID_Y2 = 392, 1416  # 1,024px tall; col letters at y=361, sleek CTA pill at y=1442..1510!
 GRID_CX = (GRID_X1 + GRID_X2) // 2
 
 
@@ -116,12 +116,12 @@ def build_static_hud(mode_cfg: dict, cols: int, rows: int, cell_w: float, cell_h
     f1_sz = 56
     while f1_sz > 34 and d.textbbox((0, 0), mode_cfg["hook_l1"], font=font("display", f1_sz))[2] > 840:
         f1_sz -= 2
-    draw_centered_text(d, GRID_CX, 138, mode_cfg["hook_l1"], font("display", f1_sz), (255, 255, 255, 255))
+    draw_centered_text(d, GRID_CX, 228, mode_cfg["hook_l1"], font("display", f1_sz), (255, 255, 255, 255))
 
     f2_sz = 27
     while f2_sz > 18 and d.textbbox((0, 0), mode_cfg["hook_l2"], font=font("ui_bold", f2_sz))[2] > 840:
         f2_sz -= 2
-    draw_centered_text(d, GRID_CX, 208, mode_cfg["hook_l2"], font("ui_bold", f2_sz), (*accent_rgb, 255))
+    draw_centered_text(d, GRID_CX, 298, mode_cfg["hook_l2"], font("ui_bold", f2_sz), (*accent_rgb, 255))
 
     # Subtle dark glass arena backing behind the 192-221 shapes
     d.rounded_rectangle(
@@ -141,7 +141,7 @@ def build_static_hud(mode_cfg: dict, cols: int, rows: int, cell_w: float, cell_h
 
     # Static timeless CTA pill (ZERO timer, ZERO progress bar -> viewer never notices loop restart!)
     bx1, bx2 = GRID_X1 - 8, GRID_X2 + 8
-    by1, by2 = 1344, 1412
+    by1, by2 = 1442, 1510
     d.rounded_rectangle([bx1, by1, bx2, by2], radius=34, fill=(14, 22, 38, 232), outline=(*accent_rgb, 230), width=2)
     draw_centered_text(d, GRID_CX, by1 + 20, "FOUND IT? COMMENT THE COORDINATE!", font("ui_bold", 25), (255, 255, 255, 255))
 

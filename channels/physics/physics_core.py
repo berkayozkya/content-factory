@@ -143,70 +143,77 @@ def build_theme_hud_overlay(
             d.line([(x, y), (x, y + sy * L)], fill=(*lime, 225), width=4)
 
         if show_eyebrow and eyebrow:
-            draw_centered_text(d, W // 2, 138, f"[ {eyebrow.upper()} ]", font("mono", 22), (*lime, 240))
-            t1_y, t2_y = 172, 260
+            draw_centered_text(d, W // 2, 226, f"[ {eyebrow.upper()} ]", font("mono", 22), (*lime, 240))
+            t1_y, t2_y = 260, 348
         else:
-            t1_y, t2_y = 148, 248
+            t1_y, t2_y = 244, 344
 
         draw_centered_text(d, W // 2, t1_y, title_l1.upper(), font("condensed", 96 if not show_eyebrow else 88), (255, 255, 255, 255))
         draw_centered_text(d, W // 2, t2_y, title_l2.upper(), font("mono", 25 if not show_eyebrow else 22), (*cyan, 245))
 
         if show_telemetry:
-            d.rectangle([72, 1205, W - 72, 1345], fill=(8, 18, 16, 215), outline=(*lime, 190), width=2)
-            d.rectangle([72, 1205, 86, 1345], fill=(*lime, 255))
-            d.line([(395, 1228), (395, 1324)], fill=(*lime, 65), width=2)
-            d.line([(695, 1228), (695, 1324)], fill=(*lime, 65), width=2)
-            draw_centered_text(d, W // 2, 1362, f"{footer_cta.upper()} >>", font("mono", 22), (*lime, 225))
+            d.rectangle([102, 1300, W - 102, 1440], fill=(8, 18, 16, 215), outline=(*lime, 190), width=2)
+            d.rectangle([102, 1300, 116, 1440], fill=(*lime, 255))
+            d.line([(394, 1322), (394, 1418)], fill=(*lime, 65), width=2)
+            d.line([(686, 1322), (686, 1418)], fill=(*lime, 65), width=2)
+            draw_centered_text(d, W // 2, 1458, f"{footer_cta.upper()} >>", font("mono", 22), (*lime, 225))
         else:
-            # High-impact cyber CTA bar elevated cleanly into Universal Safe Zone (above Shorts/Reels UI!)
+            # Symmetrically centered cyber CTA bar (x=102..978, y=1394..1466 -> clears right buttons & bottom caption!)
             cta_txt = f">>  {footer_cta.upper()}  <<"
-            f_cta = font("mono", 24)
+            f_sz = 24
+            while f_sz > 16 and (d.textbbox((0, 0), cta_txt, font=font("mono", f_sz))[2]) > 790:
+                f_sz -= 2
+            f_cta = font("mono", f_sz)
             bb = d.textbbox((0, 0), cta_txt, font=f_cta)
             tw = bb[2] - bb[0]
-            bx1 = max(68, W // 2 - tw // 2 - 38)
-            bx2 = min(W - 68, W // 2 + tw // 2 + 38)
-            by1, by2 = 1284, 1356
+            bx1 = max(102, W // 2 - tw // 2 - 38)
+            bx2 = min(W - 102, W // 2 + tw // 2 + 38)
+            by1, by2 = 1394, 1466
             d.rectangle([bx1, by1, bx2, by2], fill=(10, 26, 22, 232), outline=(*lime, 235), width=3)
             d.rectangle([bx1, by1, bx1 + 10, by2], fill=(*lime, 255))
             d.rectangle([bx2 - 10, by1, bx2, by2], fill=(*lime, 255))
-            draw_centered_text(d, W // 2, by1 + 22, cta_txt, f_cta, (*lime, 255))
+            draw_centered_text(d, W // 2, by1 + (by2 - by1 - f_sz) // 2 - 1, cta_txt, f_cta, (*lime, 255))
     else:
         if show_eyebrow and eyebrow:
-            y_after = draw_eyebrow_pill(canvas, W // 2, 136, eyebrow, PALETTE["cyan"])
+            y_after = draw_eyebrow_pill(canvas, W // 2, 226, eyebrow, PALETTE["cyan"])
             t1_y, t2_y = y_after + 12, y_after + 76
         else:
-            t1_y, t2_y = 148, 224
+            t1_y, t2_y = 244, 320
 
         d = ImageDraw.Draw(canvas)
         f1_sz = 68 if not show_eyebrow else 60
-        while f1_sz > 36 and (d.textbbox((0, 0), title_l1, font=font("display", f1_sz))[2]) > W - 130:
+        while f1_sz > 36 and (d.textbbox((0, 0), title_l1, font=font("display", f1_sz))[2]) > W - 200:
             f1_sz -= 4
         f2_sz = 50 if not show_eyebrow else 48
-        while f2_sz > 30 and (d.textbbox((0, 0), title_l2, font=font("display", f2_sz))[2]) > W - 130:
+        while f2_sz > 28 and (d.textbbox((0, 0), title_l2, font=font("display", f2_sz))[2]) > W - 200:
             f2_sz -= 4
         draw_centered_text(d, W // 2, t1_y, title_l1, font("display", f1_sz), (*PALETTE["text_primary"], 255))
         draw_centered_text(d, W // 2, t2_y, title_l2, font("display", f2_sz), (*PALETTE["cyan"], 255))
 
         if show_telemetry:
-            draw_glass_card(canvas, (72, 1200, W - 72, 1348), radius=26, accent_rgb=PALETTE["cyan"])
+            draw_glass_card(canvas, (102, 1296, W - 102, 1444), radius=26, accent_rgb=PALETTE["cyan"])
             ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
-            od.line([(390, 1226), (390, 1326)], fill=(255, 255, 255, 34), width=2)
-            od.line([(690, 1226), (690, 1326)], fill=(255, 255, 255, 34), width=2)
-            draw_centered_text(od, W // 2, 1364, footer_cta, font("ui_semi", 24), (*PALETTE["text_muted"], 235))
+            od.line([(394, 1322), (394, 1422)], fill=(255, 255, 255, 34), width=2)
+            od.line([(686, 1322), (686, 1422)], fill=(255, 255, 255, 34), width=2)
+            draw_centered_text(od, W // 2, 1460, footer_cta, font("ui_semi", 24), (*PALETTE["text_muted"], 235))
             canvas.alpha_composite(ov)
         else:
-            # Sleek luminous glass CTA pill cleanly inside Universal Safe Zone (above Shorts/Reels UI!)
-            f_cta = font("ui_bold", 26)
-            tmp_bb = d.textbbox((0, 0), footer_cta.upper(), font=f_cta)
+            # Symmetrically centered glass CTA pill (x=102..978, y=1394..1468 -> clears right buttons & bottom caption!)
+            cta_up = footer_cta.upper()
+            f_sz = 26
+            while f_sz > 16 and (d.textbbox((0, 0), cta_up, font=font("ui_bold", f_sz))[2]) > 784:
+                f_sz -= 2
+            f_cta = font("ui_bold", f_sz)
+            tmp_bb = d.textbbox((0, 0), cta_up, font=f_cta)
             tw = tmp_bb[2] - tmp_bb[0]
-            bx1 = max(68, W // 2 - tw // 2 - 44)
-            bx2 = min(W - 68, W // 2 + tw // 2 + 44)
-            by1, by2 = 1284, 1358
+            bx1 = max(102, W // 2 - tw // 2 - 44)
+            bx2 = min(W - 102, W // 2 + tw // 2 + 44)
+            by1, by2 = 1394, 1468
             draw_glass_card(canvas, (bx1, by1, bx2, by2), radius=37, fill_rgb=(16, 26, 48), fill_alpha=228, accent_rgb=PALETTE["cyan"])
             ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
-            draw_centered_text(od, W // 2, by1 + 22, footer_cta.upper(), f_cta, (*PALETTE["text_primary"], 255))
+            draw_centered_text(od, W // 2, by1 + (by2 - by1 - f_sz) // 2 - 2, cta_up, f_cta, (*PALETTE["text_primary"], 255))
             canvas.alpha_composite(ov)
 
     arr = np.asarray(canvas, dtype=np.float32)
@@ -222,11 +229,11 @@ def stamp_telemetry_3col(
 ) -> None:
     """
     Renders razor-sharp Google Fonts (JetBrains Mono / Bebas Neue) 3-column live numbers directly into
-    the bottom telemetry card crop (only 936x180 px -> <0.6ms/frame, zero cv2.putText!).
+    the bottom telemetry card crop (876x140 px -> <0.6ms/frame, zero cv2.putText!).
     Colors passed as RGB tuples.
     """
-    y1, y2 = 1205, 1345
-    x1, x2 = 72, W - 72
+    y1, y2 = 1300, 1440
+    x1, x2 = 102, W - 102
     roi_rgb = frame_bgr[y1:y2, x1:x2, ::-1]
     pil = Image.fromarray(roi_rgb).convert("RGBA")
     ov = Image.new("RGBA", pil.size, (0, 0, 0, 0))
@@ -237,7 +244,7 @@ def stamp_telemetry_3col(
     val_font = font("condensed", 56) if is_cyber else font("mono", 42)
     lbl_font = font("mono", 18) if is_cyber else font("mono", 19)
 
-    centers = [170, 468, 766]
+    centers = [146, 438, 730]
     for xc, (lbl, val, vrgb) in zip(centers, [col1, col2, col3]):
         draw_centered_text(d, xc, 18 if is_cyber else 20, lbl, lbl_font, lbl_col)
         draw_centered_text(d, xc, 52 if is_cyber else 58, val, val_font, (*vrgb, 255))

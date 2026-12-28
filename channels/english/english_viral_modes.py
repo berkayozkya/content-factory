@@ -285,9 +285,9 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
     peak = float(np.max(np.abs(master))) + 1e-9
     master_i16 = np.clip((master / peak) * 0.90 * 32767.0, -32768, 32767).astype(np.int16)
 
-    # Pure Crisp iOS Light Mode Backdrop (Universal Safe Zone x=64..924, y=138..1394!)
+    # Pure Crisp iOS Light Mode Backdrop (Symmetrically Centered x=110..970 -> cx=540 exact, y=238..1486!)
     bg = make_paper_canvas((244, 246, 250), grain=1.0, seed=ep * 29)
-    card_x, card_w = 64, 860
+    card_x, card_w = 110, 860
     cx = card_x + card_w // 2
     ink = (22, 24, 30)
     terra = (212, 62, 42)
@@ -297,29 +297,29 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
     ov0 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d0 = ImageDraw.Draw(ov0)
 
-    # Top Safe-Zone Hook Pill (y=138..210)
-    d0.rounded_rectangle([card_x, 138, card_x + card_w, 210], radius=22, fill=(*terra, 252))
+    # Top Safe-Zone Hook Pill (y=238..310)
+    d0.rounded_rectangle([card_x, 238, card_x + card_w, 310], radius=22, fill=(*terra, 252))
     f_hk = _fit_cell(d0, hook_title, "display", 35, card_w - 40, min_sz=22)
-    _draw_centered_box_text(d0, cx, 174, hook_title, f_hk, (255, 255, 255, 255))
+    _draw_centered_box_text(d0, cx, 274, hook_title, f_hk, (255, 255, 255, 255))
 
-    # Crisp White iOS Light Mode Chat Frame (y=224..1286)
-    d0.rounded_rectangle([card_x, 224, card_x + card_w, 1286], radius=30, fill=(255, 255, 255, 255), outline=(212, 216, 226, 255), width=3)
-    d0.rounded_rectangle([card_x + 2, 226, card_x + card_w - 2, 298], radius=28, fill=(246, 247, 250, 255))
-    d0.rectangle([card_x + 2, 270, card_x + card_w - 2, 298], fill=(246, 247, 250, 255))
-    d0.line([(card_x + 4, 298), (card_x + card_w - 4, 298)], fill=(224, 226, 232, 255), width=2)
-    d0.text((card_x + 24, 248), "< Mesajlar", font=font("ui_bold", 22), fill=(*imsg_blue, 255))
-    draw_centered_text(d0, cx, 236, "Native Friend", font("ui_bold", 24), (*ink, 255))
-    d0.ellipse([cx - 56, 269, cx - 44, 281], fill=(42, 198, 92, 255))
-    d0.text((cx - 38, 265), "Çevrimiçi", font=font("ui_semi", 17), fill=(96, 104, 118, 255))
+    # Crisp White iOS Light Mode Chat Frame (y=324..1386)
+    d0.rounded_rectangle([card_x, 324, card_x + card_w, 1386], radius=30, fill=(255, 255, 255, 255), outline=(212, 216, 226, 255), width=3)
+    d0.rounded_rectangle([card_x + 2, 326, card_x + card_w - 2, 398], radius=28, fill=(246, 247, 250, 255))
+    d0.rectangle([card_x + 2, 370, card_x + card_w - 2, 398], fill=(246, 247, 250, 255))
+    d0.line([(card_x + 4, 398), (card_x + card_w - 4, 398)], fill=(224, 226, 232, 255), width=2)
+    d0.text((card_x + 24, 348), "< Mesajlar", font=font("ui_bold", 22), fill=(*imsg_blue, 255))
+    draw_centered_text(d0, cx, 336, "Native Friend", font("ui_bold", 24), (*ink, 255))
+    d0.ellipse([cx - 56, 369, cx - 44, 381], fill=(42, 198, 92, 255))
+    d0.text((cx - 38, 365), "Çevrimiçi", font=font("ui_semi", 17), fill=(96, 104, 118, 255))
     f_tg = _fit_cell(d0, cat_tag, "mono", 15, 196, min_sz=11)
     tbb = d0.textbbox((0, 0), cat_tag, font=f_tg)
     tw_tag = (tbb[2] - tbb[0]) + 22
-    d0.rounded_rectangle([card_x + card_w - tw_tag - 18, 244, card_x + card_w - 18, 276], radius=14, fill=(232, 238, 250, 255))
-    _draw_centered_box_text(d0, card_x + card_w - 18 - tw_tag // 2, 260, cat_tag, f_tg, (*imsg_blue, 255))
+    d0.rounded_rectangle([card_x + card_w - tw_tag - 18, 344, card_x + card_w - 18, 376], radius=14, fill=(232, 238, 250, 255))
+    _draw_centered_box_text(d0, card_x + card_w - 18 - tw_tag // 2, 360, cat_tag, f_tg, (*imsg_blue, 255))
 
-    # Bottom CTA pill (y=1308..1386)
-    d0.rounded_rectangle([card_x, 1308, card_x + card_w, 1386], radius=39, fill=(*ink, 248))
-    _draw_centered_box_text(d0, cx, 1347, "KAÇ TANESİNİ BİLİYORDUN? YORUMA YAZ + KAYDET!", font("ui_bold", 21), (255, 220, 72, 255))
+    # Bottom CTA pill (y=1408..1486)
+    d0.rounded_rectangle([card_x, 1408, card_x + card_w, 1486], radius=39, fill=(*ink, 248))
+    _draw_centered_box_text(d0, cx, 1447, "KAÇ TANESİNİ BİLİYORDUN? YORUMA YAZ + KAYDET!", font("ui_bold", 21), (255, 220, 72, 255))
     bg.alpha_composite(ov0)
 
     bg_bgr = np.asarray(bg.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
@@ -329,7 +329,7 @@ def render_imessage_mode(ep: int, voice_key: str) -> Path:
     # Pre-render 4 stacked TR + EN bubble sprites + 12 typing-bounce loop frames as premultiplied NumPy sprites!
     bubble_layers = []
     for i, pr in enumerate(pairs):
-        y_base = 316 + i * 240
+        y_base = 416 + i * 240
         it = pr["item"]
 
         # Left incoming bubble (TR light gray + circular TR flag)
@@ -462,22 +462,22 @@ def render_cheatsheet_mode(ep: int) -> Path:
     lvl_rgb = LEVEL_COLORS.get(lvl, (212, 46, 48))
     duration = 6.0
     n_frames = int(round(duration * FPS))
-    card_x, card_w = 64, 860
+    card_x, card_w = 110, 860
     cx = card_x + card_w // 2
 
     bg = make_paper_canvas((248, 245, 238), grain=1.2, seed=ep * 13)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
 
-    # Notebook sheet frame cleanly expanded inside Safe Zone (x=76..924, y=140..1274)
+    # Notebook sheet frame symmetrically centered (x=122..970, y=240..1374 -> cx=540!)
     sheet_x1, sheet_x2 = card_x + 12, card_x + card_w
-    d.rounded_rectangle([sheet_x1 + 6, 146, sheet_x2 + 6, 1280], radius=22, fill=(24, 28, 36, 26))
-    d.rounded_rectangle([sheet_x1, 140, sheet_x2, 1274], radius=22, fill=(255, 255, 255, 255), outline=(202, 198, 188, 255), width=3)
+    d.rounded_rectangle([sheet_x1 + 6, 246, sheet_x2 + 6, 1380], radius=22, fill=(24, 28, 36, 26))
+    d.rounded_rectangle([sheet_x1, 240, sheet_x2, 1374], radius=22, fill=(255, 255, 255, 255), outline=(202, 198, 188, 255), width=3)
 
     # Authentic pinkish-red margin line + 13 brushed metallic spiral binding rings
-    d.line([(sheet_x1 + 36, 143), (sheet_x1 + 36, 1271)], fill=(236, 165, 165, 155), width=2)
+    d.line([(sheet_x1 + 36, 243), (sheet_x1 + 36, 1371)], fill=(236, 165, 165, 155), width=2)
     for ri_sp in range(13):
-        ry_sp = 186 + ri_sp * 86
+        ry_sp = 286 + ri_sp * 86
         d.ellipse([sheet_x1 + 10, ry_sp - 9, sheet_x1 + 28, ry_sp + 9], fill=(224, 220, 212, 255), outline=(175, 170, 162, 255), width=2)
         d.rounded_rectangle([card_x - 10, ry_sp - 7, sheet_x1 + 22, ry_sp + 5], radius=6, fill=(104, 112, 126, 255), outline=(66, 72, 84, 255), width=2)
         d.line([(card_x - 4, ry_sp - 3), (sheet_x1 + 16, ry_sp - 3)], fill=(228, 234, 244, 240), width=2)
@@ -485,25 +485,25 @@ def render_cheatsheet_mode(ep: int) -> Path:
     content_x1 = sheet_x1 + 46
     content_x2 = sheet_x2 - 18
     lvl_w = 104 if len(lvl) <= 2 else 148
-    d.rounded_rectangle([content_x1, 158, content_x1 + lvl_w, 210], radius=14, fill=(*lvl_rgb, 255))
-    _draw_centered_box_text(d, content_x1 + lvl_w // 2, 184, lvl, font("display", 26 if len(lvl) <= 2 else 22), (255, 255, 255, 255))
+    d.rounded_rectangle([content_x1, 258, content_x1 + lvl_w, 310], radius=14, fill=(*lvl_rgb, 255))
+    _draw_centered_box_text(d, content_x1 + lvl_w // 2, 284, lvl, font("display", 26 if len(lvl) <= 2 else 22), (255, 255, 255, 255))
 
     title_x1 = content_x1 + lvl_w + 14
     title_cx = (title_x1 + content_x2) // 2
     f_hdr = _fit_cell(d, sheet_title, "display", 32, (content_x2 - title_x1) - 10, min_sz=20)
-    _draw_centered_box_text(d, title_cx, 184, sheet_title, f_hdr, (28, 32, 40, 255))
+    _draw_centered_box_text(d, title_cx, 284, sheet_title, f_hdr, (28, 32, 40, 255))
 
-    d.line([(content_x1, 224), (content_x2, 224)], fill=(214, 48, 48, 235), width=3)
+    d.line([(content_x1, 324), (content_x2, 324)], fill=(214, 48, 48, 235), width=3)
 
-    # 3 Color-Coded Column Headers (y=238..288)
+    # 3 Color-Coded Column Headers (y=338..388)
     col_x = [content_x1, content_x1 + 262, content_x1 + 530, content_x2]
     hdrs = [("İNGİLİZCESİ", (22, 138, 76)), ("TÜRKÇESİ", (208, 42, 46)), ("OKUNUŞU", (32, 98, 212))]
     for ci, (htxt, hcol) in enumerate(hdrs):
-        d.rounded_rectangle([col_x[ci] + 4, 238, col_x[ci + 1] - 4, 288], radius=12, fill=(*hcol, 248))
-        _draw_centered_box_text(d, (col_x[ci] + col_x[ci + 1]) // 2, 263, htxt, font("ui_bold", 21), (255, 255, 255, 255))
+        d.rounded_rectangle([col_x[ci] + 4, 338, col_x[ci + 1] - 4, 388], radius=12, fill=(*hcol, 248))
+        _draw_centered_box_text(d, (col_x[ci] + col_x[ci + 1]) // 2, 363, htxt, font("ui_bold", 21), (255, 255, 255, 255))
 
-    # 10 Crisp Lined Notebook Rows (y=302..1252 -> 95px per row!)
-    row_y0, row_pitch = 302, 95
+    # 10 Crisp Lined Notebook Rows (y=402..1352 -> 95px per row!)
+    row_y0, row_pitch = 402, 95
     for ri, (en_t, tr_t, ph_t) in enumerate(rows):
         ry = row_y0 + ri * row_pitch
         if ri % 2 == 1:
@@ -517,9 +517,9 @@ def render_cheatsheet_mode(ep: int) -> Path:
             fv = _fit_cell(d, vt, fkey, 24 if ci < 2 else 19, cw_c, min_sz=12)
             _draw_centered_box_text(d, (col_x[ci] + col_x[ci + 1]) // 2, ry + 44, vt, fv, (*vc, 255))
 
-    # Bottom Save-Bait Pill inside Safe Zone (y=1304..1384, ZERO progress bar!)
-    d.rounded_rectangle([card_x, 1304, card_x + card_w, 1384], radius=40, fill=(22, 138, 76, 252))
-    _draw_centered_box_text(d, cx, 1344, "DURDUR & KAYDET!  LAZIM OLUR — KAÇINI BİLİYORSUN?", font("ui_bold", 22), (255, 255, 255, 255))
+    # Bottom Save-Bait Pill inside Safe Zone (y=1404..1484, ZERO progress bar!)
+    d.rounded_rectangle([card_x, 1404, card_x + card_w, 1484], radius=40, fill=(22, 138, 76, 252))
+    _draw_centered_box_text(d, cx, 1444, "DURDUR & KAYDET!  LAZIM OLUR — KAÇINI BİLİYORSUN?", font("ui_bold", 22), (255, 255, 255, 255))
     bg.alpha_composite(ov)
 
     base_bgr = np.asarray(bg.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()

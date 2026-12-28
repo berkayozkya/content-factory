@@ -119,18 +119,18 @@ def build_live_legend_strip(
     n_items = len(canonical_order)
     if n_items <= 12:
         n_cols, n_rows = 6, 2
-        bw, bh = 936, 126
-        f_nm = font("ui_bold", 15)
-        icon_sz = 28
+        bw, bh = 876, 126
+        f_nm = font("ui_bold", 14)
+        icon_sz = 26
         row_ys = [22, 74]
-        pad_x = 16
+        pad_x = 12
     else:
         n_cols, n_rows = 4, 4
-        bw, bh = 936, 178
-        f_nm = font("ui_bold", 19)
-        icon_sz = 30
+        bw, bh = 876, 178
+        f_nm = font("ui_bold", 18)
+        icon_sz = 28
         row_ys = [18, 57, 96, 135]
-        pad_x = 22
+        pad_x = 18
 
     im = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
     if theme == "cyber":
@@ -201,7 +201,7 @@ def main():
     has_legend = len(pack["fighters"]) <= 16
     is_mega = len(pack["fighters"]) > 16
     is_16_grid = len(pack["fighters"]) > 12 and not is_mega
-    cx, cy = W // 2, (715 if is_mega else (675 if is_16_grid else 715))
+    cx, cy = W // 2, (815 if is_mega else (775 if is_16_grid else 815))
 
     bg_base = build_theme_backdrop(theme, seed=seed)
     hud_bgr, hud_a = build_theme_hud_overlay(
@@ -234,7 +234,7 @@ def main():
     n_f = len(fighters_spec)
     ball_r = 20 if is_mega else (43 if not is_16_grid else 38)
     arena_r = 372.0 if is_mega else (350.0 if is_16_grid else 365.0)
-    mini_icons = {f[0]: make_mini_icon_pil(pack_key, f, size=30 if is_16_grid else 28) for f in canonical_order} if has_legend else {}
+    mini_icons = {f[0]: make_mini_icon_pil(pack_key, f, size=28 if is_16_grid else 26) for f in canonical_order} if has_legend else {}
     sq_half = 415.0
     saw_r = 76.0
 
@@ -310,8 +310,8 @@ def main():
     melody = MELODIES[ep % len(MELODIES)]
     legend_cache = None
     legend_alive_key = None
-    leg_x1 = (W - 936) // 2
-    leg_y1 = 1074 if is_16_grid else 1130
+    leg_x1 = (W - 876) // 2
+    leg_y1 = 1192 if is_16_grid else 1244
 
     raw_mp4 = WORK_DIR / f"br_{pack_key}_{arena_mode}_{theme}_ep{ep}_raw.mp4"
     proc = open_nvenc_pipe(raw_mp4)
@@ -607,7 +607,7 @@ def main():
                     winner = alive_list[0]
                     winner_time = t_sec
                     win_sprite = make_fighter_sprite(pack_key, winner["spec"], 124)
-                    wy_spot = 640 if is_16_grid else 680
+                    wy_spot = 740 if is_16_grid else 780
                     celebration = VictoryCelebration(cx, wy_spot, seed=ep * 997 + 13)
                     sound_events.append((t_sec, "win", 523.25))
                     shake = 26.0
@@ -765,7 +765,7 @@ def main():
                     fp_arr = np.asarray(fp_im, dtype=np.float32)
                     fp_a = fp_arr[:, :, 3:4] / 255.0
                     final_pill_cache = (fp_arr[:, :, [2, 1, 0]] * fp_a, 1.0 - fp_a)
-                fx0, fy0 = (W - 780) // 2, 282
+                fx0, fy0 = (W - 780) // 2, 382
                 roi_f = comp[fy0 : fy0 + 62, fx0 : fx0 + 780]
                 comp[fy0 : fy0 + 62, fx0 : fx0 + 780] = (roi_f.astype(np.float32) * final_pill_cache[1] + final_pill_cache[0]).astype(np.uint8)
 
@@ -791,7 +791,7 @@ def main():
                     tk_arr = np.asarray(tk_im, dtype=np.float32)
                     tk_a = tk_arr[:, :, 3:4] / 255.0
                     ticker_cache = (tk_arr[:, :, [2, 1, 0]] * tk_a, 1.0 - tk_a)
-                tx0, ty0 = (W - 860) // 2, 1152
+                tx0, ty0 = (W - 860) // 2, 1262
                 roi_t = comp[ty0 : ty0 + 108, tx0 : tx0 + 860]
                 comp[ty0 : ty0 + 108, tx0 : tx0 + 860] = (roi_t.astype(np.float32) * ticker_cache[1] + ticker_cache[0]).astype(np.uint8)
 
@@ -810,7 +810,7 @@ def main():
 
             # Epic winner spotlight, fireworks, confetti, golden crown & banner!
             if winner is not None and win_sprite is not None and celebration is not None:
-                wy_spot = 640 if is_16_grid else 680
+                wy_spot = 740 if is_16_grid else 780
                 celebration.update_and_draw(
                     comp=comp,
                     wt=max(0.0, t_sec - (winner_time or t_sec)),
@@ -822,7 +822,7 @@ def main():
                     accent_rgb=accent_rgb,
                     ring_bgr=ring_bgr,
                     spot_y=wy_spot,
-                    banner_y=915 if is_16_grid else 955,
+                    banner_y=1015 if is_16_grid else 1055,
                 )
 
             proc.stdin.write(comp.tobytes())

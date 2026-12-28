@@ -139,8 +139,8 @@ DUEL_PACKS = {
     },
 }
 
-AX1, AY1, AX2, AY2 = 84.0, 304.0, W - 120.0, 1175.0
-SPAWNS = [(265.0, 500.0), (W - 300.0, 500.0), (265.0, 980.0), (W - 300.0, 980.0)]
+AX1, AY1, AX2, AY2 = 102.0, 396.0, W - 102.0, 1267.0
+SPAWNS = [(283.0, 592.0), (W - 283.0, 592.0), (283.0, 1072.0), (W - 283.0, 1072.0)]
 
 
 def rgb_to_bgr(rgb: tuple) -> tuple:
@@ -433,10 +433,10 @@ def main():
         cv2.rectangle(bg_base, (int(AX1), int(AY1)), (int(AX2), int(AY2)), (255, 255, 255), -1)
         hud_im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         hd = ImageDraw.Draw(hud_im)
-        draw_centered_text(hd, W // 2, 148, dpack["title_l1"], font("display", 66), (22, 24, 30, 255))
-        draw_centered_text(hd, W // 2, 224, "EVERY HIT UPGRADES WEAPON STATS!", font("mono", 24), (212, 52, 48, 255))
-        hd.rounded_rectangle([84, 1284, W - 120, 1354], radius=35, fill=(24, 26, 34, 242))
-        draw_centered_text(hd, int((84 + W - 120) // 2), 1304, dpack["cta"].upper(), font("ui_bold", 24), (255, 255, 255, 255))
+        draw_centered_text(hd, W // 2, 244, dpack["title_l1"], font("display", 66), (22, 24, 30, 255))
+        draw_centered_text(hd, W // 2, 320, "EVERY HIT UPGRADES WEAPON STATS!", font("mono", 24), (212, 52, 48, 255))
+        hd.rounded_rectangle([102, 1394, W - 102, 1464], radius=35, fill=(24, 26, 34, 242))
+        draw_centered_text(hd, W // 2, 1414, dpack["cta"].upper(), font("ui_bold", 24), (255, 255, 255, 255))
         h_arr = np.asarray(hud_im, dtype=np.float32)
         hud_bgr, hud_a = h_arr[:, :, [2, 1, 0]], h_arr[:, :, 3:4] / 255.0
     else:
@@ -607,7 +607,7 @@ def main():
                     winner = live[0]
                     winner_time = t_sec
                     win_sprite = winner["win_fn"]()
-                    celebration = VictoryCelebration(W // 2, 660, seed=ep * 613 + 7)
+                    celebration = VictoryCelebration(W // 2, 760, seed=ep * 613 + 7)
                     sound_events.append((t_sec, "win", 523.25))
                     shake = 26.0
 
@@ -714,13 +714,13 @@ def main():
                 roi_hk = comp[hy0 : hy0 + 142, hx0 : hx0 + 620]
                 comp[hy0 : hy0 + 142, hx0 : hx0 + 620] = (roi_hk.astype(np.float32) * hook_cache[cd_num][1] + hook_cache[cd_num][0]).astype(np.uint8)
 
-            # Live Earclacks Scaling Stat Bar right below arena (y=1192..1268, inside Safe Zone!)
+            # Live Earclacks Scaling Stat Bar right below arena (y=1284..1360, symmetrically centered x=102..978!)
             sk_now = tuple((f["hp"], f["dmg"], int(f["spin"]), int(f["reach"])) for f in fighters)
             if sk_now != stat_key:
                 stat_key = sk_now
                 stat_cache = build_earclacks_stat_bar(fighters, is_cream)
             sh_b, sw_b = stat_cache[0].shape[:2]
-            sy0, sx0 = 1192, int(AX1)
+            sy0, sx0 = 1284, int(AX1)
             roi_s = comp[sy0 : sy0 + sh_b, sx0 : sx0 + sw_b]
             comp[sy0 : sy0 + sh_b, sx0 : sx0 + sw_b] = (roi_s.astype(np.float32) * stat_cache[1] + stat_cache[0]).astype(np.uint8)
 
@@ -735,8 +735,8 @@ def main():
                     winner_name=winner["name"],
                     accent_rgb=winner["rgb"],
                     ring_bgr=winner["bgr"],
-                    spot_y=660,
-                    banner_y=935,
+                    spot_y=760,
+                    banner_y=1035,
                 )
 
             proc.stdin.write(comp.tobytes())

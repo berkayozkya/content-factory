@@ -62,11 +62,11 @@ for _d in (OUTPUT_DIR, WORK_DIR, TTS_CACHE):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-# Balanced Vertical Cinema Safe-Zone (x=64..924, y=136..1432 -> larger 560px AI stage, zero dead void, clear of Shorts/Reels UI!)
-CARD_X, CARD_W = 64, 860
+# Symmetrically Centered Optical-Balance Cinema Safe-Zone (x=110..970 -> cx=540 exact, y=226..1520!)
+CARD_X, CARD_W = 110, 860
 CARD_CX = CARD_X + CARD_W // 2
-STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 64, 214, 860, 560
-CARD_Y, CARD_H = 794, 492
+STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 110, 304, 860, 560
+CARD_Y, CARD_H = 884, 492
 
 # Locked 100% Native Istanbul Turkish Neural Voices (Emel + Ahmet — natural +0% human speed, zero speedup!)
 NATIVE_TR_VOICES = {
@@ -500,12 +500,12 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         f_p = font("mono", 20)
         pbb = d.textbbox((0, 0), pill, font=f_p)
         pw = min(CARD_W, (pbb[2] - pbb[0]) + 48)
-        d.rounded_rectangle([CARD_X, 156, CARD_X + pw, 198], radius=21, fill=(*accent, 255))
-        draw_centered_text(d, CARD_X + pw // 2, 165, pill, f_p, (255, 255, 255, 255))
+        d.rounded_rectangle([CARD_X, 246, CARD_X + pw, 288], radius=21, fill=(*accent, 255))
+        draw_centered_text(d, CARD_X + pw // 2, 255, pill, f_p, (255, 255, 255, 255))
         d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([CARD_X, 1356, CARD_X + CARD_W, 1430], radius=37, fill=(*ink, 245))
+        d.rounded_rectangle([CARD_X, 1446, CARD_X + CARD_W, 1520], radius=37, fill=(*ink, 245))
         f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
-        draw_centered_text(d, CARD_CX, 1380, cta, f_cta, (250, 246, 238, 255))
+        draw_centered_text(d, CARD_CX, 1470, cta, f_cta, (250, 246, 238, 255))
         bg.alpha_composite(ov)
     else:
         orb1 = (255, 178, 56) if phase == 1 else (48, 226, 156)
@@ -517,12 +517,12 @@ def build_phase_backdrop_bgr(theme: str, story: dict, phase: int, seed: int) -> 
         f_p = font("mono", 20)
         pbb = d.textbbox((0, 0), pill, font=f_p)
         pw = min(CARD_W, (pbb[2] - pbb[0]) + 54)
-        d.rounded_rectangle([CARD_CX - pw // 2, 156, CARD_CX + pw // 2, 200], radius=22, fill=(14, 18, 28, 225), outline=(*accent, 235), width=2)
-        draw_centered_text(d, CARD_CX, 166, pill, f_p, (*accent, 255))
+        d.rounded_rectangle([CARD_CX - pw // 2, 246, CARD_CX + pw // 2, 290], radius=22, fill=(14, 18, 28, 225), outline=(*accent, 235), width=2)
+        draw_centered_text(d, CARD_CX, 256, pill, f_p, (*accent, 255))
         d.rounded_rectangle([STAGE_X - 2, STAGE_Y - 2, STAGE_X + STAGE_W + 2, STAGE_Y + STAGE_H + 2], radius=28, outline=(*accent, 185), width=3)
-        d.rounded_rectangle([CARD_X, 1356, CARD_X + CARD_W, 1430], radius=37, fill=(14, 18, 28, 234), outline=(*accent, 220), width=3)
+        d.rounded_rectangle([CARD_X, 1446, CARD_X + CARD_W, 1520], radius=37, fill=(14, 18, 28, 234), outline=(*accent, 220), width=3)
         f_cta, _ = fit_wrapped_lines(d, cta, "mono", 21, 16, CARD_W - 60, 1)
-        draw_centered_text(d, CARD_CX, 1380, cta, f_cta, (250, 252, 255, 255))
+        draw_centered_text(d, CARD_CX, 1470, cta, f_cta, (250, 252, 255, 255))
         bg.alpha_composite(ov)
 
     return np.asarray(bg.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
@@ -934,19 +934,19 @@ def main():
                 roi_hz = frame[hy0 : hy0 + hh, hx0 : hx0 + hw]
                 frame[hy0 : hy0 + hh, hx0 : hx0 + hw] = (roi_hz.astype(np.float32) * ha + hb).astype(np.uint8)
 
-            # 3) Segmented story progress bar inside Safe Zone (y=136..144)!
+            # 3) Segmented story progress bar inside Safe Zone (y=226..234)!
             seg_w = (CARD_W - (n_seg - 1) * 6) / float(n_seg)
             bar_bg = (210, 206, 198) if is_light else (46, 52, 68)
             for si in range(n_seg):
                 sx1 = int(CARD_X + si * (seg_w + 6))
                 sx2 = int(sx1 + seg_w)
-                cv2.rectangle(frame, (sx1, 136), (sx2, 144), bar_bg, -1)
+                cv2.rectangle(frame, (sx1, 226), (sx2, 234), bar_bg, -1)
                 if si < idx:
-                    cv2.rectangle(frame, (sx1, 136), (sx2, 144), accent_bgr, -1)
+                    cv2.rectangle(frame, (sx1, 226), (sx2, 234), accent_bgr, -1)
                 elif si == idx:
-                    cv2.rectangle(frame, (sx1, 136), (int(sx1 + seg_w * max(0.04, prog)), 144), accent_bgr, -1)
+                    cv2.rectangle(frame, (sx1, 226), (int(sx1 + seg_w * max(0.04, prog)), 234), accent_bgr, -1)
 
-            # 4) Live audio-driven waveform cleanly centered between card & bottom CTA (y=1318)!
+            # 4) Live audio-driven waveform cleanly centered between card & bottom CTA (y=1408)!
             amp_e = float(env_f[fi])
             sx_w = CARD_CX - (24 * 8 + 23 * 10) // 2
             for bi in range(24):
@@ -955,7 +955,7 @@ def main():
                 amp = (1.0 - 0.50 * cd_b) * wv
                 bh = int(6 + amp * 34)
                 x0_b = sx_w + bi * 18
-                cv2.rectangle(frame, (x0_b, 1318 - bh // 2), (x0_b + 8, 1318 + bh // 2), accent_bgr, -1)
+                cv2.rectangle(frame, (x0_b, 1408 - bh // 2), (x0_b + 8, 1408 + bh // 2), accent_bgr, -1)
 
             proc.stdin.write(frame.tobytes())
     finally:

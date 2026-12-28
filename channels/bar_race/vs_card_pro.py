@@ -365,8 +365,8 @@ def main():
         verdict_txt = f"SKOR: {l_pts} – {r_pts}  •  BERABERE — SEN SEÇ!"
         verdict_rgb = (24, 34, 54) if is_dark else (24, 28, 36)
 
-    # Theme Palettes (Universal Safe Zone x=64..924, y=136..1394!)
-    card_x, card_w = 64, 860
+    # Theme Palettes (Symmetrically Centered Optical-Balance Safe-Zone: x=110..970 -> cx=540 exact, y=236..1486!)
+    card_x, card_w = 110, 860
     cx = card_x + card_w // 2
     yellow = (255, 212, 42)
     yellow_bgr = (yellow[2], yellow[1], yellow[0])
@@ -426,35 +426,35 @@ def main():
     ov0 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d0 = ImageDraw.Draw(ov0)
 
-    # 1) Top Pill Header (y=136..190)
-    d0.rounded_rectangle([cx - 262, 136, cx + 262, 190], radius=27, fill=hdr_fill, outline=hdr_edge, width=3)
+    # 1) Top Pill Header (y=236..290)
+    d0.rounded_rectangle([cx - 262, 236, cx + 262, 290], radius=27, fill=hdr_fill, outline=hdr_edge, width=3)
     f_sub = _fit_font(d0, m["sub"], "ui_bold", 22, 488, min_sz=15)
-    _draw_centered_in_box(d0, cx, 163, m["sub"], f_sub, hdr_txt)
+    _draw_centered_in_box(d0, cx, 263, m["sub"], f_sub, hdr_txt)
 
     # 2) Team Badges + VS Circle + Wide Name Plates (leaving center 136px clean for LIVE SCOREBOARD!)
     b_left = _make_badge(l_name, l_spec, l_rgb, diam=114, dark_mode=is_dark)
     b_right = _make_badge(r_name, r_spec, r_rgb, diam=114, dark_mode=is_dark)
     lx_c, rx_c = card_x + 172, card_x + card_w - 172
-    badge_cy = 206 + b_left.height // 2
-    base.alpha_composite(b_left, dest=(lx_c - b_left.width // 2, 206))
-    base.alpha_composite(b_right, dest=(rx_c - b_right.width // 2, 206))
+    badge_cy = 306 + b_left.height // 2
+    base.alpha_composite(b_left, dest=(lx_c - b_left.width // 2, 306))
+    base.alpha_composite(b_right, dest=(rx_c - b_right.width // 2, 306))
 
     # Left & Right Name Plates cleanly flanking the center Live Scoreboard (x=cx-66..cx+66)!
-    d0.rounded_rectangle([card_x + 12, 344, cx - 78, 392], radius=16, fill=(*l_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
+    d0.rounded_rectangle([card_x + 12, 444, cx - 78, 492], radius=16, fill=(*l_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
     f_ln = _fit_font(d0, l_name, "display", 25, (cx - 78) - (card_x + 12) - 24, min_sz=15)
-    _draw_centered_in_box(d0, (card_x + 12 + cx - 78) // 2, 368, l_name, f_ln, (255, 255, 255, 255))
+    _draw_centered_in_box(d0, (card_x + 12 + cx - 78) // 2, 468, l_name, f_ln, (255, 255, 255, 255))
 
-    d0.rounded_rectangle([cx + 78, 344, card_x + card_w - 12, 392], radius=16, fill=(*r_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
+    d0.rounded_rectangle([cx + 78, 444, card_x + card_w - 12, 492], radius=16, fill=(*r_rgb, 255), outline=(255, 255, 255, 90) if is_dark else None, width=2 if is_dark else 0)
     f_rn = _fit_font(d0, r_name, "display", 25, (card_x + card_w - 12) - (cx + 78) - 24, min_sz=15)
-    _draw_centered_in_box(d0, (cx + 78 + card_x + card_w - 12) // 2, 368, r_name, f_rn, (255, 255, 255, 255))
+    _draw_centered_in_box(d0, (cx + 78 + card_x + card_w - 12) // 2, 468, r_name, f_rn, (255, 255, 255, 255))
 
-    d0.ellipse([cx - 44, 236, cx + 44, 324], fill=vs_fill, outline=(*yellow, 255), width=4)
-    _draw_centered_in_box(d0, cx, 280, "VS", font("display", 35), (*yellow, 255))
+    d0.ellipse([cx - 44, 336, cx + 44, 424], fill=vs_fill, outline=(*yellow, 255), width=4)
+    _draw_centered_in_box(d0, cx, 380, "VS", font("display", 35), (*yellow, 255))
 
-    # 3) Bottom Viral CTA Pill inside Safe Zone (y=1306..1386, ZERO progress bar!)
-    d0.rounded_rectangle([card_x, 1306, card_x + card_w, 1386], radius=40, fill=cta_fill, outline=cta_edge, width=3)
+    # 3) Bottom Viral CTA Pill inside Safe Zone (y=1406..1486, ZERO progress bar!)
+    d0.rounded_rectangle([card_x, 1406, card_x + card_w, 1486], radius=40, fill=cta_fill, outline=cta_edge, width=3)
     f_cta = _fit_font(d0, m["cta"], "ui_bold", 22, card_w - 48, min_sz=15)
-    _draw_centered_in_box(d0, cx, 1346, m["cta"], f_cta, (*yellow, 255))
+    _draw_centered_in_box(d0, cx, 1446, m["cta"], f_cta, (*yellow, 255))
     base.alpha_composite(ov0)
 
     base_bgr = np.asarray(base.convert("RGB"), dtype=np.uint8)[:, :, ::-1].copy()
@@ -480,7 +480,7 @@ def main():
     row_h = 112
     row_pitch = 126
     for ri, (metric, lv, rv, win_i) in enumerate(m["rows"]):
-        ry = 414 + ri * row_pitch
+        ry = 514 + ri * row_pitch
         rcx = (card_w + 8) // 2
         rcy = (row_h + 8) // 2
 
@@ -526,7 +526,7 @@ def main():
     f_verd = _fit_font(dv, verdict_txt, "display", 30, card_w - 52, min_sz=18)
     _draw_centered_in_box(dv, (card_w + 8) // 2, (verd_h + 8) // 2, verdict_txt, f_verd, (255, 255, 255, 255))
     verdict_spr = _pil_to_premul(verdict_im)
-    verd_y = 1190
+    verd_y = 1290
 
     raw_mp4 = WORK_DIR / f"vs_{m['id']}_{theme}_raw.mp4"
     cmd = [
@@ -553,7 +553,7 @@ def main():
                         cur_r += 1
                     if (t_s - row_reveal_times[ri]) < 0.24 and win_i in (0, 1):
                         recent_score_pop = True
-            _blit_premul_alpha(frame, get_score_sprite(cur_l, cur_r, highlight=recent_score_pop), cx - 68, 340, 1.0)
+            _blit_premul_alpha(frame, get_score_sprite(cur_l, cur_r, highlight=recent_score_pop), cx - 68, 440, 1.0)
 
             # Render each of the 6 stat rows in its current state (Hidden -> Suspense '? vs ?' -> Revealed!)
             for ri, (ry, win_i, susp_spr, rev_spr) in enumerate(row_sprites):

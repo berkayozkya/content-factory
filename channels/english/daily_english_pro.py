@@ -50,12 +50,12 @@ for _d in (OUTPUT_DIR, WORK_DIR, TTS_CACHE):
 W, H, FPS = 1080, 1920, 60
 SR = 44100
 
-# Universal Shorts/Reels Safe-Zone (x=64..924, y=138..1400 -> clear of right UI buttons & bottom captions!)
-CARD_X, CARD_W = 64, 860
+# Symmetrically Centered Optical-Balance Safe-Zone (x=110..970 -> cx=540 exact, y=242..1494!)
+CARD_X, CARD_W = 110, 860
 CARD_CX = CARD_X + CARD_W // 2
-CARD1_Y, CARD2_Y, CARD3_Y = 232, 586, 940
+CARD1_Y, CARD2_Y, CARD3_Y = 332, 686, 1040
 CARD_H = 330
-CTA_Y1, CTA_Y2 = 1312, 1394
+CTA_Y1, CTA_Y2 = 1412, 1494
 
 
 def tr_upper(s: str) -> str:
@@ -665,8 +665,8 @@ def main():
         terra = (196, 82, 54)
         ov_bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dbg = ImageDraw.Draw(ov_bg)
-        dbg.text((CARD_X, 172), f"30 SANİYE İNGİLİZCE  •  {hdr_tag}", font=font("mono", 21), fill=(*terra, 255))
-        dbg.line([(CARD_X, 210), (CARD_X + CARD_W, 210)], fill=(*ink, 35), width=2)
+        dbg.text((CARD_X, 272), f"30 SANİYE İNGİLİZCE  •  {hdr_tag}", font=font("mono", 21), fill=(*terra, 255))
+        dbg.line([(CARD_X, 310), (CARD_X + CARD_W, 310)], fill=(*ink, 35), width=2)
         dbg.rounded_rectangle([CARD_X, CTA_Y1, CARD_X + CARD_W, CTA_Y2], radius=41, fill=(*terra, 246))
         f_cta = fit_font(dbg, cta_up, "ui_bold", 24, CARD_W - 48, min_size=17)
         _draw_centered_box_text(dbg, CARD_CX, (CTA_Y1 + CTA_Y2) // 2, cta_up, f_cta, (255, 255, 255, 255))
@@ -679,7 +679,7 @@ def main():
         gold = (255, 202, 88)
         ov_bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dbg = ImageDraw.Draw(ov_bg)
-        dbg.line([(CARD_X, 210), (CARD_X + CARD_W, 210)], fill=(*gold, 130), width=2)
+        dbg.line([(CARD_X, 310), (CARD_X + CARD_W, 310)], fill=(*gold, 130), width=2)
         dbg.rounded_rectangle([CARD_X, CTA_Y1, CARD_X + CARD_W, CTA_Y2], radius=41, fill=(22, 30, 52, 244), outline=(*gold, 238), width=3)
         f_cta = fit_font(dbg, cta_up, "ui_bold", 24, CARD_W - 48, min_size=17)
         _draw_centered_box_text(dbg, CARD_CX, (CTA_Y1 + CTA_Y2) // 2, cta_up, f_cta, (*gold, 255))
@@ -741,18 +741,18 @@ def main():
             frame = bg_bgr.copy()
             amp_env = float(env_per_frame[f_i])
 
-            # 1) Segmented Top Progress Bar (y=142..150) + Header Counter
+            # 1) Segmented Top Progress Bar (y=242..250) + Header Counter
             seg_w = (CARD_W - 20) / 3.0
             for si in range(3):
                 sx1 = int(CARD_X + si * (seg_w + 10))
                 sx2 = int(sx1 + seg_w)
-                cv2.rectangle(frame, (sx1, 142), (sx2, 150), track_bgr, -1)
+                cv2.rectangle(frame, (sx1, 242), (sx2, 250), track_bgr, -1)
                 if si < idx:
-                    cv2.rectangle(frame, (sx1, 142), (sx2, 150), accent_bgr, -1)
+                    cv2.rectangle(frame, (sx1, 242), (sx2, 250), accent_bgr, -1)
                 elif si == idx:
                     frac_s = max(0.03, min(1.0, lt / cd["dur"]))
-                    cv2.rectangle(frame, (sx1, 142), (int(sx1 + seg_w * frac_s), 150), accent_bgr, -1)
-            _blit_premul(frame, hdr_sprites[idx], CARD_X, 166, 1.0)
+                    cv2.rectangle(frame, (sx1, 242), (int(sx1 + seg_w * frac_s), 250), accent_bgr, -1)
+            _blit_premul(frame, hdr_sprites[idx], CARD_X, 266, 1.0)
 
             # 2) Card 1 (English Phrase + Live Audio Waveform)
             y1_off = int((1.0 - p1) * 24)

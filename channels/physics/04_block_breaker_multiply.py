@@ -50,18 +50,18 @@ from physics_core import (
     write_wav_and_mux,
 )
 
-# Balanced Vertical Arcade Safe-Zone (x=108..924, y=140..1492 -> fills 75% of screen, clear of Shorts/Reels/TikTok UI!)
+# Symmetrically Centered Vertical Arcade Grid (x=132..948 -> cx=540 exact, y=178..1520 -> optically centered!)
 TILE = 17
-GRID_COLS = 48                    # 48 * 17 = 816px wide (x=108..924 -> clear of right Like/Comment stack!)
-GRID_ROWS = 54                    # 54 * 17 = 918px tall mosaic (y=280..1198 -> generous 242px paddle runway!)
-GRID_X0 = 108
-GRID_Y0 = 280
+GRID_COLS = 48                    # 48 * 17 = 816px wide (x=132..948 -> 132px symmetric margins, clears right UI!)
+GRID_ROWS = 54                    # 54 * 17 = 918px tall mosaic (y=308..1226 -> exact 242px paddle runway!)
+GRID_X0 = 132
+GRID_Y0 = 308
 
 AX1 = float(GRID_X0)
 AY1 = float(GRID_Y0)
 AX2 = float(GRID_X0 + GRID_COLS * TILE)
-AY2 = 1492.0
-PADDLE_Y = 1440.0
+AY2 = 1520.0
+PADDLE_Y = 1468.0
 BALL_R = 5.5
 
 # Tile types in grid[r][c]:
@@ -1227,7 +1227,7 @@ def main():
                         cleared = True
                         clear_time = sim_t
                         clear_wall_t = t_sec
-                        celebration = VictoryCelebration(W // 2, 680, seed=ep * 521 + 9)
+                        celebration = VictoryCelebration(W // 2, 760, seed=ep * 521 + 9)
                         sound_events.append((t_sec, "win", 523.25))
                         stats["shake"] = 18.0
 
@@ -1315,7 +1315,7 @@ def main():
                 hud_key = k_now
                 hb, ha = build_breaker_hud(total_b, len(balls), stats["broken"], accent_rgb)
                 hud_cache = (hb * ha, 1.0 - ha)
-            hy0 = 140
+            hy0 = 178
             roi_h = frame[hy0 : hy0 + 130]
             frame[hy0 : hy0 + 130] = (roi_h.astype(np.float32) * hud_cache[1] + hud_cache[0]).astype(np.uint8)
 
@@ -1330,8 +1330,8 @@ def main():
                     winner_name="100% CLEARED!",
                     accent_rgb=accent_rgb,
                     ring_bgr=ring_bgr,
-                    spot_y=700,
-                    banner_y=980,
+                    spot_y=770,
+                    banner_y=1050,
                     eyebrow_prefix="",
                     headline_override="100% CLEARED!",
                 )
