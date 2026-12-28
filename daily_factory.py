@@ -92,23 +92,20 @@ _PHYS_LOOP = (
     "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
 )
 
+# Channel 1 equal sequential A/B test rotation (all 7 formats get 1:1 equal exposure on 12:00/19:30 schedule!)
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
-    _PHYS_SPOT,
-    _PHYS_RINGS,
-    _PHYS_MARBLE,
     _PHYS_BATTLE,
+    _PHYS_WEAPON,
+    _PHYS_RINGS,
     _PHYS_SPOT,
     _PHYS_BREAKER,
-    _PHYS_RINGS,
-    _PHYS_BATTLE,
     _PHYS_MARBLE,
-    _PHYS_WEAPON,
     _PHYS_LOOP,
 ]
 
-# Channel 2 & 3 data-driven weighted rotations (prioritizing highest-retention/CTR winners!)
-BILGI_ROTATION = ["vs_card", "bar_race", "vs_card", "mystery_quiz", "bar_race"]
-ENGLISH_ROTATION = ["imessage", "quiz", "imessage", "quiz", "imessage", "cheatsheet"]
+# Channel 2 & 3 equal sequential A/B test rotations (Bar Race still uses curated 20-dataset viral pool!)
+BILGI_ROTATION = ["mystery_quiz", "bar_race", "vs_card"]
+ENGLISH_ROTATION = ["imessage", "quiz", "cheatsheet"]
 ROTATION_STATE_FILE = WORK_DIR / "factory_rotation.json"
 
 
