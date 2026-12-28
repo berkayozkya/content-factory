@@ -989,10 +989,18 @@ def main():
     if auto_advance:
         advance_state(s_idx)
 
-    s_title = (story.get("title") or story.get("hook_headline") or story["id"]).strip()
-    dyn_title = f"{s_title} — Doğru Bilebilecek Misin? #shorts"[:96]
+    p1_hook = ((story.get("part1") or {}).get("hook") or "").strip().rstrip(".")
+    raw_t = (story.get("title") or story.get("hook_headline") or story["id"]).strip()
+    # Prefer natural-case curiosity-gap hook over ALL-CAPS label for higher Shorts/Reels CTR!
+    if p1_hook and 18 <= len(p1_hook) <= 78:
+        base_t = p1_hook
+    else:
+        tr_low = raw_t.replace("I", "ı").replace("İ", "i").lower()
+        base_t = " ".join((w[0].replace("i", "İ").replace("ı", "I").upper() + w[1:]) if w else "" for w in tr_low.split())
+    suffix = " #shorts" if "?" in base_t else " — Doğru Bilebilecek Misin? #shorts"
+    dyn_title = f"{base_t[:86]}{suffix}"[:96]
     dyn_caption = (
-        f"{s_title}! Cevap gelmeden doğru tahmin edebildin mi? Dürüstçe yoruma yaz!\n\n"
+        f"{base_t}! Cevap gelmeden doğru tahmin edebildin mi? Dürüstçe yoruma yaz!\n\n"
         f"#shorts #ilginçbilgiler #bilim #tarih #genelkültür"
     )
     out_mp4.with_suffix(".meta.json").write_text(

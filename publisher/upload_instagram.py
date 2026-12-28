@@ -168,6 +168,49 @@ def _poll_and_publish(base: str, target_id: str, creation_id: str, tok: str, pol
     }
 
 
+def _probe_cover_offset_ms(video_path: Optional[Path]) -> int:
+    """Picks an energetic mid-video cover frame (~35% duration, clamped 1.5s..14s) so Reels never show a blank fade-in."""
+    if not video_path or not video_path.exists() or not shutil.which("ffprobe"):
+        return 2500
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(video_path)],
+            capture_output=True, text=True, timeout=10,
+        )
+        dur = float(r.stdout.strip())
+        if dur > 2.5:
+            return int(max(1500, min(14000, round(dur * 0.35 * 1000))))
+    except Exception:
+        pass
+    return 2500
+
+
+def post_first_comment(media_id: str, access_token: str, comment_text: str) -> Dict[str, str]:
+    """Best-effort automated first engagement comment on an uploaded Reel (requires instagram_manage_comments)."""
+    tok = access_token.strip()
+    msg = comment_text.strip()
+    if not tok or not media_id or not msg:
+        return {"status": "skipped"}
+    base = _graph_base(tok)
+    try:
+        r = requests.post(
+            f"{base}/{media_id}/comments",
+            data={"message": msg[:2000], "access_token": tok},
+            timeout=20,
+        )
+        data = r.json() if r.content else {}
+        if r.status_code == 200 and data.get("id"):
+            return {"status": "posted", "comment_id": str(data["id"])}
+        err = data.get("error", {}) if isinstance(data, dict) else {}
+        code = err.get("code")
+        if r.status_code in (400, 403) and code in (10, 190, 200, 2200, None):
+            return {"status": "skipped_scope", "reason": str(err.get("message") or f"HTTP {r.status_code}")[:160]}
+        return {"status": "error", "reason": str(err.get("message") or data)[:160]}
+    except Exception as ex:
+        return {"status": "error", "reason": str(ex)[:160]}
+
+
 def upload_reel(
     ig_user_id: str,
     access_token: str,
@@ -176,6 +219,7 @@ def upload_reel(
     share_to_feed: bool = True,
     poll_timeout_sec: int = 240,
     local_video_path: Optional[Path] = None,
+    thumb_offset_ms: Optional[int] = None,
 ) -> Dict[str, str]:
     tok = access_token.strip()
     if not tok:
@@ -191,6 +235,7 @@ def upload_reel(
     work_video = local_video_path
     if local_video_path and local_video_path.exists():
         work_video, remux_dir = _prepare_ig_mp4(local_video_path)
+    cover_ms = int(thumb_offset_ms) if thumb_offset_ms is not None else _probe_cover_offset_ms(work_video)
 
     temp_tag = ""
     stage_repo = os.environ.get("MEDIA_STAGE_REPO", "").strip()
@@ -223,6 +268,7 @@ def upload_reel(
                     "video_url": staged_url,
                     "caption": caption.strip()[:2150],
                     "share_to_feed": "true" if share_to_feed else "false",
+                    "thumb_offset": str(cover_ms),
                     "access_token": tok,
                 },
                 timeout=30,
@@ -243,6 +289,7 @@ def upload_reel(
                 "upload_type": "resumable",
                 "caption": caption.strip()[:2150],
                 "share_to_feed": "true" if share_to_feed else "false",
+                "thumb_offset": str(cover_ms),
                 "access_token": tok,
             },
             timeout=30,

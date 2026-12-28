@@ -25,10 +25,11 @@ import datetime
 import json
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 FACTORY_DIR = Path(__file__).resolve().parent.parent
 PUB_DIR = Path(__file__).resolve().parent
@@ -67,6 +68,74 @@ def _load_history() -> Dict[str, dict]:
 def _save_history(hist: Dict[str, dict]) -> None:
     HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     HISTORY_FILE.write_text(json.dumps(hist, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+_SHORTS_TAG_RE = re.compile(r"(?<!\w)#(?:youtube)?shorts?\b", re.IGNORECASE)
+
+PLATFORM_NATIVE_TAGS = {
+    "instagram": {
+        "kanal_1_fizik": ["#reels", "#satisfying", "#physics", "#simulation"],
+        "kanal_2_bilgi_soru": ["#reels", "#keşfet", "#bilgi", "#istatistik"],
+        "kanal_3_ingilizce": ["#reels", "#keşfet", "#ingilizce", "#ingilizceöğreniyorum"],
+    },
+    "tiktok": {
+        "kanal_1_fizik": ["#fyp", "#satisfying", "#physics", "#simulation"],
+        "kanal_2_bilgi_soru": ["#keşfet", "#bilgi", "#türkiye", "#istatistik"],
+        "kanal_3_ingilizce": ["#keşfet", "#ingilizce", "#ingilizceöğreniyorum", "#dil"],
+    },
+}
+
+
+def format_platform_copy(platform: str, ch_key: str, title: str, caption: str) -> Tuple[str, str]:
+    """Strips YouTube-specific `#shorts` from Instagram/TikTok copy and injects clean native hashtags."""
+    if platform == "youtube":
+        return title.strip(), caption.strip()
+
+    clean_title = re.sub(r"\s{2,}", " ", _SHORTS_TAG_RE.sub("", title or "")).strip(" —-|")
+    clean_lines = []
+    for ln in (caption or "").splitlines():
+        s = re.sub(r"\s{2,}", " ", _SHORTS_TAG_RE.sub("", ln)).strip()
+        if s or (clean_lines and clean_lines[-1] != ""):
+            clean_lines.append(s)
+    clean_cap = "\n".join(clean_lines).strip()
+
+    existing = {t.lower() for t in re.findall(r"#[\wçğıöşüÇĞİÖŞÜ]+", clean_cap)}
+    add_tags = [t for t in PLATFORM_NATIVE_TAGS.get(platform, {}).get(ch_key, []) if t.lower() not in existing]
+    if add_tags:
+        sep = " " if (clean_cap and clean_cap.splitlines()[-1].startswith("#")) else "\n\n"
+        clean_cap = f"{clean_cap}{sep}{' '.join(add_tags)}".strip()
+    return clean_title, clean_cap
+
+
+def build_first_comment(ch_key: str, item: dict) -> str:
+    """Builds a natural, non-spammy conversation-starter first comment tailored to the exact format."""
+    fmt = str(item.get("format") or item.get("mode") or item.get("generator") or "").lower()
+    fname = str(item.get("file_name") or "").lower()
+    if ch_key == "kanal_1_fizik":
+        if "spot" in fmt or "08_spot" in fname:
+            return "I spotted it on loop 3 👀 Drop your exact coordinate (like G9) below — let's see who actually found it!"
+        if "rings" in fmt or "06_rings" in fname:
+            return "Be honest — how many seconds did you think it would take before the final ring shattered? 👇"
+        if "marble" in fmt or "03_marble" in fname:
+            return "Which marble did you pick before the drop? Comment if yours actually survived! 👇"
+        if "battle" in fmt or "01_br" in fname:
+            return "Who were you rooting for and what place did they finish? Drop it below! 👇"
+        if "breaker" in fmt or "04_labyrinth" in fname:
+            return "That moment the balls finally breach the tunnel hits different 🔥 Rate the satisfaction 1–10!"
+        return "Did your pick win or get knocked out early? Comment below! 👇"
+    if ch_key == "kanal_2_bilgi_soru":
+        if "vs_card" in fmt or "vs_card" in fname:
+            return "Sence 6 kritere göre gerçek kazanan kim? Sonuca katılıyor musun, yoruma yaz 👇"
+        if "bar_race" in fmt or "bar_race" in fname:
+            return "Yıllar içindeki değişimde seni en çok hangi sıralama şaşırttı? Yorumlara yaz 👇"
+        return "Cevap gelmeden doğru tahmin edebildin mi? Dürüstçe yoruma yaz 👇"
+    if ch_key == "kanal_3_ingilizce":
+        if "imessage" in fmt or "imessage" in fname:
+            return "Bu 4 kalıptan kaç tanesini günlük konuşmada zaten kullanıyordun? Yorumlara yaz 👇"
+        if "cheatsheet" in fmt or "cheatsheet" in fname:
+            return "10 kelimeden kaçını biliyordun? Bilmediğini yoruma yaz ki aklında kalsın 👇"
+        return "3 sorudan kaçını süre bitmeden bildin? Skorunu yoruma yaz 👇"
+    return ""
 
 
 def run_dry_audit(cfg: dict) -> int:
@@ -141,6 +210,7 @@ def main() -> None:
         title = item["title"]
         caption = item["caption"]
         privacy = cdef.get("default_privacy", "public")
+        first_comment = (item.get("first_comment") or build_first_comment(ch_key, item)).strip()
 
         # 1) Official YouTube Shorts API v3
         yt_cfg = cdef["youtube"]
@@ -150,7 +220,8 @@ def main() -> None:
                 print(f"[SKIP DUPLICATE] Already uploaded to YouTube: {video_path.name}")
             else:
                 try:
-                    from upload_youtube import upload_short
+                    from upload_youtube import post_first_comment as yt_comment, upload_short
+                    tok_path = FACTORY_DIR / yt_cfg["token_file"]
                     res = upload_short(
                         video_path=video_path,
                         title=title,
@@ -158,16 +229,21 @@ def main() -> None:
                         tags=yt_cfg.get("default_tags", []),
                         category_id=yt_cfg.get("category_id", "27"),
                         privacy_status=privacy,
-                        token_file=FACTORY_DIR / yt_cfg["token_file"],
+                        token_file=tok_path,
                         made_for_kids=yt_cfg.get("made_for_kids", False),
                     )
+                    if first_comment and res.get("video_id"):
+                        cres = yt_comment(res["video_id"], first_comment, tok_path)
+                        res["first_comment_status"] = cres.get("status", "")
+                        if cres.get("status") == "posted":
+                            print(f"[YOUTUBE COMMENT OK] {ch_key} -> id={cres.get('comment_id')}")
                     hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
                     _save_history(hist)
                     print(f"[YOUTUBE OK] {ch_key} -> {res.get('url')}")
                 except Exception as ex:
                     print(f"[YOUTUBE ERROR] {ch_key}: {ex}")
 
-        # 2) Official Meta Instagram Graph API v21.0
+        # 2) Official Meta Instagram Graph API v21.0 (Native Reels caption — ZERO #shorts + smart cover!)
         ig_cfg = cdef["instagram"]
         if ig_cfg.get("enabled"):
             hkey = f"instagram::{video_path.name}"
@@ -175,23 +251,30 @@ def main() -> None:
                 print(f"[SKIP DUPLICATE] Already uploaded to Instagram: {video_path.name}")
             else:
                 try:
-                    from upload_instagram import upload_reel
+                    from upload_instagram import post_first_comment as ig_comment, upload_reel
                     pub_url = f"{base_url}/{args.date}/{ch_key}/{video_path.name}" if base_url else ""
+                    ig_title, ig_cap = format_platform_copy("instagram", ch_key, title, caption)
+                    ig_tok = os.environ.get(ig_cfg["access_token_env"], "")
                     res = upload_reel(
                         ig_user_id=ig_cfg.get("ig_user_id", ""),
-                        access_token=os.environ.get(ig_cfg["access_token_env"], ""),
+                        access_token=ig_tok,
                         public_video_url=pub_url,
-                        caption=f"{title}\n\n{caption}",
+                        caption=f"{ig_title}\n\n{ig_cap}".strip(),
                         share_to_feed=ig_cfg.get("share_to_feed", True),
                         local_video_path=video_path,
                     )
+                    if first_comment and res.get("media_id"):
+                        cres = ig_comment(res["media_id"], ig_tok, first_comment)
+                        res["first_comment_status"] = cres.get("status", "")
+                        if cres.get("status") == "posted":
+                            print(f"[INSTAGRAM COMMENT OK] {ch_key} -> id={cres.get('comment_id')}")
                     hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
                     _save_history(hist)
                     print(f"[INSTAGRAM OK] {ch_key} -> media_id={res.get('media_id')}")
                 except Exception as ex:
                     print(f"[INSTAGRAM ERROR] {ch_key}: {ex}")
 
-        # 3) Official TikTok Publishing (Direct Public via Zernio audited API -> automatic Inbox Draft fallback!)
+        # 3) Official TikTok Publishing (Native TikTok caption — ZERO #shorts! Direct Public via Zernio -> Inbox fallback)
         tt_cfg = cdef.get("tiktok") or {}
         if tt_cfg.get("enabled"):
             hkey = f"tiktok::{video_path.name}"
@@ -200,6 +283,7 @@ def main() -> None:
             else:
                 z_key = os.environ.get(tt_cfg.get("zernio_api_key_env", "ZERNIO_API_KEY"), "").strip()
                 z_acc = str(tt_cfg.get("zernio_account_id", "")).strip()
+                tt_title, tt_cap = format_platform_copy("tiktok", ch_key, title, caption)
                 tt_done = False
                 if z_key:
                     try:
@@ -208,8 +292,8 @@ def main() -> None:
                             video_path=video_path,
                             api_key=z_key,
                             account_id=z_acc,
-                            title=title,
-                            caption=caption,
+                            title=tt_title,
+                            caption=tt_cap,
                         )
                         hist[hkey] = {"at": datetime.datetime.now().isoformat(), "channel": ch_key, **res}
                         _save_history(hist)

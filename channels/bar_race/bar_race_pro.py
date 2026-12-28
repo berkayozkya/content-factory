@@ -606,14 +606,41 @@ REGION_FILTERS = {
 }
 
 
+# High-curiosity viral Bar Race dataset pool for automated daily selection
+# (Filters out low-interest datasets like air_freight / arable_land / cereal_production from auto-rotation!)
+VIRAL_DATASETS_PRIORITY = {
+    "super_lig_champions",
+    "turkey_cities",
+    "champions_league",
+    "top_brands",
+    "gdp_nominal",
+    "gdp_per_capita",
+    "gdp_ppp",
+    "population",
+    "military_spend",
+    "armed_forces",
+    "reserves_gold",
+    "tourism_arrivals",
+    "tourism_receipts",
+    "stock_market",
+    "life_expectancy",
+    "high_tech_exports",
+    "exports",
+    "co2_emissions",
+    "birth_rates",
+    "patent_apps",
+}
+
+
 def available_datasets() -> List[str]:
     return sorted(p.stem[3:] for p in DATASETS_DIR.glob("wb_*.json") if p.stat().st_size > 200)
 
 
 def pick_balanced_combo(region_arg: str) -> Tuple[str, str]:
-    keys = available_datasets()
-    assert keys, f"No wb_*.json datasets found in {DATASETS_DIR}. Run fetch_worldbank.py first."
-    regions = [region_arg] if region_arg in REGION_FILTERS else ["global", "global", "europe", "asia"]
+    all_keys = available_datasets()
+    assert all_keys, f"No wb_*.json datasets found in {DATASETS_DIR}. Run fetch_worldbank.py first."
+    keys = [k for k in all_keys if k in VIRAL_DATASETS_PRIORITY] or all_keys
+    regions = [region_arg] if region_arg in REGION_FILTERS else ["global", "europe"]
     state = {}
     if STATE_FILE.exists():
         try:
@@ -629,6 +656,10 @@ def pick_balanced_combo(region_arg: str) -> Tuple[str, str]:
                 combos.append((k, r))
     min_cnt = min(int(state.get(f"{k}_{r}", 0)) for k, r in combos)
     least_used = [c for c in combos if int(state.get(f"{c[0]}_{c[1]}", 0)) == min_cnt]
+    # Favor signature Turkish/global flagship datasets when tied at minimum play count
+    flagship_least = [c for c in least_used if c[0] in CUSTOM_LOCAL_DATASETS]
+    if flagship_least and random.random() < 0.45:
+        return random.choice(flagship_least)
     return random.choice(least_used)
 
 

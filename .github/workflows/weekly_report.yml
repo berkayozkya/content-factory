@@ -1,0 +1,50 @@
+name: Weekly 3-Channel Growth Report (Telegram Analytics)
+
+on:
+  # Triggered automatically every Sunday at 21:00 TRT (18:00 UTC -> 0 18 * * 0) by Cloudflare Worker
+  # `content-factory-telegram`, or anytime on demand via `/rapor` in Telegram!
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Lookback window in days"
+        required: false
+        default: "7"
+        type: string
+
+jobs:
+  weekly-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Install Minimal API Deps
+        run: pip install -q requests google-api-python-client google-auth-oauthlib google-auth-httplib2
+
+      - name: Hydrate Read-Only YouTube Tokens
+        env:
+          YT_TOKEN_FIZIK: ${{ secrets.YT_TOKEN_FIZIK }}
+          YT_TOKEN_BILGI: ${{ secrets.YT_TOKEN_BILGI }}
+          YT_TOKEN_INGILIZCE: ${{ secrets.YT_TOKEN_INGILIZCE }}
+        run: |
+          mkdir -p tokens
+          if [ -n "$YT_TOKEN_FIZIK" ]; then printf '%s' "$YT_TOKEN_FIZIK" > tokens/youtube_kanal_1_fizik.json; fi
+          if [ -n "$YT_TOKEN_BILGI" ]; then printf '%s' "$YT_TOKEN_BILGI" > tokens/youtube_kanal_2_bilgi_soru.json; fi
+          if [ -n "$YT_TOKEN_INGILIZCE" ]; then printf '%s' "$YT_TOKEN_INGILIZCE" > tokens/youtube_kanal_3_ingilizce.json; fi
+
+      - name: Pull Live Analytics & Send Telegram Report
+        env:
+          IG_TOKEN_FIZIK: ${{ secrets.IG_TOKEN_FIZIK }}
+          IG_TOKEN_BILGI: ${{ secrets.IG_TOKEN_BILGI }}
+          IG_TOKEN_INGILIZCE: ${{ secrets.IG_TOKEN_INGILIZCE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_CHAT_ID: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}
+        run: python -u publisher/weekly_growth_report.py --days "${{ inputs.days || '7' }}"

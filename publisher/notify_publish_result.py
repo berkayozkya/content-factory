@@ -69,6 +69,9 @@ def main() -> None:
                 f"<pre>{html.escape(tt_copy)}</pre>"
             )
 
+    if "[YOUTUBE COMMENT OK]" in log_txt or "[INSTAGRAM COMMENT OK]" in log_txt:
+        msg += "\n\n💬 <b>İlk etkileşim yorumları otomatik atıldı!</b>"
+
     requests.post(
         f"https://api.telegram.org/bot{tok}/sendMessage",
         json={"chat_id": cid, "text": msg, "parse_mode": "HTML"},

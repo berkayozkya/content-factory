@@ -77,6 +77,7 @@ def check_py_compile() -> None:
         "publisher/upload_tiktok.py",
         "publisher/send_telegram_approval.py",
         "publisher/notify_publish_result.py",
+        "publisher/weekly_growth_report.py",
     ]
     checked = 0
     for rel in targets:

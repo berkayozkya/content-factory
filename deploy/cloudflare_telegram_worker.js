@@ -48,6 +48,14 @@ export default {
         return new Response("OK", { status: 200 });
       }
       const cmd = txt.split(/\s+/)[0];
+      if (cmd === "/rapor") {
+        const ghRes = await triggerWorkflow(env, "weekly_report.yml", { days: "7" });
+        const msg = ghRes.ok
+          ? "📊 3 kanalın canlı YouTube + Instagram büyüme raporu hazırlanıyor (~25 sn içinde buraya düşer)..."
+          : `⚠️ Rapor tetiklenemedi (GitHub HTTP ${ghRes.status}): ${(await ghRes.text()).slice(0, 200)}`;
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: mChatId, text: msg });
+        return new Response("OK", { status: 200 });
+      }
       if (cmd === "/yayinla") {
         const ghRes = await triggerDailyFactory(env, "all", true);
         const msg = ghRes.ok
@@ -174,16 +182,21 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    // Exact-to-the-second Cloudflare Cron Trigger (0 9 * * * = 12:00 TRT, 30 16 * * * = 19:30 TRT)
-    const ghRes = await triggerDailyFactory(env, "all", true);
-    console.log(JSON.stringify({ event: "cron_trigger", cron: event.cron, repo: env.GITHUB_REPO, gh_status: ghRes.status }));
+    // Exact-to-the-second Cloudflare Cron Triggers:
+    //   - 0 9 * * *   (12:00 TRT) & 30 16 * * * (19:30 TRT) -> Daily 3-channel auto-publish
+    //   - 0 18 * * 0  (Sun 21:00 TRT)                       -> Weekly Telegram growth report
+    const isWeekly = event.cron === "0 18 * * 0";
+    const ghRes = isWeekly
+      ? await triggerWorkflow(env, "weekly_report.yml", { days: "7" })
+      : await triggerDailyFactory(env, "all", true);
+    console.log(JSON.stringify({ event: "cron_trigger", cron: event.cron, target: isWeekly ? "weekly_report" : "daily_factory", repo: env.GITHUB_REPO, gh_status: ghRes.status }));
     if (!ghRes.ok) {
       const errTxt = await ghRes.text();
       console.error(JSON.stringify({ event: "cron_error", cron: event.cron, gh_status: ghRes.status, err: errTxt.slice(0, 300) }));
       if (env.TELEGRAM_BOT_TOKEN && env.ALLOWED_CHAT_ID) {
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
           chat_id: String(env.ALLOWED_CHAT_ID),
-          text: `⚠️ Otomatik yayın tetiklenemedi (Cloudflare Cron ${event.cron} -> GitHub HTTP ${ghRes.status}): ${errTxt.slice(0, 220)}`,
+          text: `⚠️ Otomatik görev tetiklenemedi (Cloudflare Cron ${event.cron} -> GitHub HTTP ${ghRes.status}): ${errTxt.slice(0, 220)}`,
         });
       }
       throw new Error(`GitHub dispatch failed: HTTP ${ghRes.status} ${errTxt.slice(0, 200)}`);
@@ -191,8 +204,8 @@ export default {
   },
 };
 
-async function triggerDailyFactory(env, channel, runPublish = false) {
-  return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/daily_factory.yml/dispatches`, {
+async function triggerWorkflow(env, workflowFile, inputs) {
+  return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflowFile}/dispatches`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.GITHUB_PAT}`,
@@ -202,8 +215,16 @@ async function triggerDailyFactory(env, channel, runPublish = false) {
     },
     body: JSON.stringify({
       ref: "main",
-      inputs: { channel: channel, both_kanal2: "false", run_publish: runPublish ? "true" : "false" },
+      inputs: inputs,
     }),
+  });
+}
+
+async function triggerDailyFactory(env, channel, runPublish = false) {
+  return triggerWorkflow(env, "daily_factory.yml", {
+    channel: channel,
+    both_kanal2: "false",
+    run_publish: runPublish ? "true" : "false",
   });
 }
 

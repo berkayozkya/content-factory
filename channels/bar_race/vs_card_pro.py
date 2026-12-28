@@ -650,7 +650,12 @@ def main():
         check=True,
     )
     tags = CAT_HASHTAGS.get(m.get("category", "ülke"), CAT_HASHTAGS["ülke"])
-    dyn_title = f"{m['title']} — Hangisi Kazandı? ({l_pts}–{r_pts}) #shorts"[:96]
+    hooks = [
+        "Sonuç Şaşırtacak!",
+        "Hangisi Daha Güçlü?",
+        "6 Kritere Göre Kazanan Kim?",
+    ]
+    dyn_title = f"{m['title']} — {hooks[idx % len(hooks)]} #shorts"[:96]
     dyn_caption = f"{m['title']} karşılaştırması! {m['cta']}\n\n{tags}"
     out_mp4.with_suffix(".meta.json").write_text(
         json.dumps({"title": dyn_title, "caption": dyn_caption, "matchup": m["id"], "category": m.get("category", ""), "theme": theme}, indent=2, ensure_ascii=False),

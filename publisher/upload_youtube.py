@@ -65,3 +65,35 @@ def upload_short(
         "url": f"https://youtube.com/shorts/{vid_id}" if vid_id else "",
         "privacy": privacy_status,
     }
+
+
+def post_first_comment(video_id: str, comment_text: str, token_file: Path) -> Dict[str, str]:
+    """Best-effort automated first engagement comment on YouTube (requires youtube.force-ssl scope)."""
+    msg = (comment_text or "").strip()
+    if not video_id or not msg or not token_file.exists():
+        return {"status": "skipped"}
+    try:
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+
+        creds = Credentials.from_authorized_user_file(str(token_file))
+        scopes = set(creds.scopes or [])
+        if "https://www.googleapis.com/auth/youtube.force-ssl" not in scopes:
+            return {"status": "skipped_scope", "reason": "youtube.force-ssl not in token scopes"}
+        if creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+            token_file.write_text(creds.to_json(), encoding="utf-8")
+        youtube = build("youtube", "v3", credentials=creds)
+        res = youtube.commentThreads().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "videoId": video_id,
+                    "topLevelComment": {"snippet": {"textOriginal": msg[:2000]}},
+                }
+            },
+        ).execute()
+        return {"status": "posted", "comment_id": str(res.get("id", ""))}
+    except Exception as ex:
+        return {"status": "error", "reason": str(ex)[:160]}

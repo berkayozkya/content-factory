@@ -53,47 +53,62 @@ if str(DESIGN_DIR) not in sys.path:
 from vps_codec import encoder_label, has_nvenc
 import qa_check
 
-# Channel 1 locked formats in balanced sequential rotation (7 formats -> zero back-to-back repeats!)
+# Channel 1 data-driven weighted rotation (11-slot cycle, zero back-to-back repeats):
+# Proven winners (Spot The Still, Rotating Rings, Marble Race, Battle Royale) = 8/11 (~73% share);
+# Secondary formats (Brick Breaker, Weapon Duel, Perfect Loop) = 3/11 (~27% variety).
+_PHYS_BATTLE = (
+    "01_flag_battle_royale.py",
+    "50 Countries Enter — Only 1 Survives! #shorts",
+    "Where did YOUR country go out? Drop your pick in the comments!\n\n#shorts #physics #battleroyale #simulation #satisfying",
+)
+_PHYS_WEAPON = (
+    "02c_weapon_ball_fight.py",
+    "Scaling Weapons — Last Warrior Standing Wins! #shorts",
+    "Sword (+DMG) vs Dagger (+SPD) vs Spear (+Reach) vs Mace — comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
+)
+_PHYS_RINGS = (
+    "06_rotating_rings_pro.py",
+    "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
+    "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
+)
+_PHYS_SPOT = (
+    "08_spot_the_still.py",
+    "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
+    "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
+)
+_PHYS_BREAKER = (
+    "04_block_breaker_multiply.py",
+    "1,500+ Micro-Bricks Pixel Labyrinth Breakout! #shorts",
+    "Watch the balls squeeze through the narrow tunnel and shatter the fortress!\n\n#shorts #satisfying #brickbreaker #asmr #oddlysatisfying",
+)
+_PHYS_MARBLE = (
+    "03_marble_race.py",
+    "Pick Your Marble Before Drop — 8-Marble Race! #shorts",
+    "Did your marble survive the gauntlet to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
+)
+_PHYS_LOOP = (
+    "07_perfect_loop_asmr.py",
+    "Oddly Satisfying Meditative Perfect Physics Loop #shorts",
+    "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
+)
+
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
-    (
-        "01_flag_battle_royale.py",
-        "50 Countries Enter — Only 1 Survives! #shorts",
-        "Where did YOUR country go out? Drop your pick in the comments!\n\n#shorts #physics #battleroyale #simulation #satisfying",
-    ),
-    (
-        "02c_weapon_ball_fight.py",
-        "Scaling Weapons — Last Warrior Standing Wins! #shorts",
-        "Sword (+DMG) vs Dagger (+SPD) vs Spear (+Reach) vs Mace — comment your winner!\n\n#shorts #physics #duel #satisfying #simulation",
-    ),
-    (
-        "06_rotating_rings_pro.py",
-        "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
-        "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
-    ),
-    (
-        "08_spot_the_still.py",
-        "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
-        "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
-    ),
-    (
-        "04_block_breaker_multiply.py",
-        "1,500+ Micro-Bricks Pixel Labyrinth Breakout! #shorts",
-        "Watch the balls squeeze through the narrow tunnel and shatter the fortress!\n\n#shorts #satisfying #brickbreaker #asmr #oddlysatisfying",
-    ),
-    (
-        "03_marble_race.py",
-        "Pick Your Marble Before Drop — 8-Marble Race! #shorts",
-        "Did your marble survive the gauntlet to the finish line?\n\n#shorts #marblerace #satisfying #physics #race",
-    ),
-    (
-        "07_perfect_loop_asmr.py",
-        "Oddly Satisfying Meditative Perfect Physics Loop #shorts",
-        "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
-    ),
+    _PHYS_SPOT,
+    _PHYS_RINGS,
+    _PHYS_MARBLE,
+    _PHYS_BATTLE,
+    _PHYS_SPOT,
+    _PHYS_BREAKER,
+    _PHYS_RINGS,
+    _PHYS_BATTLE,
+    _PHYS_MARBLE,
+    _PHYS_WEAPON,
+    _PHYS_LOOP,
 ]
 
-BILGI_ROTATION = ["mystery_quiz", "bar_race", "vs_card"]
-ENGLISH_ROTATION = ["imessage", "quiz", "cheatsheet"]
+# Channel 2 & 3 data-driven weighted rotations (prioritizing highest-retention/CTR winners!)
+BILGI_ROTATION = ["vs_card", "bar_race", "vs_card", "mystery_quiz", "bar_race"]
+ENGLISH_ROTATION = ["imessage", "quiz", "imessage", "quiz", "imessage", "cheatsheet"]
 ROTATION_STATE_FILE = WORK_DIR / "factory_rotation.json"
 
 
