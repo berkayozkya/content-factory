@@ -195,5 +195,59 @@
     "platform": "instagram",
     "media_id": "17948005896385080",
     "creation_id": "18171683128492419"
+  },
+  "youtube::kanal_1_fizik_physics_08_spot_still_rotating_squares_obsidian_ep02_20261228_174735.mp4": {
+    "at": "2026-12-28T17:49:27.414699",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "ewWwdtPv6oI",
+    "url": "https://youtube.com/shorts/ewWwdtPv6oI",
+    "privacy": "public"
+  },
+  "instagram::kanal_1_fizik_physics_08_spot_still_rotating_squares_obsidian_ep02_20261228_174735.mp4": {
+    "at": "2026-12-28T17:50:17.376192",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "18130750432911662",
+    "creation_id": "17872932933696380"
+  },
+  "tiktok::kanal_1_fizik_physics_08_spot_still_rotating_squares_obsidian_ep02_20261228_174735.mp4": {
+    "at": "2026-12-28T17:50:23.443548",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b32a15b1a149ad15c1bc245",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_mystery_quiz_mystery_03_swiss_fake_houses_noir_emel_20261228_174810.mp4": {
+    "at": "2026-12-28T17:52:35.635138",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "_01I0hj5fZw",
+    "url": "https://youtube.com/shorts/_01I0hj5fZw",
+    "privacy": "public"
+  },
+  "instagram::kanal_2_bilgi_soru_mystery_quiz_mystery_03_swiss_fake_houses_noir_emel_20261228_174810.mp4": {
+    "at": "2026-12-28T17:53:32.263919",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18118080169890116",
+    "creation_id": "18090182225366608"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_imessage_daily_09_brian_ep13_20261228_174907.mp4": {
+    "at": "2026-12-28T17:56:09.877994",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "SUI7xGKHguI",
+    "url": "https://youtube.com/shorts/SUI7xGKHguI",
+    "privacy": "public"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_imessage_daily_09_brian_ep13_20261228_174907.mp4": {
+    "at": "2026-12-28T17:57:07.667219",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "18005595411099552",
+    "creation_id": "18171727876492419"
   }
 }
