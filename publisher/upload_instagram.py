@@ -87,7 +87,7 @@ def _prepare_ig_mp4(src: Path) -> tuple[Path, Optional[Path]]:
 
 def _gh_env() -> dict:
     env = dict(os.environ)
-    pat = env.get("MEDIA_STAGE_PAT", "").strip()
+    pat = (env.get("ACTIONS_SECRETS_PAT") or env.get("MEDIA_STAGE_PAT") or "").strip()
     if pat:
         env["GH_TOKEN"] = pat
     return env
