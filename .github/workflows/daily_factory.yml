@@ -2,11 +2,11 @@ name: Daily 3-Channel Content Factory (Free Cloud Runner)
 
 on:
   schedule:
-    # Twice daily auto-publish (3 channels x 2 = 6 videos/day), off-peak minutes to avoid GitHub :00/:30 queue:
-    #   11:47 Turkey Time (08:47 UTC) -> publishes ~11:55-12:05 TRT
-    #   19:17 Turkey Time (16:17 UTC) -> publishes ~19:25-19:35 TRT
-    - cron: "47 8 * * *"
-    - cron: "17 16 * * *"
+    # Twice daily auto-publish (3 channels x 2 = 6 videos/day), off-peak minutes on Public runner:
+    #   11:43 Turkey Time (08:43 UTC) -> publishes ~11:50-12:00 TRT
+    #   19:13 Turkey Time (16:13 UTC) -> publishes ~19:20-19:30 TRT
+    - cron: "43 8 * * *"
+    - cron: "13 16 * * *"
   workflow_dispatch:
     inputs:
       channel:
