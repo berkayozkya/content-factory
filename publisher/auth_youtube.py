@@ -16,7 +16,11 @@ from pathlib import Path
 
 FACTORY_DIR = Path(__file__).resolve().parent.parent
 CONFIG_FILE = FACTORY_DIR / "config" / "channels.json"
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+]
 
 
 def main() -> None:

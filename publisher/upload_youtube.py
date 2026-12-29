@@ -26,8 +26,7 @@ def upload_short(
             f"YouTube OAuth token missing: {token_file} — run publisher/auth_youtube.py first."
         )
 
-    scopes = ["https://www.googleapis.com/auth/youtube.upload"]
-    creds = Credentials.from_authorized_user_file(str(token_file), scopes)
+    creds = Credentials.from_authorized_user_file(str(token_file))
     if creds.expired and creds.refresh_token:
         creds.refresh(Request())
         token_file.write_text(creds.to_json(), encoding="utf-8")
