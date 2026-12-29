@@ -112,7 +112,11 @@ def build_first_comment(ch_key: str, item: dict) -> str:
     fmt = str(item.get("format") or item.get("mode") or item.get("generator") or "").lower()
     fname = str(item.get("file_name") or "").lower()
     if ch_key == "kanal_1_fizik":
-        if "spot" in fmt or "08_spot" in fname:
+        if "shell_tracker" in fmt or "shell_tracker" in fname:
+            return "Did you actually keep track of the gold orb? Drop the final number (1–25) below! 👇"
+        if "motion_hidden" in fmt or "motion_hidden" in fname:
+            return "Pause it and it literally disappears 👀 Comment what you saw while it was moving!"
+        if "spot" in fmt or "brain_test" in fmt or "08_" in fname:
             return "I spotted it on loop 3 👀 Drop your exact coordinate (like G9) below — let's see who actually found it!"
         if "rings" in fmt or "06_rings" in fname:
             return "Be honest — how many seconds did you think it would take before the final ring shattered? 👇"

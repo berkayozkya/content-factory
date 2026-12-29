@@ -58,7 +58,7 @@ def check_py_compile() -> None:
         "channels/physics/04_block_breaker_multiply.py",
         "channels/physics/06_rotating_rings_pro.py",
         "channels/physics/07_perfect_loop_asmr.py",
-        "channels/physics/08_spot_the_still.py",
+        "channels/physics/08_visual_brain_tests.py",
         "channels/bar_race/bar_race_pro.py",
         "channels/bar_race/vs_card_pro.py",
         "channels/bar_race/vs_matchups_bank.py",

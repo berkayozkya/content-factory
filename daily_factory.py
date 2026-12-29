@@ -71,10 +71,10 @@ _PHYS_RINGS = (
     "Every Bounce = +2% Speed — Can It Escape All Rings? #shorts",
     "Wait for the final escape — pure 480 Hz physics simulation!\n\n#shorts #satisfying #physics #rings #oddlysatisfying",
 )
-_PHYS_SPOT = (
-    "08_spot_the_still.py",
-    "200+ Shapes Are Moving, Only 1 Is Frozen — Can You Spot It? #shorts",
-    "99% can't find it in one watch — drop the exact coordinate in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
+_PHYS_BRAIN = (
+    "08_visual_brain_tests.py",
+    "Only 1% Can Pass This Visual Brain Test! #shorts",
+    "99% miss it on the first loop — drop your answer in the comments!\n\n#shorts #opticalillusion #puzzle #satisfying #braingames",
 )
 _PHYS_BREAKER = (
     "04_block_breaker_multiply.py",
@@ -97,7 +97,7 @@ PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
     _PHYS_BATTLE,
     _PHYS_WEAPON,
     _PHYS_RINGS,
-    _PHYS_SPOT,
+    _PHYS_BRAIN,
     _PHYS_BREAKER,
     _PHYS_MARBLE,
     _PHYS_LOOP,
