@@ -309,5 +309,65 @@
     "media_id": "18185051635450309",
     "creation_id": "18171793483492419",
     "first_comment_status": "skipped_scope"
+  },
+  "youtube::kanal_1_fizik_physics_08_brain_test_reverse_spinner_obsidian_ep01_20261229_163153.mp4": {
+    "at": "2026-12-29T16:32:45.820538",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "K8Yds3zqCe0",
+    "url": "https://youtube.com/shorts/K8Yds3zqCe0",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_1_fizik_physics_08_brain_test_reverse_spinner_obsidian_ep01_20261229_163153.mp4": {
+    "at": "2026-12-29T16:33:35.064247",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "18124202482781108",
+    "creation_id": "17873169108696380",
+    "first_comment_status": "posted"
+  },
+  "tiktok::kanal_1_fizik_physics_08_brain_test_reverse_spinner_obsidian_ep01_20261229_163153.mp4": {
+    "at": "2026-12-29T16:33:40.649254",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b33e0e041f3df2ce198bcdf",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_fr_neon_20261229_163207.mp4": {
+    "at": "2026-12-29T16:35:51.622837",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "S460m2YkCTM",
+    "url": "https://youtube.com/shorts/S460m2YkCTM",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_fr_neon_20261229_163207.mp4": {
+    "at": "2026-12-29T16:36:35.756688",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18168628315500944",
+    "creation_id": "18090403583366608",
+    "first_comment_status": "posted"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_cheatsheet_daily_slang_ep15_20261229_163237.mp4": {
+    "at": "2026-12-29T16:38:49.699753",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "gOg6DUE2JaY",
+    "url": "https://youtube.com/shorts/gOg6DUE2JaY",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_cheatsheet_daily_slang_ep15_20261229_163237.mp4": {
+    "at": "2026-12-29T16:39:32.657026",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "18229201990342460",
+    "creation_id": "18171831463492419",
+    "first_comment_status": "posted"
   }
 }
