@@ -92,22 +92,19 @@ _PHYS_LOOP = (
     "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
 )
 
-# Channel 1 guaranteed daily brain-test + simulation alternation (2 posts/day -> ALWAYS 1 Visual Brain Test + 1 Physics Sim!):
-# All 6 physics simulation formats rotate 1:1 equally on the simulation slot; all 11 Visual Brain Test modes rotate sequentially on the brain slot.
-PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
-    _PHYS_BRAIN,
+# Channel 1 clock-locked daily schedule:
+#   - 12:00 TRT (UTC hour < 13)  -> 6 Physics Simulation formats (equal 1:1 sequential rotation)
+#   - 19:30 TRT (UTC hour >= 13) -> ALWAYS 08_visual_brain_tests.py (global EN prime time, 11 sequential modes!)
+PHYSICS_SIM_FORMATS: List[Tuple[str, str, str]] = [
     _PHYS_BATTLE,
-    _PHYS_BRAIN,
     _PHYS_RINGS,
-    _PHYS_BRAIN,
     _PHYS_MARBLE,
-    _PHYS_BRAIN,
     _PHYS_BREAKER,
-    _PHYS_BRAIN,
     _PHYS_WEAPON,
-    _PHYS_BRAIN,
     _PHYS_LOOP,
 ]
+# Kept for compatibility with dry-run summaries
+PHYSICS_FORMATS: List[Tuple[str, str, str]] = [_PHYS_BRAIN, *PHYSICS_SIM_FORMATS]
 
 # Channel 2 & 3 equal sequential A/B test rotations (Bar Race still uses curated 20-dataset viral pool!)
 BILGI_ROTATION = ["mystery_quiz", "bar_race", "vs_card"]
@@ -274,8 +271,14 @@ def _stage_daily_pack(
 def run_generator(brand_channel: str, generator: str, day_dir: Path, env: dict, log_file: Path, move_output: bool) -> dict:
     t0 = time.time()
     if generator == "physics":
-        p_idx = _next_rotation_index("physics_idx", len(PHYSICS_FORMATS), commit=True)
-        script, title, caption = PHYSICS_FORMATS[p_idx]
+        utc_hour = datetime.datetime.now(datetime.timezone.utc).hour
+        if utc_hour >= 13:
+            # Evening global prime-time slot (19:30 TRT / 16:30 UTC) -> ALWAYS Visual Brain Tests!
+            script, title, caption = _PHYS_BRAIN
+        else:
+            # Morning/Noon slot (12:00 TRT / 09:00 UTC) -> 6 Physics Simulations in equal 1:1 order!
+            p_idx = _next_rotation_index("physics_sim_idx", len(PHYSICS_SIM_FORMATS), commit=True)
+            script, title, caption = PHYSICS_SIM_FORMATS[p_idx]
         if script == "02c_weapon_ball_fight.py":
             theme = random.choice(["earclacks", "obsidian", "cyber"])
             cmd = [sys.executable, "-u", script, "--theme", theme]
