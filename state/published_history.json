@@ -249,5 +249,65 @@
     "platform": "instagram",
     "media_id": "18005595411099552",
     "creation_id": "18171727876492419"
+  },
+  "youtube::kanal_1_fizik_physics_01_br_world_food_escape_gap_cyber_ep01_20261229_090147.mp4": {
+    "at": "2026-12-29T09:03:56.238793",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "uQPEfFgwqaw",
+    "url": "https://youtube.com/shorts/uQPEfFgwqaw",
+    "privacy": "public",
+    "first_comment_status": "skipped_scope"
+  },
+  "instagram::kanal_1_fizik_physics_01_br_world_food_escape_gap_cyber_ep01_20261229_090147.mp4": {
+    "at": "2026-12-29T09:04:50.598117",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "17925489618536004",
+    "creation_id": "17873069205696380",
+    "first_comment_status": "skipped_scope"
+  },
+  "tiktok::kanal_1_fizik_physics_01_br_world_food_escape_gap_cyber_ep01_20261229_090147.mp4": {
+    "at": "2026-12-29T09:04:56.701232",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b3377b4969583cd51d98595",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_bar_race_bar_race_turkey_cities_global_terminal_ep01_20261229_090233.mp4": {
+    "at": "2026-12-29T09:07:34.155283",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "iEm4bBAc0RU",
+    "url": "https://youtube.com/shorts/iEm4bBAc0RU",
+    "privacy": "public",
+    "first_comment_status": "skipped_scope"
+  },
+  "instagram::kanal_2_bilgi_soru_bar_race_bar_race_turkey_cities_global_terminal_ep01_20261229_090233.mp4": {
+    "at": "2026-12-29T09:08:22.781061",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18089913875714036",
+    "creation_id": "18090319847366608",
+    "first_comment_status": "skipped_scope"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_phrasal_verbs_cinema_ava_ep14_20261229_090312.mp4": {
+    "at": "2026-12-29T09:11:03.714231",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "z55-4MKKses",
+    "url": "https://youtube.com/shorts/z55-4MKKses",
+    "privacy": "public",
+    "first_comment_status": "skipped_scope"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_phrasal_verbs_cinema_ava_ep14_20261229_090312.mp4": {
+    "at": "2026-12-29T09:12:03.769025",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "18185051635450309",
+    "creation_id": "18171793483492419",
+    "first_comment_status": "skipped_scope"
   }
 }
