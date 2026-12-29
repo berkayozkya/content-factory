@@ -92,14 +92,20 @@ _PHYS_LOOP = (
     "Watch chaos slowly melt back into perfect order — seamless loop!\n\n#shorts #satisfying #asmr #oddlysatisfying #loop",
 )
 
-# Channel 1 equal sequential A/B test rotation (all 7 formats get 1:1 equal exposure on 12:00/19:30 schedule!)
+# Channel 1 guaranteed daily brain-test + simulation alternation (2 posts/day -> ALWAYS 1 Visual Brain Test + 1 Physics Sim!):
+# All 6 physics simulation formats rotate 1:1 equally on the simulation slot; all 11 Visual Brain Test modes rotate sequentially on the brain slot.
 PHYSICS_FORMATS: List[Tuple[str, str, str]] = [
+    _PHYS_BRAIN,
     _PHYS_BATTLE,
-    _PHYS_WEAPON,
+    _PHYS_BRAIN,
     _PHYS_RINGS,
     _PHYS_BRAIN,
-    _PHYS_BREAKER,
     _PHYS_MARBLE,
+    _PHYS_BRAIN,
+    _PHYS_BREAKER,
+    _PHYS_BRAIN,
+    _PHYS_WEAPON,
+    _PHYS_BRAIN,
     _PHYS_LOOP,
 ]
 
