@@ -369,5 +369,65 @@
     "media_id": "18229201990342460",
     "creation_id": "18171831463492419",
     "first_comment_status": "posted"
+  },
+  "youtube::kanal_1_fizik_physics_06_rings_2000_spiral_wide_obsidian_ep08_20261230_090131.mp4": {
+    "at": "2026-12-30T09:05:43.493149",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "bS9mOX7Rdg0",
+    "url": "https://youtube.com/shorts/bS9mOX7Rdg0",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_1_fizik_physics_06_rings_2000_spiral_wide_obsidian_ep08_20261230_090131.mp4": {
+    "at": "2026-12-30T09:06:43.612942",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "17972718972227822",
+    "creation_id": "17873335029696380",
+    "first_comment_status": "posted"
+  },
+  "tiktok::kanal_1_fizik_physics_06_rings_2000_spiral_wide_obsidian_ep08_20261230_090131.mp4": {
+    "at": "2026-12-30T09:06:52.093707",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b34c9a6b8589be29597b926",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_mystery_quiz_mystery_04_bull_red_color_dossier_ahmet_20261230_090254.mp4": {
+    "at": "2026-12-30T09:08:29.804731",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "QI70MbB5AKg",
+    "url": "https://youtube.com/shorts/QI70MbB5AKg",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_2_bilgi_soru_mystery_quiz_mystery_04_bull_red_color_dossier_ahmet_20261230_090254.mp4": {
+    "at": "2026-12-30T09:10:00.505021",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18178434835510442",
+    "creation_id": "18090552971366608",
+    "first_comment_status": "posted"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_imessage_daily_12_ava_ep16_20261230_090519.mp4": {
+    "at": "2026-12-30T09:11:51.301595",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "YF-TrpP0_tQ",
+    "url": "https://youtube.com/shorts/YF-TrpP0_tQ",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_imessage_daily_12_ava_ep16_20261230_090519.mp4": {
+    "at": "2026-12-30T09:13:10.643539",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "17918058801572094",
+    "creation_id": "18171903067492419",
+    "first_comment_status": "posted"
   }
 }
