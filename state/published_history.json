@@ -429,5 +429,65 @@
     "media_id": "17918058801572094",
     "creation_id": "18171903067492419",
     "first_comment_status": "posted"
+  },
+  "youtube::kanal_1_fizik_physics_08_brain_test_spinning_gears_obsidian_ep02_20261230_163224.mp4": {
+    "at": "2026-12-30T16:33:50.563533",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "sSfakHp16wo",
+    "url": "https://youtube.com/shorts/sSfakHp16wo",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_1_fizik_physics_08_brain_test_spinning_gears_obsidian_ep02_20261230_163224.mp4": {
+    "at": "2026-12-30T16:34:32.530225",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "18207361888383826",
+    "creation_id": "17873435841696380",
+    "first_comment_status": "posted"
+  },
+  "tiktok::kanal_1_fizik_physics_08_brain_test_spinning_gears_obsidian_ep02_20261230_163224.mp4": {
+    "at": "2026-12-30T16:34:37.307573",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b353299895a190908f1c52a",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_bar_race_bar_race_top_brands_global_terminal_ep01_20261230_163238.mp4": {
+    "at": "2026-12-30T16:35:35.441092",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "q2yiusfjvNE",
+    "url": "https://youtube.com/shorts/q2yiusfjvNE",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_2_bilgi_soru_bar_race_bar_race_top_brands_global_terminal_ep01_20261230_163238.mp4": {
+    "at": "2026-12-30T16:36:19.124843",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18142536088734554",
+    "creation_id": "18090650417366608",
+    "first_comment_status": "posted"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_idioms_cinema_brian_ep17_20261230_163306.mp4": {
+    "at": "2026-12-30T16:37:42.683164",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "VrIltGIv2Sc",
+    "url": "https://youtube.com/shorts/VrIltGIv2Sc",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_idioms_cinema_brian_ep17_20261230_163306.mp4": {
+    "at": "2026-12-30T16:38:43.659322",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "18122565455612745",
+    "creation_id": "18171943690492419",
+    "first_comment_status": "posted"
   }
 }
