@@ -489,5 +489,65 @@
     "media_id": "18122565455612745",
     "creation_id": "18171943690492419",
     "first_comment_status": "posted"
+  },
+  "youtube::kanal_1_fizik_physics_03_marble_360hz_nba_cyber_ep01_20261231_090626.mp4": {
+    "at": "2026-12-31T09:08:53.639730",
+    "channel": "kanal_1_fizik",
+    "platform": "youtube",
+    "video_id": "P3YfMJW2vLs",
+    "url": "https://youtube.com/shorts/P3YfMJW2vLs",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_1_fizik_physics_03_marble_360hz_nba_cyber_ep01_20261231_090626.mp4": {
+    "at": "2026-12-31T09:10:07.640744",
+    "channel": "kanal_1_fizik",
+    "platform": "instagram",
+    "media_id": "18514351894102939",
+    "creation_id": "17873592483696380",
+    "first_comment_status": "posted"
+  },
+  "tiktok::kanal_1_fizik_physics_03_marble_360hz_nba_cyber_ep01_20261231_090626.mp4": {
+    "at": "2026-12-31T09:10:13.730286",
+    "channel": "kanal_1_fizik",
+    "platform": "tiktok",
+    "mode": "direct_public_zernio",
+    "post_id": "6b361bf111762dfaec3426f4",
+    "status": "publishing",
+    "account_id": "6b31978ebd1d0d441d73ffe5"
+  },
+  "youtube::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_it_cream_20261231_090817.mp4": {
+    "at": "2026-12-31T09:11:27.575317",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "youtube",
+    "video_id": "PIMZcRhwizM",
+    "url": "https://youtube.com/shorts/PIMZcRhwizM",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_2_bilgi_soru_bar_race_vs_card_tr_vs_it_cream_20261231_090817.mp4": {
+    "at": "2026-12-31T09:12:13.757055",
+    "channel": "kanal_2_bilgi_soru",
+    "platform": "instagram",
+    "media_id": "18673121191033496",
+    "creation_id": "18090817298366608",
+    "first_comment_status": "posted"
+  },
+  "youtube::kanal_3_ingilizce_english_daily_english_cheatsheet_phrasal_verbs_ep18_20261231_090842.mp4": {
+    "at": "2026-12-31T09:13:47.240185",
+    "channel": "kanal_3_ingilizce",
+    "platform": "youtube",
+    "video_id": "iRbOSwhd9vs",
+    "url": "https://youtube.com/shorts/iRbOSwhd9vs",
+    "privacy": "public",
+    "first_comment_status": "posted"
+  },
+  "instagram::kanal_3_ingilizce_english_daily_english_cheatsheet_phrasal_verbs_ep18_20261231_090842.mp4": {
+    "at": "2026-12-31T09:14:21.874500",
+    "channel": "kanal_3_ingilizce",
+    "platform": "instagram",
+    "media_id": "18140258575747179",
+    "creation_id": "18172016791492419",
+    "first_comment_status": "posted"
   }
 }
